@@ -1,7 +1,8 @@
 import { CartDrawer } from "@/components/cart/cart-drawer";
 import { Footer } from "@/components/layout/footer";
 import { AnnouncementBar, Header } from "@/components/layout/header";
-import { MobileMenu, SearchOverlay } from "@/components/layout/overlays";
+import { MobileMenu } from "@/components/layout/mobile-menu";
+import { SearchOverlay } from "@/components/layout/overlays";
 import { CustomCursor, ScrollProgress } from "@/components/motion/effects";
 import { Preloader } from "@/components/motion/preloader";
 

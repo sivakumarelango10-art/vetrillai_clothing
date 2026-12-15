@@ -4,7 +4,7 @@ import { zodResolver } from "@hookform/resolvers/zod";
 import { AnimatePresence, motion } from "motion/react";
 import { BadgeCheck, Star } from "lucide-react";
 import { useMemo, useState } from "react";
-import { useForm } from "react-hook-form";
+import { useForm, useWatch } from "react-hook-form";
 import { toast } from "sonner";
 import { z } from "zod";
 import { Dialog, DialogContent, DialogDescription, DialogHeader, DialogTitle } from "@/components/ui/dialog";
@@ -40,8 +40,8 @@ export function Reviews({ product }: { product: Product }) {
   const reviews = useMemo(() => [...extra, ...sampleReviews(product.id)], [extra, product.id]);
   const dist = [5, 4, 3, 2, 1].map((n) => ({ n, pct: n === 5 ? 82 : n === 4 ? 14 : n === 3 ? 3 : 1 }));
 
-  const { register, handleSubmit, setValue, watch, formState, reset } = useForm<Values>({ resolver: zodResolver(schema), defaultValues: { rating: 0, title: "", body: "", author: "" } });
-  const rating = watch("rating");
+  const { register, handleSubmit, setValue, control, formState, reset } = useForm<Values>({ resolver: zodResolver(schema), defaultValues: { rating: 0, title: "", body: "", author: "" } });
+  const rating = useWatch({ control, name: "rating" });
 
   const onSubmit = async (v: Values) => {
     await new Promise((r) => setTimeout(r, 700));
@@ -118,7 +118,7 @@ export function Reviews({ product }: { product: Product }) {
       <Dialog open={open} onOpenChange={setOpen}>
         <DialogContent className="max-w-[calc(100%-2rem)] rounded-none bg-ivory p-6 sm:max-w-lg sm:p-8">
           <DialogHeader>
-            <DialogTitle className="font-display text-3xl font-normal">Write a review</DialogTitle>
+            <DialogTitle className="font-display text-3xl font-medium">Write a review</DialogTitle>
             <DialogDescription>{product.name}</DialogDescription>
           </DialogHeader>
           <form onSubmit={handleSubmit(onSubmit)} className="space-y-5" noValidate>

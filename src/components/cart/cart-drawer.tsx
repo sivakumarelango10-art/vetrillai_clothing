@@ -9,6 +9,7 @@ import { useEffect } from "react";
 import { products } from "@/data/products";
 import { formatPrice } from "@/lib/format";
 import { computeTotals } from "@/lib/pricing";
+import { useEscape, useFocusTrap, useLockScroll } from "@/hooks/use-overlay";
 import { useCart } from "@/stores/cart";
 import { useUI } from "@/stores/ui";
 import { LuxeLink } from "../shared/luxe-button";
@@ -24,17 +25,9 @@ export function CartDrawer() {
   const close = () => setOpen(false);
 
   useEffect(() => setOpen(false), [pathname, setOpen]);
-  useEffect(() => {
-    if (!open) return;
-    const prev = document.documentElement.style.overflow;
-    document.documentElement.style.overflow = "hidden";
-    const fn = (e: KeyboardEvent) => e.key === "Escape" && setOpen(false);
-    window.addEventListener("keydown", fn);
-    return () => {
-      document.documentElement.style.overflow = prev;
-      window.removeEventListener("keydown", fn);
-    };
-  }, [open, setOpen]);
+  useLockScroll(open);
+  useEscape(open, () => setOpen(false));
+  const trapRef = useFocusTrap<HTMLElement>(open);
 
   const suggestions = products.filter((p) => p.isBestseller && !items.some((i) => i.productId === p.id)).slice(0, 2);
 
@@ -44,6 +37,7 @@ export function CartDrawer() {
         <>
           <motion.div className="fixed inset-0 z-[60] bg-ink/45 backdrop-blur-[3px]" initial={{ opacity: 0 }} animate={{ opacity: 1 }} exit={{ opacity: 0 }} transition={{ duration: 0.4 }} onClick={close} />
           <motion.aside
+            ref={trapRef}
             role="dialog"
             aria-modal="true"
             aria-label="Shopping bag"

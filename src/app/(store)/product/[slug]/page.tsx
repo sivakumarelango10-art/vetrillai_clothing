@@ -69,12 +69,12 @@ export default async function ProductPage({ params }: { params: Promise<{ slug: 
           <span className="truncate text-ink/80" aria-current="page">{product.name}</span>
         </nav>
         <div className="grid gap-10 lg:grid-cols-12 lg:gap-14">
-          <div className="lg:col-span-7">
+          <div className="min-w-0 lg:col-span-7">
             <div className="lg:sticky lg:top-[calc(var(--header-h)+1.5rem)]">
               <ProductGallery images={product.images} name={product.name} />
             </div>
           </div>
-          <div className="lg:col-span-5 xl:col-span-4 xl:col-start-9">
+          <div className="min-w-0 lg:col-span-5 xl:col-span-4 xl:col-start-9">
             <ProductInfo product={product} />
           </div>
         </div>

@@ -21,7 +21,7 @@ export function Preloader() {
       setShow(false);
       sessionStorage.setItem("vt-intro", "1");
       document.documentElement.style.overflow = "";
-    }, 2100);
+    }, 1700);
     return () => {
       clearTimeout(t);
       document.documentElement.style.overflow = "";

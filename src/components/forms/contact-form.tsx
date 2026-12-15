@@ -47,7 +47,7 @@ export function ContactForm() {
           <SelectField label="Topic" options={["Order & delivery", "Sizing help", "Damaged / wrong item", "Bulk or custom order", "Collaboration", "Something else"]} error={formState.errors.topic?.message} {...register("topic")} />
           <Field containerClassName="sm:col-span-2" label="Order number (optional)" placeholder="VT24180" {...register("orderNumber")} />
           <div className="sm:col-span-2">
-            <label htmlFor="msg" className="eyebrow mb-2 block text-[10px] text-ink/70">Message</label>
+            <label htmlFor="msg" className="eyebrow mb-2 block text-[11px] text-ink/70">Message</label>
             <textarea id="msg" rows={5} aria-invalid={!!formState.errors.message} className="w-full border border-ink/15 bg-paper p-4 text-sm outline-none transition-colors focus:border-ink aria-invalid:border-destructive/60" {...register("message")} />
             {formState.errors.message && <p role="alert" className="mt-1.5 text-xs text-destructive">{formState.errors.message.message}</p>}
           </div>

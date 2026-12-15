@@ -180,7 +180,7 @@ export function CustomCursor() {
       transition={{ type: "spring", stiffness: 300, damping: 28 }}
     >
       <motion.span
-        className="eyebrow text-[9px] text-ink"
+        className="eyebrow text-[11px] text-ink"
         animate={{ opacity: active && label ? 1 : 0, scale: active ? 1 : 0.6 }}
       >
         {label}

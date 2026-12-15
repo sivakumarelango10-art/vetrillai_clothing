@@ -3,16 +3,18 @@
 import { AnimatePresence, motion } from "motion/react";
 import { Check, ChevronDown, SlidersHorizontal, X } from "lucide-react";
 import { usePathname, useRouter, useSearchParams } from "next/navigation";
-import { useEffect, useMemo, useState } from "react";
+import { useMemo, useState } from "react";
 import { Slider } from "@/components/ui/slider";
 import { PRICE_BOUNDS, categories } from "@/data/products";
 import { formatPrice } from "@/lib/format";
+import { useEscape, useFocusTrap, useLockScroll } from "@/hooks/use-overlay";
 import { cn } from "@/lib/utils";
 import { COLOR_FAMILIES, filterAndSortProducts } from "@/services/products";
 import type { CategorySlug, Product, ProductFilters, Size, SortOption } from "@/types";
 import { EASE } from "../motion/reveal";
 import { ProductCard, ProductCardSkeleton } from "../product/product-card";
 import { LuxeButton } from "../shared/luxe-button";
+import { ToggleSwitch } from "../shared/toggle-switch";
 
 const SIZES: Size[] = ["XS", "S", "M", "L", "XL", "XXL"];
 const SORTS: { value: SortOption; label: string }[] = [
@@ -58,7 +60,7 @@ function FilterGroup({ title, children, defaultOpen = true }: { title: string; c
   const [open, setOpen] = useState(defaultOpen);
   return (
     <div className="border-b border-ink/10 py-5">
-      <button className="flex w-full items-center justify-between" onClick={() => setOpen((v) => !v)} aria-expanded={open}>
+      <button className="flex min-h-11 w-full items-center justify-between" onClick={() => setOpen((v) => !v)} aria-expanded={open}>
         <span className="eyebrow">{title}</span>
         <ChevronDown className={cn("size-4 text-taupe transition-transform duration-500", open && "rotate-180")} />
       </button>
@@ -156,7 +158,7 @@ function Filters({ f, set, counts }: { f: ProductFilters; set: (p: Partial<Produ
             return (
               <button key={c.name} onClick={() => set({ colors: toggle(f.colors, c.name) })} aria-pressed={on} aria-label={c.name} title={c.name} className="flex flex-col items-center gap-1.5">
                 <span className={cn("size-8 rounded-full ring-offset-2 ring-offset-ivory transition-all duration-300", on ? "ring-2 ring-ink" : "ring-1 ring-ink/15 hover:ring-ink/50")} style={{ background: c.hex }} />
-                <span className="text-[10px] text-taupe">{c.name}</span>
+                <span className="text-[11px] text-taupe">{c.name}</span>
               </button>
             );
           })}
@@ -166,17 +168,10 @@ function Filters({ f, set, counts }: { f: ProductFilters; set: (p: Partial<Produ
         <PriceFilter key={f.priceRange.join("-")} value={f.priceRange} onCommit={(v) => set({ priceRange: v })} />
       </FilterGroup>
       <FilterGroup title="Availability">
-        <label className="flex cursor-pointer items-center justify-between text-sm">
+        <div className="flex items-center justify-between text-sm">
           <span>In stock only</span>
-          <button
-            role="switch"
-            aria-checked={f.availability === "in_stock"}
-            onClick={() => set({ availability: f.availability === "in_stock" ? "all" : "in_stock" })}
-            className={cn("relative h-6 w-11 rounded-full transition-colors duration-300", f.availability === "in_stock" ? "bg-olive" : "bg-ink/15")}
-          >
-            <motion.span layout className={cn("absolute top-1 size-4 rounded-full bg-ivory shadow", f.availability === "in_stock" ? "right-1" : "left-1")} />
-          </button>
-        </label>
+          <ToggleSwitch checked={f.availability === "in_stock"} onChange={(v) => set({ availability: v ? "in_stock" : "all" })} label="Show in-stock pieces only" />
+        </div>
       </FilterGroup>
     </div>
   );
@@ -197,12 +192,9 @@ export function ShopView({ products, title = "The Collection", intro, lockedCate
     setPrevKey(spKey);
     setVisible(PAGE);
   }
-  useEffect(() => {
-    document.documentElement.style.overflow = drawer ? "hidden" : "";
-    return () => {
-      document.documentElement.style.overflow = "";
-    };
-  }, [drawer]);
+  useLockScroll(drawer);
+  useEscape(drawer, () => setDrawer(false));
+  const drawerRef = useFocusTrap<HTMLDivElement>(drawer);
 
   const set = (patch: Partial<ProductFilters>) => {
     const next = { ...f, ...patch };
@@ -255,7 +247,7 @@ export function ShopView({ products, title = "The Collection", intro, lockedCate
 
       {/* Category pills */}
       {!lockedCategory && (
-        <div className="no-scrollbar -mx-5 mb-8 flex gap-2 overflow-x-auto px-5 sm:mx-0 sm:px-0">
+        <div className="no-scrollbar -mx-4 min-[375px]:-mx-5 mb-8 flex gap-2 overflow-x-auto px-4 min-[375px]:px-5 sm:mx-0 sm:px-0">
           <button onClick={() => set({ categories: [] })} className={cn("shrink-0 rounded-full border px-5 py-2.5 text-sm transition-all duration-300", f.categories.length === 0 ? "border-ink bg-ink text-ivory" : "border-ink/15 hover:border-ink")}>
             All
           </button>
@@ -271,15 +263,15 @@ export function ShopView({ products, title = "The Collection", intro, lockedCate
       )}
 
       {/* Toolbar */}
-      <div className="sticky top-0 z-20 -mx-5 mb-8 flex items-center justify-between gap-4 border-y border-ink/10 bg-ivory/90 px-5 py-3 backdrop-blur-lg sm:mx-0 sm:px-0 lg:static lg:border-t-0 lg:bg-transparent lg:backdrop-blur-none">
-        <button onClick={() => setDrawer(true)} className="eyebrow inline-flex items-center gap-2 lg:hidden">
-          <SlidersHorizontal className="size-4" /> Filter {activeChips.length > 0 && <span className="flex size-5 items-center justify-center rounded-full bg-olive text-[10px] text-ivory">{activeChips.length}</span>}
+      <div className="sticky top-0 z-20 -mx-4 min-[375px]:-mx-5 mb-8 flex min-h-14 items-center justify-between gap-4 border-y border-ink/10 bg-ivory/90 px-4 min-[375px]:px-5 py-1 backdrop-blur-lg sm:mx-0 sm:px-0 lg:static lg:border-t-0 lg:bg-transparent lg:backdrop-blur-none">
+        <button onClick={() => setDrawer(true)} className="eyebrow inline-flex min-h-11 items-center gap-2 lg:hidden">
+          <SlidersHorizontal className="size-4" /> Filter {activeChips.length > 0 && <span className="flex size-5 items-center justify-center rounded-full bg-olive text-[11px] text-ivory">{activeChips.length}</span>}
         </button>
         <p className="hidden text-sm text-taupe lg:block" aria-live="polite">
           {results.length} {results.length === 1 ? "piece" : "pieces"}
         </p>
         <div className="relative">
-          <button onClick={() => setSortOpen((v) => !v)} aria-expanded={sortOpen} aria-haspopup="listbox" className="eyebrow inline-flex items-center gap-2">
+          <button onClick={() => setSortOpen((v) => !v)} aria-expanded={sortOpen} aria-haspopup="listbox" className="eyebrow inline-flex min-h-11 items-center gap-2">
             Sort: <span className="text-ink/70 normal-case tracking-normal">{SORTS.find((s) => s.value === f.sort)?.label}</span>
             <ChevronDown className={cn("size-3.5 transition-transform duration-300", sortOpen && "rotate-180")} />
           </button>
@@ -302,7 +294,7 @@ export function ShopView({ products, title = "The Collection", intro, lockedCate
                         set({ sort: s.value });
                         setSortOpen(false);
                       }}
-                      className="flex w-full items-center justify-between px-4 py-2.5 text-left text-sm hover:bg-sand"
+                      className="flex min-h-11 w-full items-center justify-between px-4 py-2.5 text-left text-sm hover:bg-sand"
                     >
                       {s.label}
                       {f.sort === s.value && <Check className="size-3.5 text-olive" />}
@@ -324,7 +316,7 @@ export function ShopView({ products, title = "The Collection", intro, lockedCate
               </motion.button>
             ))}
           </AnimatePresence>
-          <button onClick={clearAll} className="eyebrow link-underline ml-2 text-[10px] text-taupe">
+          <button onClick={clearAll} className="eyebrow link-underline ml-2 text-[11px] text-taupe">
             Clear all
           </button>
         </div>
@@ -394,6 +386,7 @@ export function ShopView({ products, title = "The Collection", intro, lockedCate
           <>
             <motion.div className="fixed inset-0 z-[60] bg-ink/45 backdrop-blur-[2px] lg:hidden" initial={{ opacity: 0 }} animate={{ opacity: 1 }} exit={{ opacity: 0 }} onClick={() => setDrawer(false)} />
             <motion.div
+              ref={drawerRef}
               role="dialog"
               aria-modal="true"
               aria-label="Filters"
@@ -433,9 +426,9 @@ export function ShopView({ products, title = "The Collection", intro, lockedCate
 
 export function ShopSkeleton() {
   return (
-    <div className="container-luxe pt-14 pb-24">
-      <div className="skeleton-shimmer h-3 w-16" />
-      <div className="skeleton-shimmer mt-4 h-14 w-80 max-w-full" />
+    <div className="container-luxe pt-10 pb-24 lg:pt-14">
+      <p className="eyebrow text-olive">Shop</p>
+      <h1 className="display-lg mt-3">The Collection</h1>
       <div className="mt-14 grid grid-cols-2 gap-x-3 gap-y-10 sm:gap-x-5 md:grid-cols-3 lg:grid-cols-4">
         {Array.from({ length: 8 }).map((_, i) => (
           <ProductCardSkeleton key={i} />

@@ -16,7 +16,7 @@ import { QuantityStepper } from "../cart/cart-parts";
 import { EASE } from "../motion/reveal";
 import { Instagram } from "../shared/icons";
 import { LuxeButton } from "../shared/luxe-button";
-import { Price, StockLabel, WishlistButton } from "./product-bits";
+import { Price, ProductBadges, StockLabel, WishlistButton } from "./product-bits";
 import { SizeGuide } from "./size-guide";
 
 function Disclosure({ title, children, defaultOpen = false }: { title: string; children: React.ReactNode; defaultOpen?: boolean }) {
@@ -24,7 +24,7 @@ function Disclosure({ title, children, defaultOpen = false }: { title: string; c
   return (
     <div className="border-b border-ink/10">
       <button onClick={() => setOpen((v) => !v)} aria-expanded={open} className="flex w-full items-center justify-between py-5 text-left">
-        <span className="eyebrow">{title}</span>
+        <span className="text-[13px] font-semibold tracking-[0.04em] uppercase">{title}</span>
         <motion.span animate={{ rotate: open ? 180 : 0 }} transition={{ duration: 0.4 }}>
           <ChevronDown className="size-4 text-taupe" />
         </motion.span>
@@ -108,12 +108,29 @@ export function ProductInfo({ product }: { product: Product }) {
     if (hydrated) pushRecent(product.slug);
   }, [hydrated, product.slug, pushRecent]);
 
+  // Mobile sticky bar: visible once the main CTA scrolls away, hidden again near the footer
+  // so it never covers footer links.
   useEffect(() => {
     const el = ctaRef.current;
+    const footer = document.querySelector("footer");
     if (!el) return;
-    const io = new IntersectionObserver(([e]) => setStickyVisible(!e.isIntersecting && e.boundingClientRect.top < 0), { threshold: 0 });
+    let pastCta = false;
+    let nearFooter = false;
+    const sync = () => setStickyVisible(pastCta && !nearFooter);
+    const io = new IntersectionObserver(([e]) => {
+      pastCta = !e.isIntersecting && e.boundingClientRect.top < 0;
+      sync();
+    });
+    const fo = new IntersectionObserver(([e]) => {
+      nearFooter = e.isIntersecting;
+      sync();
+    });
     io.observe(el);
-    return () => io.disconnect();
+    if (footer) fo.observe(footer);
+    return () => {
+      io.disconnect();
+      fo.disconnect();
+    };
   }, []);
 
   const requireSize = () => {
@@ -163,9 +180,10 @@ export function ProductInfo({ product }: { product: Product }) {
             <Share2 className="size-4" />
           </button>
         </div>
-        <h1 className="mt-3 font-display text-[2.4rem] leading-[1.02] sm:text-5xl">{product.name}</h1>
-        <p className="mt-2 text-sm text-taupe">{product.subtitle}</p>
-        <a href="#reviews" className="mt-4 inline-flex items-center gap-2 text-sm">
+        <ProductBadges product={product} max={3} className="mt-3 flex-row flex-wrap" />
+        <h1 className="mt-3 font-display text-[2.1rem] leading-[1.06] font-medium min-[400px]:text-[2.35rem] sm:text-[2.75rem]">{product.name}</h1>
+        <p className="mt-2 text-[15px] text-taupe">{product.subtitle}</p>
+        <a href="#reviews" className="mt-2 inline-flex min-h-11 items-center gap-2 text-sm">
           <span className="flex">
             {Array.from({ length: 5 }).map((_, i) => (
               <Star key={i} className={cn("size-3.5", i < Math.round(product.rating) ? "fill-ink stroke-ink" : "stroke-ink/30")} />
@@ -176,14 +194,14 @@ export function ProductInfo({ product }: { product: Product }) {
           </span>
         </a>
         <Price price={product.price} salePrice={product.salePrice} size="lg" className="mt-6" />
-        <p className="mt-1 text-xs text-taupe">Inclusive of all taxes · Free shipping above ₹1,999</p>
+        <p className="mt-2 text-[12px] text-taupe">MRP inclusive of all taxes · Free shipping above ₹1,999</p>
       </motion.div>
 
       <div className="mt-8 space-y-7">
         {/* colour */}
         <div>
-          <p className="eyebrow mb-3">
-            Colour: <span className="text-ink/60 normal-case tracking-normal">{color}</span>
+          <p className="mb-3 text-[13px] font-semibold">
+            Colour: <span className="font-normal text-ink/65">{color}</span>
           </p>
           <div className="flex gap-3">
             {product.colors.map((c) => (
@@ -195,8 +213,8 @@ export function ProductInfo({ product }: { product: Product }) {
         {/* size */}
         <div>
           <div className="mb-3 flex items-center justify-between">
-            <p className="eyebrow">
-              Size: <span className="text-ink/60 normal-case tracking-normal">{size ?? "Select"}</span>
+            <p className="text-[13px] font-semibold">
+              Size: <span className="font-normal text-ink/65">{size ?? "Select a size"}</span>
             </p>
             <SizeGuide highlight={size ?? undefined} />
           </div>
@@ -321,7 +339,7 @@ export function ProductInfo({ product }: { product: Product }) {
         </div>
 
         {product.instagramUrl && (
-          <a href={product.instagramUrl} target="_blank" rel="noreferrer" className="eyebrow link-underline inline-flex items-center gap-2 text-[10px] text-ink/70">
+          <a href={product.instagramUrl} target="_blank" rel="noreferrer" className="eyebrow link-underline inline-flex items-center gap-2 text-[11px] text-ink/70">
             <Instagram className="size-4" /> See this piece on Instagram
           </a>
         )}
@@ -339,10 +357,10 @@ export function ProductInfo({ product }: { product: Product }) {
           >
             <div className="flex items-center gap-3">
               <div className="min-w-0 flex-1">
-                <p className="truncate font-display text-lg leading-tight">{product.name}</p>
+                <p className="truncate font-display text-[1.05rem] leading-tight font-medium">{product.name}</p>
                 <Price price={product.price} salePrice={product.salePrice} size="sm" />
               </div>
-              <LuxeButton size="sm" onClick={add} className="h-11">
+              <LuxeButton size="sm" onClick={add} className="h-12 shrink-0 px-5">
                 {size ? `Add · ${size}` : "Select size"}
               </LuxeButton>
             </div>

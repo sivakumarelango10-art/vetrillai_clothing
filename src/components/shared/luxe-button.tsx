@@ -4,7 +4,7 @@ import { forwardRef } from "react";
 import { cn } from "@/lib/utils";
 
 const luxeButton = cva(
-  "group/lb relative isolate inline-flex items-center justify-center gap-2.5 overflow-hidden whitespace-nowrap font-sans text-[11px] font-medium tracking-[0.24em] uppercase transition-[color,border-color,transform,opacity] duration-500 ease-[var(--ease-luxe)] active:scale-[0.98] disabled:pointer-events-none disabled:opacity-50 [&_svg]:size-4 [&_svg]:shrink-0",
+  "group/lb relative isolate inline-flex items-center justify-center gap-2.5 overflow-hidden whitespace-nowrap font-sans text-[12px] font-semibold tracking-[0.14em] uppercase transition-[color,border-color,transform,opacity] duration-500 ease-[var(--ease-luxe)] active:scale-[0.98] disabled:pointer-events-none disabled:opacity-50 [&_svg]:size-4 [&_svg]:shrink-0",
   {
     variants: {
       variant: {
@@ -13,12 +13,12 @@ const luxeButton = cva(
         outline: "border border-ink/80 text-ink hover:text-ivory",
         light: "bg-ivory text-ink hover:text-ivory border border-ivory",
         ghostLight: "border border-ivory/70 text-ivory hover:text-ink",
-        link: "px-0! h-auto! tracking-[0.24em] text-ink",
+        link: "px-0! h-auto! min-h-11 text-ink",
       },
       size: {
         sm: "h-10 px-5",
         md: "h-12 px-7",
-        lg: "h-14 px-9 text-[11.5px]",
+        lg: "h-14 px-9 text-[12.5px]",
         icon: "size-11",
       },
       full: { true: "w-full" },

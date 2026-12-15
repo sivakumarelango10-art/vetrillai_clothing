@@ -11,16 +11,16 @@ import { useCart } from "@/stores/cart";
 import type { CartItem } from "@/types";
 
 export function QuantityStepper({ value, onChange, max = 10, min = 1, size = "md", label = "Quantity" }: { value: number; onChange: (v: number) => void; max?: number; min?: number; size?: "sm" | "md"; label?: string }) {
-  const h = size === "sm" ? "h-9" : "h-12";
+  const h = size === "sm" ? "h-10" : "h-12";
   return (
     <div className={cn("inline-flex items-center border border-ink/15", h)} role="group" aria-label={label}>
-      <button type="button" className={cn("flex items-center justify-center text-ink/70 transition-colors hover:text-ink disabled:opacity-30", size === "sm" ? "w-8" : "w-11")} onClick={() => onChange(value - 1)} disabled={value <= min} aria-label="Decrease quantity">
+      <button type="button" className={cn("flex h-full items-center justify-center text-ink/70 transition-colors hover:text-ink disabled:opacity-30", size === "sm" ? "w-10" : "w-11")} onClick={() => onChange(value - 1)} disabled={value <= min} aria-label="Decrease quantity">
         <Minus className="size-3.5" />
       </button>
       <motion.span key={value} initial={{ y: -6, opacity: 0 }} animate={{ y: 0, opacity: 1 }} className={cn("text-center text-sm tabular-nums", size === "sm" ? "w-6" : "w-9")} aria-live="polite">
         {value}
       </motion.span>
-      <button type="button" className={cn("flex items-center justify-center text-ink/70 transition-colors hover:text-ink disabled:opacity-30", size === "sm" ? "w-8" : "w-11")} onClick={() => onChange(value + 1)} disabled={value >= max} aria-label="Increase quantity">
+      <button type="button" className={cn("flex h-full items-center justify-center text-ink/70 transition-colors hover:text-ink disabled:opacity-30", size === "sm" ? "w-10" : "w-11")} onClick={() => onChange(value + 1)} disabled={value >= max} aria-label="Increase quantity">
         <Plus className="size-3.5" />
       </button>
     </div>
@@ -52,7 +52,7 @@ export function CartLine({ item, compact = false, onNavigate }: { item: CartItem
               Size {item.size} · {item.color}
             </p>
           </div>
-          <button onClick={() => remove(item.key)} aria-label={`Remove ${item.name}`} className="-mt-1 -mr-1 inline-flex size-8 shrink-0 items-center justify-center rounded-full text-taupe transition-colors hover:bg-ink/5 hover:text-ink">
+          <button onClick={() => remove(item.key)} aria-label={`Remove ${item.name}`} className="-mt-2 -mr-2 inline-flex size-10 shrink-0 items-center justify-center rounded-full text-taupe transition-colors hover:bg-ink/5 hover:text-ink">
             <X className="size-4" />
           </button>
         </div>

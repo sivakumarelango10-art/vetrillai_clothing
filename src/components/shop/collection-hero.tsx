@@ -1,7 +1,7 @@
 "use client";
 
 import { motion, useReducedMotion, useScroll, useTransform } from "motion/react";
-import Image from "next/image";
+import { ArtDirectedImage } from "../shared/art-directed-image";
 import { useRef } from "react";
 import type { Collection } from "@/types";
 import { EASE, SplitText } from "../motion/reveal";
@@ -13,9 +13,9 @@ export function CollectionHero({ collection, count }: { collection: Collection; 
   const y = useTransform(scrollYProgress, [0, 1], ["0%", "25%"]);
   const opacity = useTransform(scrollYProgress, [0, 0.8], [1, 0.2]);
   return (
-    <section ref={ref} className="relative h-[72svh] min-h-[480px] overflow-hidden bg-ink text-ivory">
+    <section ref={ref} className="relative h-[78svh] min-h-[520px] overflow-hidden bg-ink text-ivory md:h-[72svh]">
       <motion.div className="absolute inset-0" style={reduce ? undefined : { y }} initial={{ scale: 1.15 }} animate={{ scale: 1 }} transition={{ duration: 2.2, ease: EASE }}>
-        <Image src={collection.banner} alt={collection.name} fill priority sizes="100vw" className="object-cover" />
+        <ArtDirectedImage mobile={collection.portrait} desktop={collection.banner} alt={collection.name} priority />
       </motion.div>
       <div className="absolute inset-0 bg-gradient-to-t from-ink/80 via-ink/30 to-ink/10" />
       <motion.div style={reduce ? undefined : { opacity }} className="container-luxe relative flex h-full flex-col justify-end pb-14">

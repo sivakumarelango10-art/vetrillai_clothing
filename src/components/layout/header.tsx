@@ -30,7 +30,7 @@ export function AnnouncementBar() {
           animate={{ y: 0, opacity: 1 }}
           exit={{ y: -14, opacity: 0 }}
           transition={{ duration: 0.55, ease: EASE }}
-          className="truncate text-center text-[10.5px] tracking-[0.22em] uppercase"
+          className="truncate text-center text-[11px] tracking-[0.22em] uppercase"
         >
           {ANNOUNCEMENTS[i]}
         </motion.p>
@@ -49,7 +49,7 @@ function CountBadge({ count }: { count: number }) {
           animate={{ scale: 1, opacity: 1 }}
           exit={{ scale: 0.4, opacity: 0 }}
           transition={{ type: "spring", stiffness: 500, damping: 22 }}
-          className="absolute -top-0.5 -right-1 flex size-[17px] items-center justify-center rounded-full bg-olive text-[9.5px] font-medium text-ivory tabular-nums"
+          className="absolute -top-0.5 -right-1 flex size-[17px] items-center justify-center rounded-full bg-olive text-[11px] font-medium text-ivory tabular-nums"
         >
           {count}
         </motion.span>
@@ -97,10 +97,10 @@ export function Header() {
       transition={{ duration: 0.45, ease: EASE }}
       onMouseLeave={() => setMega(false)}
     >
-      <div className="container-luxe grid h-[var(--header-h)] grid-cols-[1fr_auto_1fr] items-center gap-4">
+      <div className="container-luxe grid h-[var(--header-h)] grid-cols-[1fr_auto_1fr] items-center gap-2 sm:gap-4">
         {/* left */}
-        <div className="flex items-center gap-1">
-          <button className={cn(iconBtn, "xl:hidden")} aria-label="Open menu" onClick={() => setMenuOpen(true)}>
+        <div className="-ml-2 flex items-center sm:ml-0 sm:gap-1">
+          <button className={cn(iconBtn, "xl:hidden")} aria-label="Open menu" aria-haspopup="dialog" onClick={() => setMenuOpen(true)}>
             <Menu />
           </button>
           <button className={cn(iconBtn, "xl:hidden")} aria-label="Search" onClick={() => setSearchOpen(true)}>
@@ -108,7 +108,7 @@ export function Header() {
           </button>
           <nav aria-label="Primary" className="hidden items-center gap-7 whitespace-nowrap xl:flex">
             <button
-              className={cn("eyebrow link-underline py-2 text-ink", mega && "[background-size:100%_1px]")}
+              className={cn("nav-link link-underline py-2 text-ink", mega && "[background-size:100%_1px]")}
               onMouseEnter={() => setMega(true)}
               onFocus={() => setMega(true)}
               onClick={() => setMega((v) => !v)}
@@ -117,34 +117,34 @@ export function Header() {
             >
               Shop
             </button>
-            <Link href="/shop?sort=newest" className="eyebrow link-underline py-2" onMouseEnter={() => setMega(false)}>
+            <Link href="/shop?sort=newest" className="nav-link link-underline py-2" onMouseEnter={() => setMega(false)}>
               New In
             </Link>
-            <Link href="/collections/the-kalamkari-edit" className="eyebrow link-underline py-2" onMouseEnter={() => setMega(false)}>
+            <Link href="/collections/the-kalamkari-edit" className="nav-link link-underline py-2" onMouseEnter={() => setMega(false)}>
               Collections
             </Link>
-            <Link href="/about" className="eyebrow link-underline py-2" aria-current={pathname === "/about" ? "page" : undefined} onMouseEnter={() => setMega(false)}>
+            <Link href="/about" className="nav-link link-underline py-2" aria-current={pathname === "/about" ? "page" : undefined} onMouseEnter={() => setMega(false)}>
               Our Story
             </Link>
           </nav>
         </div>
 
         {/* center */}
-        <Logo className="h-7 sm:h-8 lg:h-9" priority />
+        <Logo className="h-[18px] min-[360px]:h-5 min-[400px]:h-6 sm:h-7 lg:h-8" priority />
 
         {/* right */}
-        <div className="flex items-center justify-end gap-0.5 sm:gap-1">
+        <div className="-mr-2 flex items-center justify-end sm:mr-0 sm:gap-1">
           <button className={cn(iconBtn, "hidden xl:inline-flex")} aria-label="Search" onClick={() => setSearchOpen(true)}>
             <Search />
           </button>
           <Link href={user ? "/account" : "/login"} className={cn(iconBtn, "hidden sm:inline-flex")} aria-label="Account">
             <User />
           </Link>
-          <Link href="/wishlist" className={iconBtn} aria-label={`Wishlist, ${wishCount} items`}>
+          <Link href="/wishlist" className={iconBtn} aria-label={`Wishlist, ${wishCount} ${wishCount === 1 ? "item" : "items"}`}>
             <Heart />
             {hydrated && <CountBadge count={wishCount} />}
           </Link>
-          <button className={iconBtn} aria-label={`Shopping bag, ${cartCount} items`} onClick={() => setCartOpen(true)}>
+          <button className={iconBtn} aria-label={`Shopping bag, ${cartCount} ${cartCount === 1 ? "item" : "items"}`} onClick={() => setCartOpen(true)}>
             <ShoppingBag />
             {hydrated && <CountBadge count={cartCount} />}
           </button>

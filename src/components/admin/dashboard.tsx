@@ -32,7 +32,7 @@ export function AdminDashboard() {
       </div>
 
       <div className="mt-6 grid gap-6 xl:grid-cols-3">
-        <Panel title="Revenue & orders" className="xl:col-span-2" action={<Link href="/admin/analytics" className="text-xs text-olive underline-offset-4 hover:underline">Full analytics</Link>}>
+        <Panel title="Revenue & orders" className="xl:col-span-2" action={<Link href="/admin/analytics" className="inline-flex min-h-10 items-center text-xs text-olive underline-offset-4 hover:underline">Full analytics</Link>}>
           <RevenueChart data={revenueByMonth} />
         </Panel>
         <Panel title="Sales by category">
@@ -41,8 +41,8 @@ export function AdminDashboard() {
       </div>
 
       <div className="mt-6 grid gap-6 xl:grid-cols-3">
-        <Panel title="Recent orders" className="xl:col-span-2" action={<Link href="/admin/orders" className="text-xs text-olive underline-offset-4 hover:underline">View all</Link>}>
-          <div className="-mx-5 overflow-x-auto sm:-mx-6">
+        <Panel title="Recent orders" className="xl:col-span-2" action={<Link href="/admin/orders" className="inline-flex min-h-10 items-center text-xs text-olive underline-offset-4 hover:underline">View all</Link>}>
+          <div className="-mx-5 overflow-x-auto overscroll-x-contain sm:-mx-6">
             <table className="w-full min-w-[560px] text-sm">
               <thead>
                 <tr className="border-b border-ink/8 text-left text-xs text-taupe">
@@ -90,7 +90,7 @@ export function AdminDashboard() {
             ))}
           </ul>
         </Panel>
-        <Panel title="Low stock alerts" action={<Link href="/admin/inventory" className="text-xs text-olive underline-offset-4 hover:underline">Manage</Link>}>
+        <Panel title="Low stock alerts" action={<Link href="/admin/inventory" className="inline-flex min-h-10 items-center text-xs text-olive underline-offset-4 hover:underline">Manage</Link>}>
           {lowStock.length === 0 ? (
             <p className="text-sm text-taupe">Everything is well stocked.</p>
           ) : (

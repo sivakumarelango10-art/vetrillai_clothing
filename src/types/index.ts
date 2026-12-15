@@ -8,6 +8,9 @@ export type CategorySlug = "three-piece-sets" | "co-ord-sets" | "maxi-dresses" |
 
 export type StockStatus = "in_stock" | "low_stock" | "out_of_stock";
 
+/** Merchandising marks set by the team. Sale / stock badges are derived automatically. */
+export type ProductLabel = "trending" | "limited" | "exclusive";
+
 export interface ProductImage {
   src: string;
   alt: string;
@@ -40,6 +43,7 @@ export interface Product {
   isFeatured: boolean;
   isNewArrival: boolean;
   isBestseller: boolean;
+  labels?: ProductLabel[];
   highlights: string[];
   care: string[];
   specs: Record<string, string>;
@@ -62,6 +66,8 @@ export interface Collection {
   description: string;
   image: string;
   banner: string;
+  /** Portrait crop used for the collection hero on phones. */
+  portrait: string;
 }
 
 export interface CartItem {

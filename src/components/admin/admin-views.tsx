@@ -16,6 +16,7 @@ import { cn } from "@/lib/utils";
 import { useAdmin } from "@/stores/admin";
 import type { Coupon, Customer, Order, OrderStatus } from "@/types";
 import { STATUS_LABEL, StatusPill } from "../account/order-ui";
+import { ToggleSwitch } from "../shared/toggle-switch";
 import { AdminButton, AdminPageHeader, BarList, Donut, Panel, RevenueChart, StatCard, inputCls } from "./admin-ui";
 import { BarChart3, IndianRupee, Percent, ShoppingBag } from "lucide-react";
 
@@ -36,7 +37,7 @@ export function OrdersAdmin() {
       <AdminPageHeader title="Orders" description={`${orders.length} orders · ${orders.filter((o) => o.status === "pending").length} awaiting payment`} />
       <div className="no-scrollbar mb-4 flex gap-2 overflow-x-auto">
         {(["all", ...ALL_STATUSES] as const).map((s) => (
-          <button key={s} onClick={() => setStatusFilter(s)} className={cn("shrink-0 rounded-full border px-4 py-1.5 text-xs transition-colors", status === s ? "border-ink bg-ink text-ivory" : "border-ink/15 bg-ivory hover:border-ink/40")}>
+          <button key={s} onClick={() => setStatusFilter(s)} className={cn("min-h-10 shrink-0 rounded-full border px-4 py-1.5 text-xs transition-colors", status === s ? "border-ink bg-ink text-ivory" : "border-ink/15 bg-ivory hover:border-ink/40")}>
             {s === "all" ? "All" : STATUS_LABEL[s]} <span className="ml-1 opacity-60">{s === "all" ? orders.length : orders.filter((o) => o.status === s).length}</span>
           </button>
         ))}
@@ -46,7 +47,7 @@ export function OrdersAdmin() {
           <Search className="absolute top-1/2 left-3 size-4 -translate-y-1/2 text-taupe" />
           <input value={q} onChange={(e) => setQ(e.target.value)} placeholder="Search by order number, name or email" className={cn(inputCls, "pl-9")} aria-label="Search orders" />
         </label>
-        <div className="-mx-5 overflow-x-auto sm:-mx-6">
+        <div className="-mx-5 overflow-x-auto overscroll-x-contain sm:-mx-6">
           <table className="w-full min-w-[820px] text-sm">
             <thead>
               <tr className="border-b border-ink/8 text-left text-xs text-taupe">
@@ -73,13 +74,13 @@ export function OrdersAdmin() {
                     <p className="mt-1 text-xs text-taupe">{o.paymentMethod}</p>
                   </td>
                   <td className="py-3">
-                    <select value={o.status} onChange={(e) => { setStatus(o.id, e.target.value as OrderStatus); toast.success(`#${o.number} marked ${STATUS_LABEL[e.target.value as OrderStatus].toLowerCase()}`); }} className="h-8 rounded-md border border-ink/15 bg-ivory px-2 text-xs" aria-label={`Status for order ${o.number}`}>
+                    <select value={o.status} onChange={(e) => { setStatus(o.id, e.target.value as OrderStatus); toast.success(`#${o.number} marked ${STATUS_LABEL[e.target.value as OrderStatus].toLowerCase()}`); }} className="h-10 rounded-md border border-ink/15 bg-ivory px-2 text-xs" aria-label={`Status for order ${o.number}`}>
                       {ALL_STATUSES.map((s) => <option key={s} value={s}>{STATUS_LABEL[s]}</option>)}
                     </select>
                   </td>
                   <td className="py-3 text-right tabular-nums">{formatPrice(o.total)}</td>
                   <td className="px-5 py-3 text-right sm:px-6">
-                    <button onClick={() => setView(o)} className="inline-flex size-8 items-center justify-center rounded-md hover:bg-ink/5" aria-label={`View order ${o.number}`}>
+                    <button onClick={() => setView(o)} className="inline-flex size-10 items-center justify-center rounded-md hover:bg-ink/5" aria-label={`View order ${o.number}`}>
                       <Eye className="size-4" />
                     </button>
                   </td>
@@ -154,7 +155,7 @@ export function CustomersAdmin() {
           <Search className="absolute top-1/2 left-3 size-4 -translate-y-1/2 text-taupe" />
           <input value={q} onChange={(e) => setQ(e.target.value)} placeholder="Search customers" className={cn(inputCls, "pl-9")} aria-label="Search customers" />
         </label>
-        <div className="-mx-5 overflow-x-auto sm:-mx-6">
+        <div className="-mx-5 overflow-x-auto overscroll-x-contain sm:-mx-6">
           <table className="w-full min-w-[680px] text-sm">
             <thead>
               <tr className="border-b border-ink/8 text-left text-xs text-taupe">
@@ -183,7 +184,7 @@ export function CustomersAdmin() {
                   <td className="py-3 tabular-nums">{formatPrice(c.totalSpent)}</td>
                   <td className="py-3"><span className={cn("rounded-full px-2.5 py-1 text-[11px] capitalize", c.status === "active" ? "bg-olive/10 text-olive" : "bg-ink/5 text-taupe")}>{c.status}</span></td>
                   <td className="px-5 py-3 text-right sm:px-6">
-                    <button onClick={() => setSel(c)} className="inline-flex size-8 items-center justify-center rounded-md hover:bg-ink/5" aria-label={`View ${c.name}`}><Eye className="size-4" /></button>
+                    <button onClick={() => setSel(c)} className="inline-flex size-10 items-center justify-center rounded-md hover:bg-ink/5" aria-label={`View ${c.name}`}><Eye className="size-4" /></button>
                   </td>
                 </tr>
               ))}
@@ -196,7 +197,7 @@ export function CustomersAdmin() {
           {sel && (
             <>
               <DialogHeader>
-                <DialogTitle className="font-display text-3xl font-normal">{sel.name}</DialogTitle>
+                <DialogTitle className="font-display text-3xl font-medium">{sel.name}</DialogTitle>
                 <DialogDescription>Customer since {formatDate(sel.joinedAt, { month: "long", year: "numeric" })}</DialogDescription>
               </DialogHeader>
               <dl className="grid grid-cols-2 gap-4 text-sm">
@@ -237,18 +238,18 @@ export function CategoriesAdmin() {
     <div>
       <AdminPageHeader title="Categories" description="Organise how customers browse the catalogue" />
       <div className="grid gap-6 xl:grid-cols-3">
-        <div className="grid gap-4 sm:grid-cols-2 xl:col-span-2">
+        <div className="grid min-w-0 gap-4 sm:grid-cols-2 xl:col-span-2">
           <AnimatePresence>
             {cats.map((c) => (
-              <motion.div key={c.slug} layout initial={{ opacity: 0, scale: 0.95 }} animate={{ opacity: 1, scale: 1 }} exit={{ opacity: 0, scale: 0.9 }} className={cn("flex gap-4 rounded-xl border border-ink/8 bg-ivory p-4 transition-opacity", !c.visible && "opacity-50")}>
+              <motion.div key={c.slug} layout initial={{ opacity: 0, scale: 0.95 }} animate={{ opacity: 1, scale: 1 }} exit={{ opacity: 0, scale: 0.9 }} className={cn("flex min-w-0 gap-4 rounded-xl border border-ink/8 bg-ivory p-4 transition-opacity", !c.visible && "opacity-50")}>
                 <div className="relative h-24 w-18 shrink-0 overflow-hidden rounded-md bg-sand"><Image src={c.image} alt="" fill sizes="72px" className="object-cover" /></div>
                 <div className="flex min-w-0 flex-1 flex-col">
                   <p className="font-display text-xl">{c.name}</p>
                   <p className="truncate text-xs text-taupe">{c.tagline}</p>
                   <p className="mt-1 text-xs">{products.filter((p) => p.category === c.slug).length} products</p>
                   <div className="mt-auto flex gap-3 pt-2 text-xs">
-                    <button onClick={() => setCats((x) => x.map((k) => (k.slug === c.slug ? { ...k, visible: !k.visible } : k)))} className="text-olive hover:underline">{c.visible ? "Hide" : "Show"}</button>
-                    <button onClick={() => { setCats((x) => x.filter((k) => k.slug !== c.slug)); toast("Category removed"); }} className="text-destructive hover:underline">Delete</button>
+                    <button onClick={() => setCats((x) => x.map((k) => (k.slug === c.slug ? { ...k, visible: !k.visible } : k)))} className="min-h-10 px-2 text-olive hover:underline">{c.visible ? "Hide" : "Show"}</button>
+                    <button onClick={() => { setCats((x) => x.filter((k) => k.slug !== c.slug)); toast("Category removed"); }} className="min-h-10 px-2 text-destructive hover:underline">Delete</button>
                   </div>
                 </div>
               </motion.div>
@@ -284,7 +285,7 @@ export function InventoryAdmin() {
       </div>
       <div className="mb-4 flex gap-2">
         {(["all", "low", "out"] as const).map((f) => (
-          <button key={f} onClick={() => setFilter(f)} className={cn("rounded-full border px-4 py-1.5 text-xs", filter === f ? "border-ink bg-ink text-ivory" : "border-ink/15 bg-ivory")}>
+          <button key={f} onClick={() => setFilter(f)} className={cn("min-h-10 rounded-full border px-4 py-1.5 text-xs", filter === f ? "border-ink bg-ink text-ivory" : "border-ink/15 bg-ivory")}>
             {f === "all" ? "All" : f === "low" ? "Low stock" : "Out of stock"}
           </button>
         ))}
@@ -301,11 +302,11 @@ export function InventoryAdmin() {
                 </div>
               </div>
               <div className="flex items-center rounded-md border border-ink/15 bg-ivory">
-                <button onClick={() => setStock(p.id, p.stock - 1)} className="inline-flex size-9 items-center justify-center hover:bg-ink/5" aria-label={`Decrease stock for ${p.name}`}><Minus className="size-3.5" /></button>
+                <button onClick={() => setStock(p.id, p.stock - 1)} className="inline-flex size-10 items-center justify-center hover:bg-ink/5" aria-label={`Decrease stock for ${p.name}`}><Minus className="size-3.5" /></button>
                 <input type="number" value={p.stock} onChange={(e) => setStock(p.id, Number(e.target.value))} className="h-9 w-14 border-x border-ink/10 bg-transparent text-center text-sm tabular-nums outline-none" aria-label={`Stock for ${p.name}`} />
-                <button onClick={() => setStock(p.id, p.stock + 1)} className="inline-flex size-9 items-center justify-center hover:bg-ink/5" aria-label={`Increase stock for ${p.name}`}><Plus className="size-3.5" /></button>
+                <button onClick={() => setStock(p.id, p.stock + 1)} className="inline-flex size-10 items-center justify-center hover:bg-ink/5" aria-label={`Increase stock for ${p.name}`}><Plus className="size-3.5" /></button>
               </div>
-              <button onClick={() => { setStock(p.id, p.stock + 20); toast.success(`Restocked ${p.name} (+20)`); }} className="text-xs text-olive hover:underline">Restock +20</button>
+              <button onClick={() => { setStock(p.id, p.stock + 20); toast.success(`Restocked ${p.name} (+20)`); }} className="min-h-10 px-2 text-xs text-olive hover:underline">Restock +20</button>
             </li>
           ))}
         </ul>
@@ -350,16 +351,14 @@ export function CouponsAdmin() {
                   <p className="font-mono text-lg tracking-wider">{c.code}</p>
                   <p className="text-sm text-taupe">{c.description}</p>
                 </div>
-                <button role="switch" aria-checked={c.active} aria-label={`Toggle ${c.code}`} onClick={() => toggle(c.code)} className={cn("relative h-6 w-11 shrink-0 rounded-full transition-colors", c.active ? "bg-olive" : "bg-ink/15")}>
-                  <motion.span layout className={cn("absolute top-1 size-4 rounded-full bg-ivory shadow", c.active ? "right-1" : "left-1")} />
-                </button>
+                <ToggleSwitch checked={c.active} onChange={() => toggle(c.code)} label={`Toggle ${c.code}`} />
               </div>
               <div className="mt-5 flex items-end justify-between text-xs text-taupe">
                 <div>
                   <p>{c.usageCount} uses · min {formatPrice(c.minSubtotal)}</p>
                   <p>Expires {formatDate(c.expiresAt)}</p>
                 </div>
-                <button onClick={() => { del(c.code); toast("Coupon deleted"); }} className="inline-flex size-8 items-center justify-center rounded-md text-destructive hover:bg-destructive/10" aria-label={`Delete ${c.code}`}><Trash2 className="size-4" /></button>
+                <button onClick={() => { del(c.code); toast("Coupon deleted"); }} className="inline-flex size-10 items-center justify-center rounded-md text-destructive hover:bg-destructive/10" aria-label={`Delete ${c.code}`}><Trash2 className="size-4" /></button>
               </div>
             </motion.div>
           ))}
@@ -368,7 +367,7 @@ export function CouponsAdmin() {
       <Dialog open={open} onOpenChange={setOpen}>
         <DialogContent className="max-w-[calc(100%-2rem)] bg-ivory p-6 sm:max-w-md">
           <DialogHeader>
-            <DialogTitle className="font-display text-2xl font-normal">New coupon</DialogTitle>
+            <DialogTitle className="font-display text-2xl font-medium">New coupon</DialogTitle>
             <DialogDescription>Codes are validated client-side in this demo; move validation server-side before launch.</DialogDescription>
           </DialogHeader>
           <form onSubmit={handleSubmit(save)} className="grid gap-3" noValidate>
@@ -417,7 +416,7 @@ export function AnalyticsAdmin() {
         actions={
           <div className="flex rounded-md border border-ink/15 bg-ivory p-0.5">
             {(["3m", "6m"] as const).map((r) => (
-              <button key={r} onClick={() => setRange(r)} className={cn("rounded px-3 py-1.5 text-xs", range === r ? "bg-ink text-ivory" : "text-ink/70")}>{r === "3m" ? "3 months" : "6 months"}</button>
+              <button key={r} onClick={() => setRange(r)} className={cn("min-h-9 rounded px-3 py-1.5 text-xs", range === r ? "bg-ink text-ivory" : "text-ink/70")}>{r === "3m" ? "3 months" : "6 months"}</button>
             ))}
           </div>
         }

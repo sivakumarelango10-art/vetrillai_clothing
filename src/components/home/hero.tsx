@@ -11,6 +11,7 @@ import { EASE, SplitText } from "../motion/reveal";
 import { LuxeLink } from "../shared/luxe-button";
 
 const SLIDES = [
+  { src: "/assets/products/ivory-raw-silk-set/ivory-raw-silk-set-01.webp", alt: "Ivory raw silk three-piece set with turquoise dupatta", label: "The Raw Silk Edit", href: "/product/ivory-raw-silk-three-piece-set" },
   { src: "/assets/products/noir-kalamkari-set/noir-kalamkari-set-06.webp", alt: "Noir Kalamkari three-piece set", label: "The Kalamkari Edit", href: "/product/noir-kalamkari-three-piece-set" },
   { src: "/assets/products/rose-madras-linen-coord/rose-madras-linen-coord-03.webp", alt: "Rose Madras linen co-ord", label: "Linen & Light", href: "/product/rose-madras-linen-co-ord" },
   { src: "/assets/products/plum-mulchanderi-set/plum-mulchanderi-set-01.webp", alt: "Plum mulchanderi set with ikat dupatta", label: "Handloom Heritage", href: "/product/plum-mulchanderi-three-piece-set" },
@@ -77,24 +78,26 @@ export function Hero() {
                   className="absolute inset-0"
                   initial={{ opacity: 0, scale: 1.12 }}
                   animate={{ opacity: 1, scale: 1 }}
-                  exit={{ opacity: 0, scale: 1.04 }}
-                  transition={{ opacity: { duration: 1.2 }, scale: { duration: 6, ease: "easeOut" } }}
+                  exit={{ opacity: 0, transition: { delay: 1.1, duration: 0.2 } }}
+                  transition={{ opacity: { duration: 1.1 }, scale: { duration: 6, ease: "easeOut" } }}
                 >
                   <Image src={slide.src} alt={slide.alt} fill priority={i === 0} sizes="(min-width: 1024px) 45vw, 100vw" className="object-cover" />
                 </motion.div>
               </AnimatePresence>
-              <div className="absolute inset-0 bg-gradient-to-t from-ink/45 via-transparent to-transparent" />
-              <div className="absolute inset-x-0 bottom-0 flex items-end justify-between gap-4 p-5 text-ivory sm:p-7">
+              <div className="absolute inset-0 bg-gradient-to-t from-ink/70 via-ink/5 to-transparent" />
+              <div className="absolute inset-x-0 bottom-0 flex flex-col items-start gap-1 p-4 text-ivory min-[375px]:p-5 sm:flex-row sm:items-end sm:justify-between sm:gap-4 sm:p-7">
                 <AnimatePresence mode="wait">
                   <motion.a key={slide.label} href={slide.href} initial={{ opacity: 0, y: 12 }} animate={{ opacity: 1, y: 0 }} exit={{ opacity: 0, y: -12 }} transition={{ duration: 0.6, ease: EASE }} className="group">
-                    <span className="eyebrow text-ivory/75">Now showing</span>
-                    <span className="mt-1 block font-display text-2xl italic sm:text-3xl">{slide.label}</span>
+                    <span className="eyebrow block text-ivory/75">Now showing</span>
+                    <span className="mt-1 block font-display text-[1.6rem] leading-tight whitespace-nowrap italic sm:text-3xl">{slide.label}</span>
                   </motion.a>
                 </AnimatePresence>
-                <div className="flex gap-1.5" role="tablist" aria-label="Hero slides">
+                <div className="-mb-3 -ml-1.5 flex sm:ml-0" role="tablist" aria-label="Hero slides">
                   {SLIDES.map((s, k) => (
-                    <button key={s.src} role="tab" aria-selected={k === i} aria-label={s.label} onClick={() => setI(k)} className="relative h-[2px] w-8 overflow-hidden bg-ivory/35 sm:w-10">
-                      {k === i && <motion.span layoutId="hero-progress" className="absolute inset-0 origin-left bg-ivory" initial={{ scaleX: 0 }} animate={{ scaleX: 1 }} transition={{ duration: reduce ? 0 : 5.2, ease: "linear" }} />}
+                    <button key={s.src} role="tab" aria-selected={k === i} aria-label={s.label} onClick={() => setI(k)} className="flex h-11 items-center px-1.5">
+                      <span className="relative block h-[2px] w-7 overflow-hidden bg-ivory/35 sm:w-10">
+                        {k === i && <motion.span className="absolute inset-0 origin-left bg-ivory" initial={{ scaleX: 0 }} animate={{ scaleX: 1 }} transition={{ duration: reduce ? 0 : 5.2, ease: "linear" }} />}
+                      </span>
                     </button>
                   ))}
                 </div>
@@ -123,7 +126,7 @@ export function Hero() {
         {/* Copy */}
         <motion.div style={reduce || !desktop ? undefined : { y: yText, opacity: fade }} className="relative z-10 order-2 lg:order-1 lg:col-span-6">
           <motion.p initial={{ opacity: 0, y: 12 }} animate={{ opacity: 1, y: 0 }} transition={{ delay: 0.5, duration: 0.8 }} className="eyebrow flex items-center gap-3 text-olive">
-            <span className="h-px w-10 bg-olive" /> Winter ’26 · Handpicked in Tamil Nadu
+            <span className="h-px w-8 bg-olive sm:w-10" /> Winter ’26<span className="hidden min-[400px]:inline"> · Handpicked in Tamil Nadu</span>
           </motion.p>
           <h1 className="display-xl mt-6 text-ink">
             <SplitText text="Wear your" animateOnMount delay={0.55} />
@@ -165,7 +168,7 @@ export function Hero() {
         transition={{ delay: 2 }}
         className="absolute bottom-6 left-1/2 hidden -translate-x-1/2 flex-col items-center gap-2 text-taupe lg:flex"
       >
-        <span className="eyebrow text-[9px]">Scroll</span>
+        <span className="eyebrow text-[11px]">Scroll</span>
         <motion.span animate={reduce ? undefined : { y: [0, 6, 0] }} transition={{ duration: 1.8, repeat: Infinity, ease: "easeInOut" }}>
           <ArrowDown className="size-4 stroke-[1.2]" />
         </motion.span>

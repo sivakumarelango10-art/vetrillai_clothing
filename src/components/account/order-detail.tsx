@@ -13,7 +13,7 @@ export function OrderDetail({ order }: { order: Order }) {
   return (
     <div className="space-y-10">
       <div>
-        <Link href="/account/orders" className="eyebrow inline-flex items-center gap-2 text-[10px] text-ink/70 hover:text-ink">
+        <Link href="/account/orders" className="eyebrow inline-flex min-h-11 items-center gap-2 text-[11px] text-ink/70 hover:text-ink">
           <ArrowLeft className="size-3.5" /> All orders
         </Link>
         <div className="mt-4 flex flex-wrap items-center justify-between gap-4">

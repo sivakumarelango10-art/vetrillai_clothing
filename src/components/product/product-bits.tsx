@@ -9,39 +9,73 @@ import { useUI } from "@/stores/ui";
 import { useWishlist } from "@/stores/wishlist";
 import type { Product } from "@/types";
 
+/* ------------------------------------------------------------------
+   Pricing — selling price first, original struck through, saving in %.
+------------------------------------------------------------------- */
 export function Price({ price, salePrice, className, size = "md" }: { price: number; salePrice?: number; className?: string; size?: "sm" | "md" | "lg" }) {
   const off = discountPercent(price, salePrice);
-  const text = size === "lg" ? "text-2xl" : size === "sm" ? "text-[13px]" : "text-sm";
+  const selling = off ? salePrice! : price;
+  const main = size === "lg" ? "text-[1.6rem] leading-none" : size === "sm" ? "text-[13px]" : "text-[15px]";
   return (
-    <div className={cn("flex flex-wrap items-baseline gap-x-2.5 gap-y-1 tabular-nums", className)}>
-      <span className={cn(text, "text-ink", off && "text-clay")}>{formatPrice(salePrice ?? price)}</span>
+    <p className={cn("price flex flex-wrap items-baseline gap-x-2 gap-y-0.5", className)}>
+      <span className={cn(main, "text-ink")}>
+        <span className="sr-only">{off ? "Sale price " : "Price "}</span>
+        {formatPrice(selling)}
+      </span>
       {off > 0 && (
         <>
-          <span className={cn("text-taupe line-through", size === "lg" ? "text-base" : "text-xs")}>{formatPrice(price)}</span>
-          <span className={cn("text-clay", size === "lg" ? "eyebrow" : "text-[11px]")}>{off}% off</span>
+          <span className={cn("font-medium text-taupe line-through decoration-taupe/70", size === "lg" ? "text-[1.05rem]" : "text-[13px]")}>
+            <span className="sr-only">Original price </span>
+            {formatPrice(price)}
+          </span>
+          <span className={cn("font-bold text-clay uppercase", size === "lg" ? "text-[13px] tracking-[0.08em]" : "text-[11.5px] tracking-[0.06em]")}>{off}% off</span>
         </>
       )}
-    </div>
+    </p>
   );
 }
 
-export function ProductBadges({ product, className }: { product: Product; className?: string }) {
-  const badges: { label: string; tone: string }[] = [];
-  if (product.stockStatus === "out_of_stock") badges.push({ label: "Sold out", tone: "bg-ink/80 text-ivory" });
-  else {
-    if (product.isNewArrival) badges.push({ label: "New", tone: "bg-ivory text-ink" });
-    if (product.salePrice) badges.push({ label: "Sale", tone: "bg-clay text-ivory" });
-    if (product.isBestseller && badges.length < 2) badges.push({ label: "Bestseller", tone: "bg-olive text-ivory" });
-  }
+/* ------------------------------------------------------------------
+   Badge system
+   Priority: Out of stock › Sale › Limited edition › Exclusive ›
+             New arrival › Trending › Bestseller. Max two on a card.
+------------------------------------------------------------------- */
+type BadgeKind = "sold_out" | "sale" | "limited" | "exclusive" | "new" | "trending" | "bestseller";
+
+const BADGE_STYLE: Record<BadgeKind, string> = {
+  sold_out: "bg-ink/85 text-ivory",
+  sale: "bg-clay text-ivory",
+  limited: "bg-beige text-ink",
+  exclusive: "bg-ivory text-olive ring-1 ring-inset ring-olive/40",
+  new: "bg-ivory text-ink",
+  trending: "bg-ink text-ivory",
+  bestseller: "bg-olive text-ivory",
+};
+
+export function getBadges(product: Product): { kind: BadgeKind; label: string }[] {
+  if (product.stockStatus === "out_of_stock") return [{ kind: "sold_out", label: "Out of stock" }];
+  const out: { kind: BadgeKind; label: string }[] = [];
+  const off = discountPercent(product.price, product.salePrice);
+  if (off) out.push({ kind: "sale", label: `Sale −${off}%` });
+  if (product.labels?.includes("limited")) out.push({ kind: "limited", label: "Limited edition" });
+  if (product.labels?.includes("exclusive")) out.push({ kind: "exclusive", label: "Exclusive" });
+  if (product.isNewArrival) out.push({ kind: "new", label: "New arrival" });
+  if (product.labels?.includes("trending")) out.push({ kind: "trending", label: "Trending" });
+  if (product.isBestseller) out.push({ kind: "bestseller", label: "Bestseller" });
+  return out;
+}
+
+export function ProductBadges({ product, className, max = 2 }: { product: Product; className?: string; max?: number }) {
+  const badges = getBadges(product).slice(0, max);
   if (!badges.length) return null;
   return (
-    <div className={cn("flex flex-col items-start gap-1.5", className)}>
+    <ul className={cn("flex flex-col items-start gap-1", className)} aria-label="Product labels">
       {badges.map((b) => (
-        <span key={b.label} className={cn("px-2.5 py-1 text-[9.5px] font-medium tracking-[0.2em] uppercase", b.tone)}>
+        <li key={b.kind} className={cn("px-2 py-[5px] text-[11px] leading-none font-bold tracking-[0.1em] uppercase shadow-[0_1px_2px_rgba(0,0,0,0.06)]", BADGE_STYLE[b.kind])}>
           {b.label}
-        </span>
+        </li>
       ))}
-    </div>
+    </ul>
   );
 }
 
@@ -66,7 +100,7 @@ export function WishlistButton({ product, className, variant = "floating" }: { p
       aria-label={on ? `Remove ${product.name} from wishlist` : `Save ${product.name} to wishlist`}
       className={cn(
         "relative inline-flex items-center justify-center transition-colors",
-        variant === "floating" ? "size-9 rounded-full bg-ivory/85 text-ink backdrop-blur hover:bg-ivory" : "h-12 gap-2.5 border border-ink/15 px-5 text-ink hover:border-ink",
+        variant === "floating" ? "size-10 rounded-full bg-ivory/90 text-ink backdrop-blur hover:bg-ivory" : "h-12 gap-2.5 border border-ink/15 px-5 text-ink hover:border-ink",
         className,
       )}
     >

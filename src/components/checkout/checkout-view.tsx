@@ -6,7 +6,7 @@ import { Banknote, Check, CreditCard, Info, Lock, ShieldCheck, Smartphone, Truck
 import Image from "next/image";
 import Link from "next/link";
 import { useState } from "react";
-import { useForm } from "react-hook-form";
+import { useForm, useWatch } from "react-hook-form";
 import { toast } from "sonner";
 import { z } from "zod";
 import { Dialog, DialogContent, DialogDescription, DialogHeader, DialogTitle } from "@/components/ui/dialog";
@@ -63,12 +63,12 @@ export function CheckoutView() {
   const [result, setResult] = useState<{ reference: string; payment: Values["payment"] } | null>(null);
   const totals = computeTotals(items, coupon);
 
-  const { register, handleSubmit, watch, setValue, formState } = useForm<Values>({
+  const { register, handleSubmit, control, setValue, formState } = useForm<Values>({
     resolver: zodResolver(schema),
     defaultValues: { delivery: "standard", payment: "razorpay", email: user?.email ?? "", firstName: user?.firstName ?? "", saveInfo: true },
   });
-  const payment = watch("payment");
-  const delivery = watch("delivery");
+  const payment = useWatch({ control, name: "payment" });
+  const delivery = useWatch({ control, name: "delivery" });
   const e = formState.errors;
 
   const extra = (delivery === "priority" ? 149 : 0) + (payment === "cod" ? COD_FEE : 0);
@@ -103,7 +103,7 @@ export function CheckoutView() {
           {["Bag", "Details", "Payment"].map((s, i) => (
             <li key={s} className="flex items-center gap-3">
               <span className={cn("flex items-center gap-2", i <= 1 && "text-ink")}>
-                <span className={cn("flex size-5 items-center justify-center rounded-full text-[10px]", i === 0 ? "bg-olive text-ivory" : i === 1 ? "border border-ink" : "border border-ink/20")}>{i === 0 ? <Check className="size-3" /> : i + 1}</span>
+                <span className={cn("flex size-5 items-center justify-center rounded-full text-[11px]", i === 0 ? "bg-olive text-ivory" : i === 1 ? "border border-ink" : "border border-ink/20")}>{i === 0 ? <Check className="size-3" /> : i + 1}</span>
                 {s}
               </span>
               {i < 2 && <span className="h-px w-6 bg-ink/20" />}
@@ -176,7 +176,7 @@ export function CheckoutView() {
                   <span className="flex-1">
                     <span className="flex flex-wrap items-center gap-2 text-sm font-medium">
                       {m.title}
-                      {m.badge && <span className="bg-beige/40 px-2 py-0.5 text-[9.5px] tracking-[0.18em] text-ink uppercase">{m.badge}</span>}
+                      {m.badge && <span className="bg-beige/40 px-2 py-0.5 text-[11px] tracking-[0.18em] text-ink uppercase">{m.badge}</span>}
                     </span>
                     <span className="block text-xs text-taupe">{m.desc}</span>
                   </span>
@@ -227,7 +227,7 @@ export function CheckoutView() {
                   <li key={i.key} className="flex items-center gap-4">
                     <div className="relative h-20 w-15 shrink-0 overflow-hidden bg-sand">
                       <Image src={i.image} alt={i.name} fill sizes="60px" className="object-cover" />
-                      <span className="absolute -top-0 -right-0 flex size-5 items-center justify-center bg-ink text-[10px] text-ivory">{i.quantity}</span>
+                      <span className="absolute -top-0 -right-0 flex size-5 items-center justify-center bg-ink text-[11px] text-ivory">{i.quantity}</span>
                     </div>
                     <div className="min-w-0 flex-1">
                       <p className="truncate text-sm">{i.name}</p>
@@ -255,7 +255,7 @@ export function CheckoutView() {
             <Info className="size-7" />
           </motion.div>
           <DialogHeader className="items-center">
-            <DialogTitle className="mt-2 font-display text-3xl font-normal">Almost there</DialogTitle>
+            <DialogTitle className="mt-2 font-display text-3xl font-medium">Almost there</DialogTitle>
             <DialogDescription className="text-sm leading-relaxed">
               Your details look perfect. {result?.payment === "razorpay" ? "Razorpay checkout" : "Order placement"} will open here once the secure payments &amp; orders backend is connected. You have not been charged.
             </DialogDescription>

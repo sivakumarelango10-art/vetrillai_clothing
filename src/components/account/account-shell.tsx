@@ -6,6 +6,7 @@ import Link from "next/link";
 import { usePathname, useRouter } from "next/navigation";
 import { toast } from "sonner";
 import { cn } from "@/lib/utils";
+import { DEMO_PROFILE } from "@/services/auth";
 import { useAuth, useUI } from "@/stores/ui";
 import { LuxeButton, LuxeLink } from "../shared/luxe-button";
 
@@ -46,12 +47,12 @@ export function AccountShell({ children }: { children: React.ReactNode }) {
         </div>
         <button
           onClick={() => {
-            setUser({ id: "user-demo", firstName: "Aishwarya", lastName: "Raman", email: "aishwarya@example.com", phone: "9840012345" });
-            toast.success("Signed in with the demo account");
+            setUser(DEMO_PROFILE);
+            toast("Previewing the account area", { description: "Sample data only — no real account was created." });
           }}
           className="eyebrow link-underline mt-8 text-taupe"
         >
-          Explore with a demo account
+          Preview the account area (sample data)
         </button>
       </div>
     );
@@ -59,12 +60,15 @@ export function AccountShell({ children }: { children: React.ReactNode }) {
 
   const logout = () => {
     signOut();
-    toast("You've been signed out");
+    toast("Preview closed");
     router.push("/");
   };
 
   return (
-    <div className="container-luxe pt-10 pb-24 lg:pt-14">
+    <div className="container-luxe pt-8 pb-24 lg:pt-14">
+      <p className="mb-8 border border-olive/20 bg-olive/[0.06] px-4 py-3 text-[13px] leading-relaxed text-ink/80" role="status">
+        You&apos;re viewing a <strong className="font-semibold">preview with sample data</strong>. Real accounts, orders and saved details arrive with secure sign-in.
+      </p>
       <div className="mb-10 flex flex-wrap items-end justify-between gap-4">
         <div>
           <p className="eyebrow text-olive">My account</p>
@@ -73,15 +77,15 @@ export function AccountShell({ children }: { children: React.ReactNode }) {
           </h1>
         </div>
         <LuxeButton variant="outline" size="sm" onClick={logout} className="hidden lg:inline-flex">
-          <LogOut /> Sign out
+          <LogOut /> Exit preview
         </LuxeButton>
       </div>
       <div className="grid gap-10 lg:grid-cols-[230px_1fr] lg:gap-14">
-        <nav aria-label="Account" className="no-scrollbar -mx-5 flex gap-1 overflow-x-auto px-5 lg:mx-0 lg:flex-col lg:px-0">
+        <nav aria-label="Account" className="no-scrollbar -mx-4 min-[375px]:-mx-5 flex gap-1 overflow-x-auto px-4 min-[375px]:px-5 lg:mx-0 lg:flex-col lg:px-0">
           {NAV.map((n) => {
             const active = n.href === "/account" ? pathname === "/account" : pathname.startsWith(n.href);
             return (
-              <Link key={n.href} href={n.href} aria-current={active ? "page" : undefined} className={cn("relative flex shrink-0 items-center gap-3 px-4 py-3 text-sm transition-colors", active ? "text-ivory" : "text-ink/70 hover:text-ink")}>
+              <Link key={n.href} href={n.href} aria-current={active ? "page" : undefined} className={cn("relative flex min-h-11 shrink-0 items-center gap-3 px-4 py-3 text-sm transition-colors", active ? "text-ivory" : "text-ink/70 hover:text-ink")}>
                 {active && <motion.span layoutId="account-nav" className="absolute inset-0 -z-0 bg-ink" transition={{ type: "spring", stiffness: 380, damping: 34 }} />}
                 <n.icon className="relative size-4" />
                 <span className="relative">{n.label}</span>
@@ -89,7 +93,7 @@ export function AccountShell({ children }: { children: React.ReactNode }) {
             );
           })}
           <button onClick={logout} className="flex shrink-0 items-center gap-3 px-4 py-3 text-sm text-ink/70 hover:text-destructive lg:mt-6 lg:border-t lg:border-ink/10 lg:pt-6">
-            <LogOut className="size-4" /> Sign out
+            <LogOut className="size-4" /> Exit preview
           </button>
         </nav>
         <motion.div key={pathname} initial={{ opacity: 0, y: 16 }} animate={{ opacity: 1, y: 0 }} transition={{ duration: 0.6, ease: [0.22, 1, 0.36, 1] }} className="min-w-0">

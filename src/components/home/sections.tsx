@@ -12,6 +12,7 @@ import type { Category, Product } from "@/types";
 import { Counter, Marquee, Parallax, RevealImage } from "../motion/effects";
 import { EASE, Reveal, SplitText, Stagger, StaggerItem } from "../motion/reveal";
 import { NewsletterForm } from "../forms/newsletter-form";
+import { ArtDirectedImage } from "../shared/art-directed-image";
 import { ProductGrid } from "../product/product-grid";
 import { LuxeLink } from "../shared/luxe-button";
 
@@ -80,9 +81,9 @@ export function CampaignBanner() {
   return (
     <section ref={ref} className="relative h-[88svh] min-h-[560px] overflow-hidden bg-ink text-ivory" aria-label="The Kalamkari Edit campaign">
       <motion.div className="absolute inset-[-12%_0]" style={reduce ? undefined : { y, scale }}>
-        <Image src="/assets/banners/banner-noir-kalamkari.webp" alt="The Kalamkari Edit — noir kurta with hand-block printed shawl" fill sizes="100vw" className="object-cover object-[50%_30%]" />
+        <ArtDirectedImage mobile="/assets/products/noir-kalamkari-set/noir-kalamkari-set-05.webp" desktop="/assets/banners/banner-noir-kalamkari.webp" alt="The Kalamkari Edit — noir kurta with hand-block printed shawl" mobilePosition="50% 20%" desktopPosition="50% 30%" />
       </motion.div>
-      <div className="absolute inset-0 bg-gradient-to-r from-ink/80 via-ink/40 to-ink/10" />
+      <div className="absolute inset-0 bg-gradient-to-t from-ink/85 via-ink/30 to-ink/10 md:bg-gradient-to-r md:from-ink/80 md:via-ink/40 md:to-ink/10" />
       <div className="container-luxe relative flex h-full flex-col justify-end pb-16 sm:justify-center sm:pb-0">
         <Reveal>
           <p className="eyebrow text-beige">Campaign · Winter ’26</p>

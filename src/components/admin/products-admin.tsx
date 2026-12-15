@@ -7,7 +7,7 @@ import Image from "next/image";
 import Link from "next/link";
 import { useRouter } from "next/navigation";
 import { useMemo, useState } from "react";
-import { useForm } from "react-hook-form";
+import { useForm, useWatch } from "react-hook-form";
 import { toast } from "sonner";
 import { z } from "zod";
 import { Dialog, DialogContent, DialogDescription, DialogHeader, DialogTitle } from "@/components/ui/dialog";
@@ -18,6 +18,9 @@ import { getCategoryName } from "@/services/products";
 import { useAdmin } from "@/stores/admin";
 import type { CategorySlug, Product, Size } from "@/types";
 import { AdminButton, AdminPageHeader, Panel, inputCls } from "./admin-ui";
+
+/** Client-side id for products created in the demo admin (replaced by DB ids later). */
+const newProductId = () => `vt-${Date.now().toString(36).slice(-6)}`;
 
 const STOCK_TONE = { in_stock: "bg-olive/10 text-olive", low_stock: "bg-clay/15 text-clay", out_of_stock: "bg-destructive/10 text-destructive" };
 const STOCK_LABEL = { in_stock: "In stock", low_stock: "Low stock", out_of_stock: "Sold out" };
@@ -56,7 +59,7 @@ export function ProductsTable() {
             ))}
           </select>
         </div>
-        <div className="-mx-5 overflow-x-auto sm:-mx-6">
+        <div className="-mx-5 overflow-x-auto overscroll-x-contain sm:-mx-6">
           <table className="w-full min-w-[760px] text-sm">
             <thead>
               <tr className="border-b border-ink/8 text-left text-xs text-taupe">
@@ -94,20 +97,20 @@ export function ProductsTable() {
                     </td>
                     <td className="px-5 py-3 sm:px-6">
                       <div className="flex justify-end gap-1">
-                        <Link href={`/admin/products/${p.id}`} className="inline-flex size-8 items-center justify-center rounded-md hover:bg-ink/5" aria-label={`Edit ${p.name}`}>
+                        <Link href={`/admin/products/${p.id}`} className="inline-flex size-10 items-center justify-center rounded-md hover:bg-ink/5" aria-label={`Edit ${p.name}`}>
                           <Edit3 className="size-4" />
                         </Link>
                         <button
-                          className="inline-flex size-8 items-center justify-center rounded-md hover:bg-ink/5"
+                          className="inline-flex size-10 items-center justify-center rounded-md hover:bg-ink/5"
                           aria-label={`Duplicate ${p.name}`}
                           onClick={() => {
-                            upsert({ ...p, id: `vt-${Date.now().toString().slice(-6)}`, slug: `${p.slug}-copy`, name: `${p.name} (copy)` });
+                            upsert({ ...p, id: newProductId(), slug: `${p.slug}-copy`, name: `${p.name} (copy)` });
                             toast.success("Product duplicated");
                           }}
                         >
                           <Copy className="size-4" />
                         </button>
-                        <button className="inline-flex size-8 items-center justify-center rounded-md text-destructive hover:bg-destructive/10" aria-label={`Delete ${p.name}`} onClick={() => setConfirm(p)}>
+                        <button className="inline-flex size-10 items-center justify-center rounded-md text-destructive hover:bg-destructive/10" aria-label={`Delete ${p.name}`} onClick={() => setConfirm(p)}>
                           <Trash2 className="size-4" />
                         </button>
                       </div>
@@ -124,7 +127,7 @@ export function ProductsTable() {
       <Dialog open={!!confirm} onOpenChange={(o) => !o && setConfirm(null)}>
         <DialogContent className="max-w-[calc(100%-2rem)] bg-ivory p-6 sm:max-w-md">
           <DialogHeader>
-            <DialogTitle className="font-display text-2xl font-normal">Delete product?</DialogTitle>
+            <DialogTitle className="font-display text-2xl font-medium">Delete product?</DialogTitle>
             <DialogDescription>“{confirm?.name}” will be removed from the catalogue. This only affects the current demo session.</DialogDescription>
           </DialogHeader>
           <div className="flex justify-end gap-2">
@@ -178,13 +181,14 @@ export function ProductForm({ productId }: { productId?: string }) {
   const upsert = useAdmin((s) => s.upsertProduct);
   const [images, setImages] = useState<{ src: string; alt: string }[]>(existing?.images ?? []);
 
-  const { register, handleSubmit, formState, setValue, watch } = useForm<Values>({
+  const { register, handleSubmit, formState, setValue, control } = useForm<Values>({
     resolver: zodResolver(schema),
     defaultValues: existing
       ? { ...existing, salePrice: existing.salePrice ?? 0, sizes: existing.sizes, colorName: existing.colors[0]?.name ?? "", colorHex: existing.colors[0]?.hex ?? "#3b4426" }
       : { category: "kurtis", collection: collections[0].slug, sizes: ["S", "M", "L"], colorHex: "#3b4426", isFeatured: false, isNewArrival: true, isBestseller: false, stock: 10, salePrice: 0 },
   });
-  const sizes = watch("sizes") ?? [];
+  const sizes = useWatch({ control, name: "sizes" }) ?? [];
+  const colorHex = useWatch({ control, name: "colorHex" });
   const e = formState.errors;
 
   if (productId && !existing) {
@@ -206,7 +210,7 @@ export function ProductForm({ productId }: { productId?: string }) {
   const onSubmit = async (v: Values) => {
     await new Promise((r) => setTimeout(r, 500));
     const base: Product = existing ?? {
-      id: `vt-${Date.now().toString().slice(-6)}`,
+      id: newProductId(),
       rating: 0,
       reviewCount: 0,
       popularity: 50,
@@ -242,7 +246,7 @@ export function ProductForm({ productId }: { productId?: string }) {
 
   return (
     <form onSubmit={handleSubmit(onSubmit)} noValidate>
-      <Link href="/admin/products" className="mb-4 inline-flex items-center gap-2 text-sm text-taupe hover:text-ink">
+      <Link href="/admin/products" className="mb-2 inline-flex min-h-11 items-center gap-2 text-sm text-taupe hover:text-ink">
         <ArrowLeft className="size-4" /> Products
       </Link>
       <AdminPageHeader
@@ -279,7 +283,7 @@ export function ProductForm({ productId }: { productId?: string }) {
                 {images.map((img, i) => (
                   <motion.div key={img.src + i} layout initial={{ opacity: 0, scale: 0.8 }} animate={{ opacity: 1, scale: 1 }} exit={{ opacity: 0, scale: 0.8 }} className="group relative aspect-[3/4] overflow-hidden rounded-md bg-sand">
                     <Image src={img.src} alt={img.alt} fill sizes="120px" className="object-cover" unoptimized={img.src.startsWith("blob:")} />
-                    {i === 0 && <span className="absolute bottom-1 left-1 rounded bg-ink/80 px-1.5 text-[10px] text-ivory">Cover</span>}
+                    {i === 0 && <span className="absolute bottom-1 left-1 rounded bg-ink/80 px-1.5 text-[11px] text-ivory">Cover</span>}
                     <button type="button" onClick={() => setImages((x) => x.filter((_, k) => k !== i))} className="absolute top-1 right-1 inline-flex size-6 items-center justify-center rounded-full bg-ivory/90 opacity-0 transition-opacity group-hover:opacity-100" aria-label="Remove image">
                       <X className="size-3" />
                     </button>
@@ -312,7 +316,7 @@ export function ProductForm({ productId }: { productId?: string }) {
               </L>
               <L label="Colour swatch" error={e.colorHex?.message}>
                 <div className="flex gap-2">
-                  <input type="color" className="h-10 w-12 cursor-pointer rounded-md border border-ink/15 bg-ivory" value={watch("colorHex")} onChange={(ev) => setValue("colorHex", ev.target.value)} aria-label="Pick colour" />
+                  <input type="color" className="h-10 w-12 shrink-0 cursor-pointer rounded-md border border-ink/15 bg-ivory" value={colorHex ?? "#3b4426"} onChange={(ev) => setValue("colorHex", ev.target.value)} aria-label="Pick colour" />
                   <input className={inputCls} {...register("colorHex")} />
                 </div>
               </L>

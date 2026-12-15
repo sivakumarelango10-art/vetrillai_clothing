@@ -20,13 +20,13 @@ export function SizeGuide({ highlight }: { highlight?: string }) {
   const conv = (v: number) => (unit === "in" ? v : Math.round(v * 2.54));
   return (
     <>
-      <button type="button" onClick={() => setOpen(true)} className="eyebrow link-underline inline-flex items-center gap-1.5 text-[10px] text-ink/70">
+      <button type="button" onClick={() => setOpen(true)} className="eyebrow -mr-2 inline-flex min-h-11 items-center gap-1.5 px-2 text-[11px] text-ink/70 hover:text-ink">
         <Ruler className="size-3.5" /> Size guide
       </button>
       <Dialog open={open} onOpenChange={setOpen}>
         <DialogContent className="max-w-[calc(100%-2rem)] rounded-none bg-ivory p-6 sm:max-w-xl sm:p-8">
           <DialogHeader>
-            <DialogTitle className="font-display text-3xl font-normal">Size guide</DialogTitle>
+            <DialogTitle className="font-display text-3xl font-medium">Size guide</DialogTitle>
             <DialogDescription>Garment-fit body measurements. Our model is 5&apos;4&quot; and wears size S. Between sizes? Size up for a relaxed fit.</DialogDescription>
           </DialogHeader>
           <div className="mt-2 inline-flex self-start border border-ink/15 p-0.5">

@@ -28,7 +28,7 @@ export function OrderSummary({ cta = true }: { cta?: boolean }) {
       </div>
       <dl className="mt-6 space-y-2.5 border-t border-ink/10 pt-6 text-sm">
         <div className="flex justify-between">
-          <dt className="text-taupe">Subtotal ({t.itemCount} items)</dt>
+          <dt className="text-taupe">Subtotal ({t.itemCount} {t.itemCount === 1 ? "item" : "items"})</dt>
           <dd className="tabular-nums">{formatPrice(t.subtotal + t.savings)}</dd>
         </div>
         {t.savings > 0 && (
@@ -127,23 +127,23 @@ export function CartPageView() {
             <h1 className="display-lg mt-3">Shopping bag</h1>
           </div>
           <div className="flex items-center gap-6">
-            <Link href="/shop" className="eyebrow link-underline inline-flex items-center gap-2 text-ink/70">
+            <Link href="/shop" className="eyebrow inline-flex min-h-11 items-center gap-2 text-ink/70 hover:text-ink">
               <ArrowLeft className="size-3.5" /> Continue shopping
             </Link>
-            <button onClick={clear} className="eyebrow link-underline text-taupe">
+            <button onClick={clear} className="eyebrow min-h-11 text-taupe hover:text-ink">
               Clear bag
             </button>
           </div>
         </div>
         <div className="grid gap-10 lg:grid-cols-12 lg:gap-14">
-          <ul className="border-t border-ink/10 lg:col-span-7">
+          <ul className="min-w-0 border-t border-ink/10 lg:col-span-7">
             <AnimatePresence initial={false}>
               {items.map((i) => (
                 <CartLine key={i.key} item={i} />
               ))}
             </AnimatePresence>
           </ul>
-          <div className="lg:col-span-5">
+          <div className="min-w-0 lg:col-span-5">
             <div className="lg:sticky lg:top-[calc(var(--header-h)+1.5rem)]">
               <OrderSummary />
             </div>

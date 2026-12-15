@@ -14,7 +14,7 @@ export const Field = forwardRef<HTMLInputElement, FieldProps>(({ label, error, h
   const isPassword = type === "password";
   return (
     <div className={containerClassName}>
-      <label htmlFor={fid} className="eyebrow mb-2 block text-[10px] text-ink/70">
+      <label htmlFor={fid} className="mb-2 block text-[13px] font-semibold text-ink/80">
         {label}
       </label>
       <div className="relative">
@@ -25,7 +25,7 @@ export const Field = forwardRef<HTMLInputElement, FieldProps>(({ label, error, h
           aria-invalid={!!error}
           aria-describedby={error ? `${fid}-err` : hint ? `${fid}-hint` : undefined}
           className={cn(
-            "h-12 w-full border bg-paper px-4 text-sm text-ink transition-[border-color,box-shadow] duration-300 outline-none placeholder:text-taupe/70 focus:border-ink focus:shadow-[0_0_0_3px_rgba(59,68,38,0.08)]",
+            "h-[52px] w-full rounded-[2px] border bg-paper px-4 text-base text-ink transition-[border-color,box-shadow] duration-200 outline-none placeholder:text-taupe/70 focus:border-ink focus:shadow-[0_0_0_3px_rgba(59,68,38,0.1)] sm:text-[15px]",
             error ? "border-destructive/60" : "border-ink/15",
             isPassword && "pr-12",
             className,
@@ -33,7 +33,7 @@ export const Field = forwardRef<HTMLInputElement, FieldProps>(({ label, error, h
           {...props}
         />
         {isPassword && (
-          <button type="button" onClick={() => setShow((v) => !v)} aria-label={show ? "Hide password" : "Show password"} className="absolute top-1/2 right-2 inline-flex size-9 -translate-y-1/2 items-center justify-center text-taupe hover:text-ink">
+          <button type="button" onClick={() => setShow((v) => !v)} aria-label={show ? "Hide password" : "Show password"} aria-pressed={show} className="absolute top-1/2 right-1 inline-flex size-11 -translate-y-1/2 items-center justify-center text-taupe hover:text-ink">
             {show ? <EyeOff className="size-4" /> : <Eye className="size-4" />}
           </button>
         )}
@@ -60,14 +60,14 @@ export const SelectField = forwardRef<HTMLSelectElement, React.SelectHTMLAttribu
     const fid = id ?? auto;
     return (
       <div>
-        <label htmlFor={fid} className="eyebrow mb-2 block text-[10px] text-ink/70">
+        <label htmlFor={fid} className="mb-2 block text-[13px] font-semibold text-ink/80">
           {label}
         </label>
         <select
           ref={ref}
           id={fid}
           aria-invalid={!!error}
-          className={cn("h-12 w-full appearance-none border bg-paper bg-[url(\"data:image/svg+xml;utf8,<svg xmlns='http://www.w3.org/2000/svg' width='12' height='12' viewBox='0 0 24 24' fill='none' stroke='%23161513' stroke-width='1.5'><path d='m6 9 6 6 6-6'/></svg>\")] bg-[position:right_1rem_center] bg-no-repeat px-4 pr-10 text-sm outline-none focus:border-ink", error ? "border-destructive/60" : "border-ink/15", className)}
+          className={cn("h-[52px] w-full appearance-none rounded-[2px] border bg-paper text-base sm:text-[15px] bg-[url(\"data:image/svg+xml;utf8,<svg xmlns='http://www.w3.org/2000/svg' width='12' height='12' viewBox='0 0 24 24' fill='none' stroke='%23161513' stroke-width='1.5'><path d='m6 9 6 6 6-6'/></svg>\")] bg-[position:right_1rem_center] bg-no-repeat px-4 pr-10 outline-none focus:border-ink", error ? "border-destructive/60" : "border-ink/15", className)}
           {...props}
         >
           <option value="">Select</option>

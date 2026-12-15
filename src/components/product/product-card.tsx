@@ -1,24 +1,31 @@
 "use client";
 
 import { AnimatePresence, motion } from "motion/react";
-import { Plus, Star } from "lucide-react";
+import { Plus, Star, X } from "lucide-react";
 import Image from "next/image";
 import Link from "next/link";
 import { useState } from "react";
 import { toast } from "sonner";
-import { getCategoryName } from "@/services/products";
+import { blurProps } from "@/lib/images";
 import { cn } from "@/lib/utils";
+import { getCategoryName } from "@/services/products";
 import { useCart } from "@/stores/cart";
 import { useUI } from "@/stores/ui";
 import type { Product } from "@/types";
 import { Price, ProductBadges, WishlistButton } from "./product-bits";
 
-export function ProductCard({ product, priority = false, className, sizes = "(min-width: 1280px) 25vw, (min-width: 768px) 33vw, 50vw" }: { product: Product; priority?: boolean; className?: string; sizes?: string }) {
+const DEFAULT_SIZES = "(min-width: 1280px) 22vw, (min-width: 768px) 31vw, 48vw";
+
+export function ProductCard({ product, priority = false, className, sizes = DEFAULT_SIZES }: { product: Product; priority?: boolean; className?: string; sizes?: string }) {
   const [quick, setQuick] = useState(false);
   const addItem = useCart((s) => s.addItem);
   const setCartOpen = useUI((s) => s.setCartOpen);
   const soldOut = product.stockStatus === "out_of_stock";
-  const second = product.images[1] ?? product.images[0];
+  const lowStock = product.stockStatus === "low_stock";
+  const hasAlt = product.images.length > 1;
+  const cover = product.images[0];
+  const alt = product.images[1] ?? cover;
+  const href = `/product/${product.slug}`;
 
   const quickAdd = (size: Product["sizes"][number]) => {
     addItem(product, { size });
@@ -30,31 +37,43 @@ export function ProductCard({ product, priority = false, className, sizes = "(mi
   };
 
   return (
-    <article className={cn("group/card relative", className)} onMouseLeave={() => setQuick(false)}>
+    <article className={cn("group/card relative flex flex-col", className)} onMouseLeave={() => setQuick(false)}>
       <div className="relative aspect-[3/4] overflow-hidden bg-sand">
-        <Link href={`/product/${product.slug}`} aria-label={product.name} data-cursor="View" className="absolute inset-0 block">
+        <Link href={href} aria-label={product.name} data-cursor="View" className="absolute inset-0 block">
           <Image
-            src={product.images[0].src}
-            alt={product.images[0].alt}
+            src={cover.src}
+            alt={cover.alt}
             fill
             priority={priority}
             sizes={sizes}
-            className={cn("object-cover transition-[transform,opacity] duration-[1.2s] ease-[var(--ease-luxe)] group-hover/card:scale-[1.04]", second !== product.images[0] && "md:group-hover/card:opacity-0", soldOut && "grayscale-[35%]")}
+            className={cn(
+              "object-cover object-[50%_20%] transition-[transform,opacity] duration-700 ease-[var(--ease-luxe)] md:group-hover/card:scale-[1.03]",
+              hasAlt && "md:group-hover/card:opacity-0",
+              soldOut && "opacity-70 grayscale-[40%]",
+            )}
+            {...blurProps(cover.src)}
           />
-          {second !== product.images[0] && (
+          {hasAlt && (
             <Image
-              src={second.src}
+              src={alt.src}
               alt=""
               aria-hidden
               fill
+              loading="lazy"
               sizes={sizes}
-              className="hidden scale-[1.06] object-cover opacity-0 transition-[transform,opacity] duration-[1.2s] ease-[var(--ease-luxe)] md:block md:group-hover/card:scale-100 md:group-hover/card:opacity-100"
+              className="hidden scale-[1.04] object-cover object-[50%_20%] opacity-0 transition-[transform,opacity] duration-700 ease-[var(--ease-luxe)] md:block md:group-hover/card:scale-100 md:group-hover/card:opacity-100"
             />
           )}
         </Link>
 
-        <ProductBadges product={product} className="pointer-events-none absolute top-3 left-3" />
-        <WishlistButton product={product} className="absolute top-3 right-3 z-10" />
+        <ProductBadges product={product} className="pointer-events-none absolute top-2.5 left-2.5 sm:top-3 sm:left-3" />
+        <WishlistButton product={product} className="absolute top-1.5 right-1.5 z-10 sm:top-2.5 sm:right-2.5" />
+
+        {lowStock && !quick && (
+          <p className="pointer-events-none absolute inset-x-0 bottom-0 bg-ivory/90 py-1.5 text-center text-[11px] font-semibold tracking-[0.06em] text-clay uppercase backdrop-blur-sm">
+            Only {product.stock} left
+          </p>
+        )}
 
         {!soldOut && (
           <>
@@ -62,13 +81,14 @@ export function ProductCard({ product, priority = false, className, sizes = "(mi
               type="button"
               onClick={() => setQuick((v) => !v)}
               aria-expanded={quick}
-              aria-label={`Quick add ${product.name}`}
+              aria-label={quick ? "Close size picker" : `Quick add ${product.name} to bag`}
               className={cn(
-                "absolute right-3 bottom-3 z-10 inline-flex size-9 items-center justify-center rounded-full bg-ivory/90 text-ink shadow-sm backdrop-blur transition-all duration-500 hover:bg-ink hover:text-ivory md:opacity-0 md:group-hover/card:opacity-100",
-                quick && "rotate-45 bg-ink text-ivory md:opacity-100",
+                "absolute right-1.5 z-10 inline-flex size-10 items-center justify-center rounded-full bg-ivory/95 text-ink shadow-sm backdrop-blur transition-[opacity,background-color,color] duration-300 hover:bg-ink hover:text-ivory sm:right-2.5 md:opacity-0 md:group-hover/card:opacity-100 md:focus-visible:opacity-100",
+                lowStock && !quick ? "bottom-9" : "bottom-1.5 sm:bottom-2.5",
+                quick && "bg-ink text-ivory md:opacity-100",
               )}
             >
-              <Plus className="size-4" />
+              {quick ? <X className="size-4" /> : <Plus className="size-4" />}
             </button>
             <AnimatePresence>
               {quick && (
@@ -76,23 +96,17 @@ export function ProductCard({ product, priority = false, className, sizes = "(mi
                   initial={{ y: "100%" }}
                   animate={{ y: 0 }}
                   exit={{ y: "100%" }}
-                  transition={{ duration: 0.45, ease: [0.22, 1, 0.36, 1] }}
-                  className="absolute inset-x-0 bottom-0 z-[5] bg-ivory/95 px-3 pt-3 pb-14 backdrop-blur"
+                  transition={{ duration: 0.28, ease: [0.22, 1, 0.36, 1] }}
+                  className="absolute inset-x-0 bottom-0 z-[5] bg-ivory/97 px-2.5 pt-3 pb-14 backdrop-blur sm:pb-16"
+                  role="group"
+                  aria-label="Choose a size"
                 >
-                  <p className="eyebrow mb-2 text-center text-[9.5px] text-taupe">Select size</p>
-                  <div className="flex flex-wrap justify-center gap-1.5">
-                    {product.sizes.map((s, i) => (
-                      <motion.button
-                        key={s}
-                        type="button"
-                        initial={{ opacity: 0, y: 8 }}
-                        animate={{ opacity: 1, y: 0 }}
-                        transition={{ delay: 0.05 + i * 0.03 }}
-                        onClick={() => quickAdd(s)}
-                        className="h-8 min-w-9 border border-ink/15 px-2 text-xs transition-colors hover:border-ink hover:bg-ink hover:text-ivory"
-                      >
+                  <p className="mb-2 text-center text-[11px] font-semibold tracking-[0.12em] text-taupe uppercase">Select size</p>
+                  <div className="grid grid-cols-3 gap-1.5">
+                    {product.sizes.map((s) => (
+                      <button key={s} type="button" onClick={() => quickAdd(s)} className="h-10 border border-ink/15 text-[13px] font-medium transition-colors hover:border-ink hover:bg-ink hover:text-ivory">
                         {s}
-                      </motion.button>
+                      </button>
                     ))}
                   </div>
                 </motion.div>
@@ -102,24 +116,27 @@ export function ProductCard({ product, priority = false, className, sizes = "(mi
         )}
       </div>
 
-      <div className="mt-3.5 flex items-start justify-between gap-3">
-        <div className="min-w-0">
-          <p className="eyebrow mb-1 truncate text-[9.5px] text-taupe">{getCategoryName(product.category)}</p>
-          <h3 className="line-clamp-1 font-display text-[1.2rem] leading-snug text-ink sm:text-[1.32rem]">
-            <Link href={`/product/${product.slug}`} className="transition-colors hover:text-olive">
-              {product.name}
-            </Link>
-          </h3>
+      <div className="mt-3 flex flex-1 flex-col">
+        <div className="flex items-center justify-between gap-2">
+          <p className="truncate text-[11px] font-semibold tracking-[0.12em] text-taupe uppercase">{getCategoryName(product.category)}</p>
+          <span className="flex shrink-0 items-center gap-1 text-[12px] font-medium text-ink/70" aria-label={`Rated ${product.rating} out of 5`}>
+            <Star className="size-3 fill-clay stroke-clay" /> {product.rating.toFixed(1)}
+          </span>
         </div>
-        <span className="mt-4 hidden shrink-0 items-center gap-1 text-xs text-taupe sm:flex">
-          <Star className="size-3 fill-beige stroke-beige" /> {product.rating.toFixed(1)}
-        </span>
-      </div>
-      <Price price={product.price} salePrice={product.salePrice} className="mt-1" />
-      <div className="mt-2.5 flex items-center gap-1.5" aria-label={`Colour: ${product.colors.map((c) => c.name).join(", ")}`}>
-        {product.colors.map((c) => (
-          <span key={c.name} className="size-3 rounded-full ring-1 ring-ink/15 ring-offset-2 ring-offset-ivory" style={{ background: c.hex }} />
-        ))}
+        <h3 className="product-name mt-1 line-clamp-2">
+          <Link href={href} className="transition-colors hover:text-olive">
+            {product.name}
+          </Link>
+        </h3>
+        <Price price={product.price} salePrice={product.salePrice} className="mt-1.5" />
+        {product.colors.length > 0 && (
+          <div className="mt-2 flex items-center gap-2" aria-label={`Colour: ${product.colors.map((c) => c.name).join(", ")}`}>
+            {product.colors.map((c) => (
+              <span key={c.name} className="size-3 rounded-full ring-1 ring-ink/15 ring-offset-2 ring-offset-ivory" style={{ background: c.hex }} />
+            ))}
+            <span className="truncate text-[12px] text-taupe">{product.colors[0].name}</span>
+          </div>
+        )}
       </div>
     </article>
   );
@@ -129,7 +146,7 @@ export function ProductCardSkeleton() {
   return (
     <div aria-hidden>
       <div className="skeleton-shimmer aspect-[3/4]" />
-      <div className="skeleton-shimmer mt-4 h-3 w-1/3" />
+      <div className="skeleton-shimmer mt-3 h-3 w-1/3" />
       <div className="skeleton-shimmer mt-2 h-5 w-3/4" />
       <div className="skeleton-shimmer mt-2 h-4 w-1/4" />
     </div>

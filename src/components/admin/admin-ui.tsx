@@ -21,7 +21,7 @@ export function AdminPageHeader({ title, description, actions }: { title: string
 
 export function Panel({ title, action, children, className }: { title?: string; action?: React.ReactNode; children: React.ReactNode; className?: string }) {
   return (
-    <section className={cn("rounded-xl border border-ink/8 bg-ivory p-5 shadow-[0_1px_0_rgba(22,21,19,0.03)] sm:p-6", className)}>
+    <section className={cn("min-w-0 rounded-xl border border-ink/8 bg-ivory p-5 shadow-[0_1px_0_rgba(22,21,19,0.03)] sm:p-6", className)}>
       {(title || action) && (
         <div className="mb-5 flex items-center justify-between gap-3">
           {title && <h2 className="font-display text-xl">{title}</h2>}
@@ -74,7 +74,7 @@ export function RevenueChart({ data, height = 260 }: { data: { month: string; re
         {ticks.map((t) => (
           <g key={t}>
             <line x1={pad.l} x2={W - pad.r} y1={y(t)} y2={y(t)} stroke="currentColor" className="text-ink/8" />
-            <text x={pad.l - 8} y={y(t) + 4} textAnchor="end" className="fill-taupe text-[10px]">
+            <text x={pad.l - 8} y={y(t) + 4} textAnchor="end" className="fill-taupe text-[11px]">
               {t === 0 ? "0" : `₹${compactNumber(t)}`}
             </text>
           </g>

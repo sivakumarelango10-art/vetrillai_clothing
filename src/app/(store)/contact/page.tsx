@@ -27,23 +27,23 @@ export default function ContactPage() {
           <PageHeader eyebrow="Contact" title="We'd love to hear from you." intro="Sizing doubts, delivery questions or a custom request — write to us and a real person from the studio will reply." />
           <ul className="mt-12 space-y-6">
             {channels.map((c, i) => (
-              <Reveal key={c.title} delay={i * 0.06}>
-                <li className="flex items-start gap-4">
+              <li key={c.title}>
+                <Reveal delay={i * 0.06} className="flex items-start gap-4">
                   <span className="flex size-11 shrink-0 items-center justify-center rounded-full bg-sand text-olive">
                     <c.icon className="size-5 stroke-[1.3]" />
                   </span>
                   <div>
                     <p className="eyebrow">{c.title}</p>
                     {c.href ? (
-                      <a href={c.href} target={c.href.startsWith("http") ? "_blank" : undefined} rel="noreferrer" className="link-underline mt-1 inline-block text-sm text-ink/80">
+                      <a href={c.href} target={c.href.startsWith("http") ? "_blank" : undefined} rel="noreferrer" className="link-underline mt-0.5 inline-flex min-h-10 items-center text-sm text-ink/80">
                         {c.body}
                       </a>
                     ) : (
                       <p className="mt-1 text-sm text-ink/80">{c.body}</p>
                     )}
                   </div>
-                </li>
-              </Reveal>
+                </Reveal>
+              </li>
             ))}
           </ul>
         </div>

@@ -7,7 +7,7 @@ import { SITE } from "@/constants/site";
 export default function NotFound() {
   return (
     <main className="relative flex min-h-dvh flex-col items-center justify-center overflow-hidden bg-ivory px-6 py-20 text-center">
-      <Link href="/" aria-label="Vetrillai home" className="absolute top-8">
+      <Link href="/" aria-label="Vetrillai home" className="absolute top-5 inline-flex min-h-11 items-center px-2">
         <Image src={SITE.logo.wordmarkText} alt={SITE.name} width={856} height={134} className="h-7 w-auto" />
       </Link>
       <NotFoundArt />

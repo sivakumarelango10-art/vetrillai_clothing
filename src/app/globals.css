@@ -11,7 +11,7 @@
 @theme inline {
   --color-background: var(--background);
   --color-foreground: var(--foreground);
-  --font-sans: var(--font-jost);
+  --font-sans: var(--font-manrope);
   --font-display: var(--font-cormorant);
   --font-heading: var(--font-cormorant);
   --font-mono: ui-monospace, SFMono-Regular, Menlo, monospace;
@@ -124,7 +124,10 @@
   --sidebar-border: #2c2a26;
   --sidebar-ring: #c8b595;
 
-  --header-h: 4.5rem;
+  --header-h: 3.75rem;
+}
+@media (min-width: 1024px) {
+  :root { --header-h: 4.5rem; }
 }
 
 @layer base {
@@ -148,9 +151,11 @@
   }
   h1, h2, h3, h4 {
     @apply font-display;
-    font-weight: 400;
-    letter-spacing: -0.01em;
+    font-weight: 500;
+    letter-spacing: -0.015em;
+    text-wrap: balance;
   }
+  p { text-wrap: pretty; }
   button:not(:disabled), [role="button"]:not(:disabled) {
     cursor: pointer;
   }
@@ -167,19 +172,53 @@
 
 @layer components {
   .container-luxe {
-    @apply mx-auto w-full max-w-[1520px] px-5 sm:px-8 lg:px-12;
+    @apply mx-auto w-full max-w-[1520px] px-4 min-[375px]:px-5 sm:px-8 lg:px-12;
   }
+  /* ---------------- Typography system ----------------
+     Display & headings: Cormorant Garamond 500 (editorial serif)
+     Body, navigation, prices, buttons: Manrope (clean sans)
+     Minimum UI text size: 11px. */
   .eyebrow {
-    @apply font-sans text-[10.5px] font-medium tracking-[0.32em] uppercase;
+    @apply font-sans text-[11px] font-semibold tracking-[0.18em] uppercase;
   }
   .display-xl {
-    @apply font-display text-[3.4rem] leading-[0.92] sm:text-7xl lg:text-[7.5rem] xl:text-[8.75rem];
+    @apply font-display font-medium;
+    font-size: clamp(2.85rem, 9vw + 0.75rem, 8.25rem);
+    line-height: 0.94;
+    letter-spacing: -0.025em;
   }
   .display-lg {
-    @apply font-display text-[2.6rem] leading-[1] sm:text-6xl lg:text-7xl;
+    @apply font-display font-medium;
+    font-size: clamp(2.35rem, 4.5vw + 1.2rem, 4.75rem);
+    line-height: 1.02;
+    letter-spacing: -0.02em;
   }
   .display-md {
-    @apply font-display text-[2.1rem] leading-[1.05] sm:text-5xl;
+    @apply font-display font-medium;
+    font-size: clamp(2rem, 2.6vw + 1.25rem, 3.25rem);
+    line-height: 1.06;
+    letter-spacing: -0.015em;
+  }
+  .heading-sm {
+    @apply font-display text-[1.6rem] leading-tight font-medium;
+  }
+  .body-lg {
+    @apply text-[16px] leading-[1.7] sm:text-[17px];
+  }
+  .body-md {
+    @apply text-[15px] leading-[1.65];
+  }
+  .caption {
+    @apply text-[12px] leading-snug;
+  }
+  .nav-link {
+    @apply font-sans text-[12px] font-semibold tracking-[0.14em] uppercase;
+  }
+  .product-name {
+    @apply font-display text-[1.18rem] leading-[1.2] font-medium sm:text-[1.3rem];
+  }
+  .price {
+    @apply font-sans font-semibold tabular-nums;
   }
   .link-underline {
     position: relative;
@@ -236,3 +275,8 @@
 }
 
 .intro-seen .vt-preloader { display: none; }
+
+/* Art-directed images: switch focal point with the source breakpoint. */
+@media (min-width: 768px) {
+  img[data-art-directed] { object-position: var(--ad-pos-desktop) !important; }
+}

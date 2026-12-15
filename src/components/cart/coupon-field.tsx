@@ -42,7 +42,7 @@ export function CouponField({ subtotal }: { subtotal: number }) {
           </motion.div>
         ) : (
           <motion.form key="form" onSubmit={submit} initial={{ opacity: 0 }} animate={{ opacity: 1 }} exit={{ opacity: 0 }} noValidate>
-            <label htmlFor="coupon" className="eyebrow mb-2 block text-[10px] text-taupe">
+            <label htmlFor="coupon" className="eyebrow mb-2 block text-[11px] text-taupe">
               Coupon code
             </label>
             <div className="flex">
@@ -57,7 +57,7 @@ export function CouponField({ subtotal }: { subtotal: number }) {
                 className="h-11 min-w-0 flex-1 border border-r-0 border-ink/15 bg-paper px-3 text-sm uppercase outline-none placeholder:normal-case focus:border-ink"
                 aria-invalid={!!error}
               />
-              <button type="submit" disabled={loading} className="eyebrow h-11 shrink-0 bg-ink px-5 text-[10px] text-ivory transition-opacity hover:opacity-85 disabled:opacity-60">
+              <button type="submit" disabled={loading} className="eyebrow h-11 shrink-0 bg-ink px-5 text-[11px] text-ivory transition-opacity hover:opacity-85 disabled:opacity-60">
                 {loading ? <Loader2 className="size-4 animate-spin" /> : "Apply"}
               </button>
             </div>

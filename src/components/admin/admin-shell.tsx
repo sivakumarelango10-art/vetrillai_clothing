@@ -7,6 +7,7 @@ import Link from "next/link";
 import { usePathname } from "next/navigation";
 import { useState } from "react";
 import { SITE } from "@/constants/site";
+import { useEscape, useFocusTrap, useLockScroll } from "@/hooks/use-overlay";
 import { cn } from "@/lib/utils";
 import { useAdmin } from "@/stores/admin";
 
@@ -38,12 +39,12 @@ function SidebarContent({ onNavigate }: { onNavigate?: () => void }) {
     <div className="flex h-full flex-col">
       <Link href="/admin" onClick={onNavigate} className="flex items-center gap-3 px-6 py-6">
         <Image src={SITE.logo.wordmarkTextLight} alt={SITE.name} width={856} height={134} className="h-6 w-auto" />
-        <span className="rounded-sm bg-beige/20 px-1.5 py-0.5 text-[9px] tracking-[0.2em] text-beige uppercase">Admin</span>
+        <span className="rounded-sm bg-beige/20 px-1.5 py-0.5 text-[11px] tracking-[0.2em] text-beige uppercase">Admin</span>
       </Link>
       <nav className="flex-1 space-y-7 overflow-y-auto px-3 py-2" aria-label="Admin">
         {NAV.map((g) => (
           <div key={g.group}>
-            <p className="mb-2 px-3 text-[10px] tracking-[0.22em] text-sidebar-foreground/40 uppercase">{g.group}</p>
+            <p className="mb-2 px-3 text-[11px] tracking-[0.22em] text-sidebar-foreground/40 uppercase">{g.group}</p>
             <ul className="space-y-0.5">
               {g.items.map((n) => {
                 const active = n.href === "/admin" ? pathname === "/admin" : pathname.startsWith(n.href);
@@ -53,7 +54,7 @@ function SidebarContent({ onNavigate }: { onNavigate?: () => void }) {
                       {active && <motion.span layoutId="admin-nav" className="absolute inset-0 rounded-md bg-beige" transition={{ type: "spring", stiffness: 400, damping: 35 }} />}
                       <n.icon className="relative size-4" />
                       <span className="relative flex-1">{n.label}</span>
-                      {n.href === "/admin/orders" && pending > 0 && <span className="relative rounded-full bg-clay px-1.5 text-[10px] text-ivory">{pending}</span>}
+                      {n.href === "/admin/orders" && pending > 0 && <span className="relative rounded-full bg-clay px-1.5 text-[11px] text-ivory">{pending}</span>}
                     </Link>
                   </li>
                 );
@@ -81,6 +82,12 @@ function SidebarContent({ onNavigate }: { onNavigate?: () => void }) {
 export function AdminShell({ children }: { children: React.ReactNode }) {
   const [open, setOpen] = useState(false);
   const [notif, setNotif] = useState(false);
+  useLockScroll(open);
+  useEscape(open || notif, () => {
+    setOpen(false);
+    setNotif(false);
+  });
+  const drawerRef = useFocusTrap<HTMLElement>(open);
   const pathname = usePathname();
   const products = useAdmin((s) => s.products);
   const lowStock = products.filter((p) => p.stock < 10);
@@ -101,8 +108,8 @@ export function AdminShell({ children }: { children: React.ReactNode }) {
         {open && (
           <>
             <motion.div className="fixed inset-0 z-50 bg-ink/50 lg:hidden" initial={{ opacity: 0 }} animate={{ opacity: 1 }} exit={{ opacity: 0 }} onClick={() => setOpen(false)} />
-            <motion.aside className="fixed inset-y-0 left-0 z-50 w-72 bg-sidebar lg:hidden" initial={{ x: "-100%" }} animate={{ x: 0 }} exit={{ x: "-100%" }} transition={{ duration: 0.5, ease: [0.76, 0, 0.24, 1] }}>
-              <button onClick={() => setOpen(false)} className="absolute top-5 right-4 text-sidebar-foreground" aria-label="Close menu">
+            <motion.aside ref={drawerRef} role="dialog" aria-modal="true" aria-label="Admin menu" className="fixed inset-y-0 left-0 z-50 w-72 bg-sidebar lg:hidden" initial={{ x: "-100%" }} animate={{ x: 0 }} exit={{ x: "-100%" }} transition={{ duration: 0.5, ease: [0.76, 0, 0.24, 1] }}>
+              <button onClick={() => setOpen(false)} className="absolute top-3 right-2 inline-flex size-11 items-center justify-center text-sidebar-foreground" aria-label="Close menu">
                 <X className="size-5" />
               </button>
               <SidebarContent onNavigate={() => setOpen(false)} />

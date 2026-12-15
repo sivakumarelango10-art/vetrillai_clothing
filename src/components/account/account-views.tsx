@@ -18,6 +18,7 @@ import type { Address, Order } from "@/types";
 import { Field, INDIAN_STATES, SelectField } from "../forms/field";
 import { Counter } from "../motion/effects";
 import { LuxeButton, LuxeLink } from "../shared/luxe-button";
+import { ToggleSwitch } from "../shared/toggle-switch";
 import { OrderCard } from "./order-ui";
 
 /* ---------------------------- Overview ---------------------------- */
@@ -53,7 +54,7 @@ export function AccountOverview({ orders }: { orders: Order[] }) {
           { label: "Total spent", value: spent, money: true },
         ].map((s) => (
           <div key={s.label} className="bg-ivory p-5 sm:p-7">
-            <p className="eyebrow text-[9.5px] text-taupe">{s.label}</p>
+            <p className="eyebrow text-[11px] text-taupe">{s.label}</p>
             <p className="mt-2 font-display text-3xl sm:text-4xl">{s.money ? <Counter value={s.value} format={(n) => formatPrice(Math.round(n))} /> : <Counter value={s.value} />}</p>
           </div>
         ))}
@@ -63,7 +64,7 @@ export function AccountOverview({ orders }: { orders: Order[] }) {
         <div className="border border-ink/10 p-6">
           <div className="flex items-center justify-between">
             <h2 className="font-display text-2xl">Profile</h2>
-            <button onClick={() => setEdit(true)} className="eyebrow inline-flex items-center gap-1.5 text-[10px] text-ink/70 hover:text-ink">
+            <button onClick={() => setEdit(true)} className="eyebrow -mr-2 inline-flex min-h-11 items-center gap-1.5 px-2 text-[11px] text-ink/70 hover:text-ink">
               <Edit3 className="size-3.5" /> Edit
             </button>
           </div>
@@ -95,7 +96,7 @@ export function AccountOverview({ orders }: { orders: Order[] }) {
       <section>
         <div className="mb-5 flex items-center justify-between">
           <h2 className="font-display text-2xl">Recent orders</h2>
-          <Link href="/account/orders" className="eyebrow link-underline text-ink/70">View all</Link>
+          <Link href="/account/orders" className="eyebrow inline-flex min-h-11 items-center text-ink/70 hover:text-ink">View all</Link>
         </div>
         <div className="space-y-4">
           {orders.slice(0, 2).map((o) => (
@@ -107,7 +108,7 @@ export function AccountOverview({ orders }: { orders: Order[] }) {
       <Dialog open={edit} onOpenChange={(o) => { setEdit(o); if (!o) reset(); }}>
         <DialogContent className="max-w-[calc(100%-2rem)] rounded-none bg-ivory p-6 sm:max-w-lg sm:p-8">
           <DialogHeader>
-            <DialogTitle className="font-display text-3xl font-normal">Edit profile</DialogTitle>
+            <DialogTitle className="font-display text-3xl font-medium">Edit profile</DialogTitle>
             <DialogDescription>Changes save to this device until Supabase profiles are connected.</DialogDescription>
           </DialogHeader>
           <form onSubmit={handleSubmit(save)} noValidate className="grid gap-4 sm:grid-cols-2">
@@ -134,7 +135,7 @@ export function OrdersList({ orders }: { orders: Order[] }) {
     <div>
       <div className="mb-6 flex gap-2">
         {(["all", "active", "delivered"] as const).map((t) => (
-          <button key={t} onClick={() => setTab(t)} className={cn("relative px-4 py-2 text-sm capitalize transition-colors", tab === t ? "text-ivory" : "text-ink/70 hover:text-ink")}>
+          <button key={t} onClick={() => setTab(t)} className={cn("relative min-h-11 px-4 py-2 text-sm capitalize transition-colors", tab === t ? "text-ivory" : "text-ink/70 hover:text-ink")}>
             {tab === t && <motion.span layoutId="orders-tab" className="absolute inset-0 rounded-full bg-ink" />}
             <span className="relative">{t}</span>
           </button>
@@ -192,7 +193,7 @@ export function AddressBook({ initial }: { initial: Address[] }) {
                 <p className="eyebrow flex items-center gap-2">
                   <Home className="size-3.5" /> {a.label}
                 </p>
-                {a.isDefault && <span className="bg-olive px-2 py-0.5 text-[9px] tracking-[0.18em] text-ivory uppercase">Default</span>}
+                {a.isDefault && <span className="bg-olive px-2 py-0.5 text-[11px] tracking-[0.18em] text-ivory uppercase">Default</span>}
               </div>
               <address className="mt-4 text-sm leading-relaxed not-italic text-ink/80">
                 {a.fullName}
@@ -204,14 +205,14 @@ export function AddressBook({ initial }: { initial: Address[] }) {
                 <br />
                 +91 {a.phone}
               </address>
-              <div className="mt-5 flex flex-wrap gap-4 text-xs">
-                <button onClick={() => open(a)} className="eyebrow link-underline text-[10px]">Edit</button>
+              <div className="mt-3 -ml-2 flex flex-wrap text-xs">
+                <button onClick={() => open(a)} className="eyebrow inline-flex min-h-11 items-center px-2 text-[11px] hover:text-olive">Edit</button>
                 {!a.isDefault && (
-                  <button onClick={() => { setList((l) => l.map((x) => ({ ...x, isDefault: x.id === a.id }))); toast("Default address updated"); }} className="eyebrow link-underline text-[10px]">
+                  <button onClick={() => { setList((l) => l.map((x) => ({ ...x, isDefault: x.id === a.id }))); toast("Default address updated"); }} className="eyebrow inline-flex min-h-11 items-center px-2 text-[11px] hover:text-olive">
                     Set as default
                   </button>
                 )}
-                <button onClick={() => { setList((l) => l.filter((x) => x.id !== a.id)); toast("Address removed"); }} className="eyebrow inline-flex items-center gap-1 text-[10px] text-destructive">
+                <button onClick={() => { setList((l) => l.filter((x) => x.id !== a.id)); toast("Address removed"); }} className="eyebrow inline-flex min-h-11 items-center gap-1 px-2 text-[11px] text-destructive">
                   <Trash2 className="size-3" /> Delete
                 </button>
               </div>
@@ -227,7 +228,7 @@ export function AddressBook({ initial }: { initial: Address[] }) {
       <Dialog open={!!editing} onOpenChange={(o) => !o && setEditing(null)}>
         <DialogContent className="max-h-[90dvh] max-w-[calc(100%-2rem)] overflow-y-auto rounded-none bg-ivory p-6 sm:max-w-lg sm:p-8">
           <DialogHeader>
-            <DialogTitle className="font-display text-3xl font-normal">{editing === "new" ? "New address" : "Edit address"}</DialogTitle>
+            <DialogTitle className="font-display text-3xl font-medium">{editing === "new" ? "New address" : "Edit address"}</DialogTitle>
             <DialogDescription>Used for faster checkout.</DialogDescription>
           </DialogHeader>
           <form onSubmit={handleSubmit(save)} noValidate className="grid gap-4 sm:grid-cols-2">
@@ -260,9 +261,7 @@ function Toggle({ label, desc, defaultOn }: { label: string; desc: string; defau
         <p className="text-sm">{label}</p>
         <p className="text-xs text-taupe">{desc}</p>
       </div>
-      <button role="switch" aria-checked={on} aria-label={label} onClick={() => { setOn(!on); toast(`${label} ${!on ? "on" : "off"}`); }} className={cn("relative h-6 w-11 shrink-0 rounded-full transition-colors duration-300", on ? "bg-olive" : "bg-ink/15")}>
-        <motion.span layout transition={{ type: "spring", stiffness: 500, damping: 30 }} className={cn("absolute top-1 size-4 rounded-full bg-ivory shadow", on ? "right-1" : "left-1")} />
-      </button>
+      <ToggleSwitch checked={on} label={label} onChange={(v) => { setOn(v); toast(`${label} ${v ? "on" : "off"}`); }} />
     </div>
   );
 }
@@ -310,7 +309,7 @@ export function AccountSettings() {
       <Dialog open={confirmDelete} onOpenChange={setConfirmDelete}>
         <DialogContent className="max-w-[calc(100%-2rem)] rounded-none bg-ivory p-8 sm:max-w-md">
           <DialogHeader>
-            <DialogTitle className="font-display text-3xl font-normal">Are you sure?</DialogTitle>
+            <DialogTitle className="font-display text-3xl font-medium">Are you sure?</DialogTitle>
             <DialogDescription>This can&apos;t be undone. In this demo it simply signs you out.</DialogDescription>
           </DialogHeader>
           <div className="grid grid-cols-2 gap-3">

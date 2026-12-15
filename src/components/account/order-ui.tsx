@@ -29,7 +29,7 @@ export const STATUS_TONE: Record<OrderStatus, string> = {
 };
 
 export function StatusPill({ status, className }: { status: OrderStatus; className?: string }) {
-  return <span className={cn("inline-flex items-center px-2.5 py-1 text-[10px] font-medium tracking-[0.16em] uppercase", STATUS_TONE[status], className)}>{STATUS_LABEL[status]}</span>;
+  return <span className={cn("inline-flex items-center px-2.5 py-1 text-[11px] font-medium tracking-[0.16em] uppercase", STATUS_TONE[status], className)}>{STATUS_LABEL[status]}</span>;
 }
 
 export function OrderCard({ order }: { order: Order }) {
@@ -76,7 +76,7 @@ export function OrderTracker({ order }: { order: Order }) {
                 <motion.span initial={{ scale: 0.6, opacity: 0 }} animate={{ scale: 1, opacity: 1 }} transition={{ delay: 0.2 + i * 0.12 }} className={cn("flex size-8 items-center justify-center rounded-full border text-xs", done ? "border-olive bg-olive text-ivory" : "border-ink/15 bg-ivory text-taupe")}>
                   {done ? <Check className="size-3.5" /> : i + 1}
                 </motion.span>
-                <span className={cn("mt-2 text-[10px] leading-tight sm:text-xs", done ? "text-ink" : "text-taupe")}>{STATUS_LABEL[s]}</span>
+                <span className={cn("mt-2 text-[11px] leading-tight sm:text-xs", done ? "text-ink" : "text-taupe")}>{STATUS_LABEL[s]}</span>
               </li>
             );
           })}

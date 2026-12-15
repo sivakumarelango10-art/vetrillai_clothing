@@ -12,9 +12,9 @@ export function FaqList({ groups }: { groups: { group: string; items: { q: strin
   const current = groups.find((g) => g.group === active) ?? groups[0];
   return (
     <div className="grid gap-10 lg:grid-cols-12">
-      <div className="no-scrollbar -mx-5 flex gap-2 overflow-x-auto px-5 lg:col-span-3 lg:mx-0 lg:flex-col lg:px-0">
+      <div className="no-scrollbar -mx-4 min-[375px]:-mx-5 flex gap-2 overflow-x-auto px-4 min-[375px]:px-5 lg:col-span-3 lg:mx-0 lg:flex-col lg:px-0">
         {groups.map((g) => (
-          <button key={g.group} onClick={() => { setActive(g.group); setOpen(g.items[0]?.q ?? null); }} className={cn("relative shrink-0 px-4 py-2.5 text-left text-sm transition-colors", active === g.group ? "text-ivory" : "text-ink/70 hover:text-ink")}>
+          <button key={g.group} onClick={() => { setActive(g.group); setOpen(g.items[0]?.q ?? null); }} className={cn("relative min-h-11 shrink-0 px-4 py-2.5 text-left text-sm transition-colors", active === g.group ? "text-ivory" : "text-ink/70 hover:text-ink")}>
             {active === g.group && <motion.span layoutId="faq-tab" className="absolute inset-0 bg-ink" transition={{ type: "spring", stiffness: 380, damping: 34 }} />}
             <span className="relative">{g.group}</span>
           </button>
