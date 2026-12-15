@@ -1,0 +1,158 @@
+"use client";
+
+import { AnimatePresence, motion } from "motion/react";
+import { ArrowLeft, Lock, ShoppingBag } from "lucide-react";
+import Link from "next/link";
+import { products } from "@/data/products";
+import { formatPrice } from "@/lib/format";
+import { computeTotals } from "@/lib/pricing";
+import { useCart } from "@/stores/cart";
+import { useUI } from "@/stores/ui";
+import { ProductRail } from "../home/product-rail";
+import { LuxeLink } from "../shared/luxe-button";
+import { CartLine, FreeShippingMeter } from "./cart-parts";
+import { CouponField } from "./coupon-field";
+
+export function OrderSummary({ cta = true }: { cta?: boolean }) {
+  const items = useCart((s) => s.items);
+  const coupon = useCart((s) => s.coupon);
+  const t = computeTotals(items, coupon);
+  return (
+    <div className="bg-paper p-6 sm:p-8">
+      <h2 className="font-display text-2xl">Order summary</h2>
+      <div className="mt-5">
+        <FreeShippingMeter subtotal={t.subtotal} />
+      </div>
+      <div className="mt-6">
+        <CouponField subtotal={t.subtotal} />
+      </div>
+      <dl className="mt-6 space-y-2.5 border-t border-ink/10 pt-6 text-sm">
+        <div className="flex justify-between">
+          <dt className="text-taupe">Subtotal ({t.itemCount} items)</dt>
+          <dd className="tabular-nums">{formatPrice(t.subtotal + t.savings)}</dd>
+        </div>
+        {t.savings > 0 && (
+          <div className="flex justify-between text-clay">
+            <dt>Sale savings</dt>
+            <dd className="tabular-nums">−{formatPrice(t.savings)}</dd>
+          </div>
+        )}
+        <AnimatePresence>
+          {t.couponDiscount > 0 && (
+            <motion.div initial={{ opacity: 0, height: 0 }} animate={{ opacity: 1, height: "auto" }} exit={{ opacity: 0, height: 0 }} className="flex justify-between text-olive">
+              <dt>Coupon ({coupon?.code})</dt>
+              <dd className="tabular-nums">−{formatPrice(t.couponDiscount)}</dd>
+            </motion.div>
+          )}
+        </AnimatePresence>
+        <div className="flex justify-between">
+          <dt className="text-taupe">Shipping</dt>
+          <dd>{t.shipping === 0 ? "Complimentary" : formatPrice(t.shipping)}</dd>
+        </div>
+        <div className="flex items-baseline justify-between border-t border-ink/10 pt-4">
+          <dt className="eyebrow">Estimated total</dt>
+          <dd className="font-display text-3xl tabular-nums">
+            <motion.span key={t.total} initial={{ opacity: 0.3, y: -4 }} animate={{ opacity: 1, y: 0 }} className="inline-block">
+              {formatPrice(t.total)}
+            </motion.span>
+          </dd>
+        </div>
+        <p className="text-[11px] text-taupe">Inclusive of GST. Final shipping is confirmed at checkout.</p>
+      </dl>
+      {cta && (
+        <>
+          <LuxeLink href="/checkout" full size="lg" className="mt-6">
+            <Lock /> Proceed to checkout
+          </LuxeLink>
+          <LuxeLink href="/shop" variant="link" className="mt-4 w-full justify-center">
+            Continue shopping
+          </LuxeLink>
+        </>
+      )}
+    </div>
+  );
+}
+
+export function CartPageView() {
+  const hydrated = useUI((s) => s.hydrated);
+  const items = useCart((s) => s.items);
+  const clear = useCart((s) => s.clear);
+  const suggestions = products.filter((p) => !items.some((i) => i.productId === p.id) && p.stockStatus !== "out_of_stock").slice(0, 8);
+
+  if (!hydrated) {
+    return (
+      <div className="container-luxe grid gap-10 py-16 lg:grid-cols-12">
+        <div className="space-y-4 lg:col-span-7">
+          {[0, 1].map((i) => (
+            <div key={i} className="flex gap-4">
+              <div className="skeleton-shimmer h-44 w-33" />
+              <div className="flex-1 space-y-2">
+                <div className="skeleton-shimmer h-5 w-2/3" />
+                <div className="skeleton-shimmer h-4 w-1/3" />
+              </div>
+            </div>
+          ))}
+        </div>
+        <div className="skeleton-shimmer h-96 lg:col-span-5" />
+      </div>
+    );
+  }
+
+  if (items.length === 0) {
+    return (
+      <>
+        <div className="container-luxe flex flex-col items-center py-24 text-center">
+          <motion.div initial={{ scale: 0.8, opacity: 0 }} animate={{ scale: 1, opacity: 1 }} className="flex size-24 items-center justify-center rounded-full bg-sand">
+            <ShoppingBag className="size-9 stroke-[1.1] text-olive" />
+          </motion.div>
+          <h1 className="display-md mt-8">Your bag is empty</h1>
+          <p className="mt-3 max-w-sm text-sm text-taupe">Looks like you haven&apos;t added anything yet. Our newest pieces are waiting.</p>
+          <LuxeLink href="/shop" size="lg" className="mt-10">
+            Start shopping
+          </LuxeLink>
+        </div>
+        <div className="bg-paper">
+          <ProductRail eyebrow="Handpicked" title="You might like" products={suggestions} href="/shop" />
+        </div>
+      </>
+    );
+  }
+
+  return (
+    <>
+      <div className="container-luxe pt-10 pb-20 lg:pt-14">
+        <div className="mb-10 flex flex-wrap items-end justify-between gap-4">
+          <div>
+            <p className="eyebrow text-olive">Your selection</p>
+            <h1 className="display-lg mt-3">Shopping bag</h1>
+          </div>
+          <div className="flex items-center gap-6">
+            <Link href="/shop" className="eyebrow link-underline inline-flex items-center gap-2 text-ink/70">
+              <ArrowLeft className="size-3.5" /> Continue shopping
+            </Link>
+            <button onClick={clear} className="eyebrow link-underline text-taupe">
+              Clear bag
+            </button>
+          </div>
+        </div>
+        <div className="grid gap-10 lg:grid-cols-12 lg:gap-14">
+          <ul className="border-t border-ink/10 lg:col-span-7">
+            <AnimatePresence initial={false}>
+              {items.map((i) => (
+                <CartLine key={i.key} item={i} />
+              ))}
+            </AnimatePresence>
+          </ul>
+          <div className="lg:col-span-5">
+            <div className="lg:sticky lg:top-[calc(var(--header-h)+1.5rem)]">
+              <OrderSummary />
+            </div>
+          </div>
+        </div>
+      </div>
+      <div className="bg-paper">
+        <ProductRail eyebrow="Complete the look" title="Pairs beautifully with" products={suggestions} href="/shop" />
+      </div>
+    </>
+  );
+}
