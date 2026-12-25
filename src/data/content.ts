@@ -1,10 +1,9 @@
-import type { Coupon, Review, Testimonial } from "@/types";
+import type { Coupon, Testimonial } from "@/types";
 
 /*
  * PLACEHOLDER CONTENT
- * Reviews and testimonials below are sample copy for layout only.
- * Replace them with real customer feedback (e.g. from the Instagram
- * "Testimonials" highlight) before launch.
+ * The testimonials below are sample copy for layout only. Replace them with
+ * real customer feedback in the admin before launch.
  */
 
 export const testimonials: Testimonial[] = [
@@ -38,41 +37,6 @@ export const testimonials: Testimonial[] = [
     product: "Rose Madras Linen Co-ord",
   },
 ];
-
-const REVIEW_BODIES = [
-  ["Exactly like the pictures", "Colour is true to the photos and the fabric is soft. The lining makes it feel premium."],
-  ["Perfect fit", "Ordered my usual size and it fits beautifully. Pant waist with rope is very comfortable."],
-  ["Lovely finishing", "Neat stitching, no loose threads. Packaging was thoughtful too."],
-  ["Worth the wait", "Took about 11 days to dispatch as mentioned, but completely worth it."],
-  ["Breathable and elegant", "Wore it for a full day outdoors and stayed comfortable. Getting so many compliments."],
-];
-const AUTHORS = [
-  ["Meera", "Chennai"],
-  ["Ananya", "Trichy"],
-  ["Lakshmi", "Salem"],
-  ["Sowmya", "Hyderabad"],
-  ["Harini", "Pondicherry"],
-];
-const SIZES = ["S", "M", "L", "XL", "S"] as const;
-
-export function sampleReviews(productId: string): Review[] {
-  const seed = productId.split("").reduce((a, c) => a + c.charCodeAt(0), 0);
-  return REVIEW_BODIES.map(([title, body], i) => {
-    const [author, location] = AUTHORS[(i + seed) % AUTHORS.length];
-    return {
-      id: `${productId}-r${i}`,
-      productId,
-      author,
-      location,
-      rating: i === 3 ? 4 : 5,
-      title,
-      body,
-      size: SIZES[i],
-      date: new Date(2026, 11, 14 - i * 3 - (seed % 3)).toISOString(),
-      verified: i !== 4,
-    };
-  });
-}
 
 export const coupons: Coupon[] = [
   { code: "WELCOME10", description: "10% off your first order", type: "percent", value: 10, minSubtotal: 0, active: true, usageCount: 318, expiresAt: "2027-03-31" },
@@ -118,8 +82,8 @@ export const faqs: { group: string; items: { q: string; a: string }[] }[] = [
   {
     group: "Payments",
     items: [
-      { q: "Which payment methods do you accept?", a: "UPI, cards, net banking and wallets via Razorpay (launching soon). Cash on Delivery may be available for select PIN codes." },
-      { q: "Is my payment secure?", a: "Payments will be processed by Razorpay over encrypted connections. We never see or store your card details." },
+      { q: "Which payment methods do you accept?", a: "UPI, cards, net banking and wallets via Razorpay, or Cash on Delivery. Checkout shows the options available for your order." },
+      { q: "Is my payment secure?", a: "Online payments are processed by Razorpay over encrypted connections. We never see or store your card details." },
     ],
   },
 ];

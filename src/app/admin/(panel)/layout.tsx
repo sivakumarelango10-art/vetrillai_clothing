@@ -1,14 +1,14 @@
 import { Suspense } from "react";
 import { loadEditorAction } from "@/cms/actions";
-import { requireAdminPage } from "@/cms/auth/server";
 import { AdminShell } from "@/components/admin/admin-shell";
 import { EditorProvider } from "@/components/admin/cms/editor-store";
+import { requireAdminPage } from "@/server/session";
 
 /* Every admin page is behind a server-side session check; the draft is loaded once
    here and shared by all modules through the editor store. */
 
 async function AdminData({ children }: { children: React.ReactNode }) {
-  const session = await requireAdminPage();
+  const user = await requireAdminPage();
   const res = await loadEditorAction();
   if (!res.ok) {
     return (
@@ -21,7 +21,7 @@ async function AdminData({ children }: { children: React.ReactNode }) {
     );
   }
   return (
-    <EditorProvider initial={res.data} session={{ sub: session.sub, role: session.role }}>
+    <EditorProvider initial={res.data} session={{ id: user.id, email: user.email, name: user.fullName, phone: user.phone }}>
       <AdminShell>{children}</AdminShell>
     </EditorProvider>
   );

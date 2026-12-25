@@ -4,28 +4,32 @@ import { AnimatePresence, motion } from "motion/react";
 import { Loader2, Tag, X } from "lucide-react";
 import { useState } from "react";
 import { toast } from "sonner";
-import { validateCouponAction } from "@/cms/public-actions";
+import { checkCouponAction } from "@/server/actions/shop";
 import { useCart } from "@/stores/cart";
+import { basketOf } from "./use-bag";
 
-export function CouponField({ subtotal }: { subtotal: number }) {
+export function CouponField() {
   const coupon = useCart((s) => s.coupon);
   const apply = useCart((s) => s.applyCoupon);
   const remove = useCart((s) => s.removeCoupon);
+  const note = useCart((s) => s.couponNote);
   const [code, setCode] = useState("");
-  const [error, setError] = useState<string | null>(null);
+  const [typedError, setError] = useState<string | null>(null);
   const [loading, setLoading] = useState(false);
+
+  const error = typedError ?? (note || null);
 
   const submit = async (e: React.FormEvent) => {
     e.preventDefault();
     if (!code.trim()) return setError("Enter a code");
     setLoading(true);
-    const res = await validateCouponAction(code, subtotal);
+    const res = await checkCouponAction(code, basketOf(useCart.getState().items)).catch(() => ({ ok: false as const, error: "We couldn't reach the store. Please try again." }));
     setLoading(false);
     if (!res.ok) return setError(res.error);
-    apply(res.coupon);
+    apply({ code: res.data.code, description: res.data.description });
     setCode("");
     setError(null);
-    toast.success(`${res.coupon.code} applied`, { description: res.coupon.description });
+    toast.success(`${res.data.code} applied`, { description: res.data.description });
   };
 
   return (
@@ -36,7 +40,7 @@ export function CouponField({ subtotal }: { subtotal: number }) {
             <span className="flex items-center gap-2 text-olive">
               <Tag className="size-4" /> <span className="font-medium">{coupon.code}</span> · {coupon.description}
             </span>
-            <button onClick={remove} aria-label="Remove coupon" className="text-olive hover:text-ink">
+            <button type="button" onClick={() => remove()} aria-label="Remove coupon" className="text-olive hover:text-ink">
               <X className="size-4" />
             </button>
           </motion.div>
@@ -52,8 +56,9 @@ export function CouponField({ subtotal }: { subtotal: number }) {
                 onChange={(e) => {
                   setCode(e.target.value.toUpperCase());
                   setError(null);
+                  if (note) remove();
                 }}
-                placeholder="WELCOME10"
+                placeholder="Enter code"
                 className="h-11 min-w-0 flex-1 border border-r-0 border-ink/15 bg-paper px-3 text-sm uppercase outline-none placeholder:normal-case focus:border-ink"
                 aria-invalid={!!error}
               />
@@ -68,7 +73,6 @@ export function CouponField({ subtotal }: { subtotal: number }) {
                 </motion.p>
               )}
             </AnimatePresence>
-            
           </motion.form>
         )}
       </AnimatePresence>

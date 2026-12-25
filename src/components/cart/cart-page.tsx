@@ -3,20 +3,19 @@
 import { AnimatePresence, motion } from "motion/react";
 import { ArrowLeft, Lock, ShoppingBag } from "lucide-react";
 import Link from "next/link";
-import { useCatalog, useSettings } from "@/cms/client/site-context";
+import { useCatalog } from "@/cms/client/site-context";
 import { formatPrice } from "@/lib/format";
-import { computeTotals } from "@/lib/pricing";
 import { useCart } from "@/stores/cart";
 import { useUI } from "@/stores/ui";
 import { ProductRail } from "../home/product-rail";
 import { LuxeLink } from "../shared/luxe-button";
 import { CartLine, FreeShippingMeter } from "./cart-parts";
 import { CouponField } from "./coupon-field";
+import { useBag, useQuote, type BagQuote } from "./use-bag";
 
-export function OrderSummary({ cta = true }: { cta?: boolean }) {
-  const items = useCart((s) => s.items);
+export function OrderSummary({ cta = true, price }: { cta?: boolean; price: BagQuote }) {
   const coupon = useCart((s) => s.coupon);
-  const t = computeTotals(items, coupon, useSettings().commerce);
+  const t = price.totals;
   return (
     <div className="bg-paper p-6 sm:p-8">
       <h2 className="font-display text-2xl">Order summary</h2>
@@ -24,7 +23,7 @@ export function OrderSummary({ cta = true }: { cta?: boolean }) {
         <FreeShippingMeter subtotal={t.subtotal} />
       </div>
       <div className="mt-6">
-        <CouponField subtotal={t.subtotal} />
+        <CouponField />
       </div>
       <dl className="mt-6 space-y-2.5 border-t border-ink/10 pt-6 text-sm">
         <div className="flex justify-between">
@@ -49,16 +48,23 @@ export function OrderSummary({ cta = true }: { cta?: boolean }) {
           <dt className="text-taupe">Shipping</dt>
           <dd>{t.shipping === 0 ? "Complimentary" : formatPrice(t.shipping)}</dd>
         </div>
-        <div className="flex items-baseline justify-between border-t border-ink/10 pt-4">
-          <dt className="eyebrow">Estimated total</dt>
+        {t.fees > 0 && (
+          <div className="flex justify-between">
+            <dt className="text-taupe">Fees</dt>
+            <dd className="tabular-nums">{formatPrice(t.fees)}</dd>
+          </div>
+        )}
+        <div aria-busy={price.loading} className="flex items-baseline justify-between border-t border-ink/10 pt-4">
+          <dt className="eyebrow">{cta ? "Estimated total" : "Total"}</dt>
           <dd className="font-display text-3xl tabular-nums">
             <motion.span key={t.total} initial={{ opacity: 0.3, y: -4 }} animate={{ opacity: 1, y: 0 }} className="inline-block">
               {formatPrice(t.total)}
             </motion.span>
           </dd>
         </div>
-        <p className="text-[11px] text-taupe">Inclusive of GST. Final shipping is confirmed at checkout.</p>
+        <p className="text-[11px] text-taupe">Inclusive of GST.{cta && " Delivery options are chosen at checkout."}</p>
       </dl>
+      {cta && price.problem && <p role="alert" className="mt-5 border border-destructive/30 bg-destructive/5 p-3 text-xs text-destructive">{price.problem}</p>}
       {cta && (
         <>
           <LuxeLink href="/checkout" full size="lg" className="mt-6">
@@ -75,7 +81,8 @@ export function OrderSummary({ cta = true }: { cta?: boolean }) {
 
 export function CartPageView() {
   const hydrated = useUI((s) => s.hydrated);
-  const items = useCart((s) => s.items);
+  const items = useBag();
+  const price = useQuote(items);
   const clear = useCart((s) => s.clear);
   const { products } = useCatalog();
   const suggestions = products.filter((p) => !items.some((i) => i.productId === p.id) && p.stockStatus !== "out_of_stock").slice(0, 8);
@@ -146,7 +153,7 @@ export function CartPageView() {
           </ul>
           <div className="min-w-0 lg:col-span-5">
             <div className="lg:sticky lg:top-[calc(var(--header-h)+1.5rem)]">
-              <OrderSummary />
+              <OrderSummary price={price} />
             </div>
           </div>
         </div>

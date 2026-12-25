@@ -1,7 +1,8 @@
 import sharp from "sharp";
-import { AuthError, requireAdmin } from "@/cms/auth/server";
 import { IMAGE_TYPES, MAX_IMAGE_BYTES, MAX_VIDEO_BYTES, VIDEO_TYPES, isCategory, sniffType } from "@/cms/media";
 import { getRepository, RepositoryError, type MediaAsset, type MediaUpload } from "@/cms/repository";
+import { RateLimitError, rateLimit } from "@/server/rate-limit";
+import { AuthError, requireAdmin } from "@/server/session";
 
 /*
  * Media uploads (multipart/form-data: category, folder, files[]).
@@ -16,10 +17,11 @@ const fail = (error: string, status: number) => Response.json({ error }, { statu
 
 export async function POST(request: Request) {
   try {
-    const session = await requireAdmin();
+    const user = await requireAdmin();
     // The session cookie is SameSite=Lax; also refuse anything another site posts.
     const origin = request.headers.get("origin");
     if (origin && new URL(origin).host !== request.headers.get("host")) return fail("Cross-site uploads are not allowed.", 403);
+    await rateLimit("upload", user.id);
     const length = Number(request.headers.get("content-length"));
     if (!length) return fail("The upload is missing its size.", 411);
     if (length > MAX_REQUEST_BYTES) return fail("Upload less than 100 MB at a time.", 413);
@@ -61,11 +63,12 @@ export async function POST(request: Request) {
     }
 
     const created: MediaAsset[] = [];
-    for (const u of uploads) created.push(await repo.uploadMedia(u, session.sub));
-    await repo.audit({ actor: session.sub, action: "media.upload", detail: created.map((a) => a.url).join(", ").slice(0, 2000) });
+    for (const u of uploads) created.push(await repo.uploadMedia(u, user.email));
+    await repo.audit({ actor: user.email, actorId: user.id, action: "media.upload", detail: created.map((a) => a.url).join(", ").slice(0, 2000) });
     return Response.json({ assets: created });
   } catch (e) {
-    if (e instanceof AuthError) return fail(e.message, 401);
+    if (e instanceof AuthError) return fail(e.message, e.status);
+    if (e instanceof RateLimitError) return Response.json({ error: e.message }, { status: 429, headers: { "Retry-After": String(e.retryAfter) } });
     if (e instanceof RepositoryError) return fail(e.message, 409);
     console.error("[cms] upload failed", e);
     return fail("The upload failed. Please try again.", 500);

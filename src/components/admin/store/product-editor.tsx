@@ -5,7 +5,7 @@ import Image from "next/image";
 import Link from "next/link";
 import { useRouter } from "next/navigation";
 import { useState } from "react";
-import { deriveStock, discountPercent, effectivePrice, resolveBadges } from "@/cms/catalog";
+import { deriveStock, discountPercent, effectivePrice, resolveBadges, withStock } from "@/cms/catalog";
 import type { Field } from "@/cms/fields";
 import { SIZES, newId, type CmsProduct } from "@/cms/schema";
 import { formatPrice } from "@/lib/format";
@@ -15,6 +15,8 @@ import { useEditor } from "../cms/editor-store";
 import { AdminSwitch, ColorInput, FieldList, ainput, alabel } from "../cms/fields";
 import { MediaPicker, UploadButton } from "../cms/media-picker";
 import { EmptyState, IconBtn, SortableList, slugify } from "../cms/ui";
+import { useStock } from "./live";
+import { StockInput } from "./stock-input";
 import { DeleteProductDialog, PublishPill, StockPill, duplicateProduct } from "./products-table";
 
 type Patch = (p: Partial<CmsProduct>) => void;
@@ -105,6 +107,7 @@ function Pricing({ product, patch }: { product: CmsProduct; patch: Patch }) {
 }
 
 function Options({ product, patch }: { product: CmsProduct; patch: Patch }) {
+  const { stock } = useStock();
   const { sizes, colors, variants } = product;
   const key = (size: string, color: string) => `${size}|${color}`;
   const wanted = sizes.flatMap((size) => (colors.length ? colors.map((c) => c.name) : [""]).map((color) => ({ size, color })));
@@ -167,10 +170,10 @@ function Options({ product, patch }: { product: CmsProduct; patch: Patch }) {
           </p>
         )}
         {variants.length === 0 ? (
-          <label className="mt-3 block max-w-40">
+          <div className="mt-3">
             <span className={alabel}>Pieces in stock</span>
-            <NumberInput value={product.stock} step={1} onChange={(v) => patch({ stock: Math.floor(v ?? 0) })} />
-          </label>
+            {product.id in stock ? <StockInput id={product.id} label="Pieces in stock" /> : <NumberInput value={product.stock} step={1} aria-label="Pieces in stock" className="max-w-40" onChange={(v) => patch({ stock: Math.floor(v ?? 0) })} />}
+          </div>
         ) : (
           <div className="mt-3 overflow-x-auto">
             <table className="w-full min-w-[460px] text-sm">
@@ -194,18 +197,19 @@ function Options({ product, patch }: { product: CmsProduct; patch: Patch }) {
                         <input value={v.sku} maxLength={60} onChange={(e) => set({ sku: e.target.value })} className={cn(ainput, "h-9 font-mono text-xs")} aria-label={`SKU for ${name}`} />
                       </td>
                       <td className="py-1">
-                        <NumberInput value={v.stock} step={1} className="h-9" aria-label={`Stock for ${name}`} onChange={(n) => set({ stock: Math.floor(n ?? 0) })} />
+                        {`${product.id}:${v.id}` in stock ? <StockInput id={`${product.id}:${v.id}`} label={`Stock for ${name}`} /> : <NumberInput value={v.stock} step={1} className="h-9" aria-label={`Stock for ${name}`} onChange={(n) => set({ stock: Math.floor(n ?? 0) })} />}
                       </td>
                     </tr>
                   );
                 })}
               </tbody>
             </table>
-            <button type="button" className="mt-3 text-xs text-[#666] underline underline-offset-2" onClick={() => patch({ stock: deriveStock(product).stock, variants: [] })}>
+            <button type="button" className="mt-3 text-xs text-[#666] underline underline-offset-2" onClick={() => patch({ stock: deriveStock(withStock([product], stock)[0]).stock, variants: [] })}>
               Stop tracking by variant and keep one total
             </button>
           </div>
         )}
+        <p className="mt-3 text-xs text-[#666]">After the product is published, stock is live: orders lower it, and a change here applies at once.</p>
       </div>
     </Panel>
   );
@@ -293,6 +297,7 @@ export function ProductEditor({ productId }: { productId: string }) {
   const badges = useEditor((s) => s.content.badges);
   const update = useEditor((s) => s.update);
   const router = useRouter();
+  const { stock } = useStock();
   const [removing, setRemoving] = useState(false);
   const [now] = useState(() => Date.now());
   if (!product) return <EmptyState title="This product doesn't exist" action={<Link href="/admin/products" className="text-sm underline">Back to products</Link>} />;
@@ -300,7 +305,7 @@ export function ProductEditor({ productId }: { productId: string }) {
   const patch: Patch = (p) => update((c) => ({ ...c, catalog: { ...c.catalog, products: c.catalog.products.map((x) => (x.id === productId ? { ...x, ...p } : x)) } }));
   const bound = (v: Record<string, unknown>) => patch({ ...v, instagramUrl: (v.instagramUrl as string) || undefined } as Partial<CmsProduct>);
   const value = product as unknown as Record<string, unknown>;
-  const live = deriveStock(product, badges.lowStockThreshold);
+  const live = deriveStock(withStock([product], stock)[0], badges.lowStockThreshold);
   const preview = resolveBadges(live, badges, now);
   const toggleCollection = (slug: string, on: boolean) =>
     update((c) => ({ ...c, catalog: { ...c.catalog, collections: c.catalog.collections.map((k) => (k.slug === slug ? { ...k, productIds: on ? [...k.productIds, productId] : k.productIds.filter((x) => x !== productId) } : k)) } }));

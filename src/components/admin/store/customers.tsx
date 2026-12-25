@@ -1,0 +1,156 @@
+"use client";
+
+import Link from "next/link";
+import { useState } from "react";
+import { toast } from "sonner";
+import { Dialog, DialogDescription, DialogHeader, DialogTitle } from "@/components/ui/dialog";
+import { formatDate, formatPrice } from "@/lib/format";
+import { customerAction, customersAction, setCustomerStatusAction } from "@/server/actions/admin";
+import type { CustomerRow } from "@/types";
+import { AdminButton, AdminPageHeader, Panel } from "../admin-ui";
+import { AdminDialogContent, EmptyState, FilterSelect, Notice, Pagination, Pill, SearchInput, TableWrap, Th, formatDateTime } from "../cms/ui";
+import { attempt, useDebounced, useRemote } from "./live";
+import { OrderPill } from "./orders";
+
+const AccountPill = ({ c }: { c: CustomerRow }) => (c.role === "admin" ? <Pill tone="solid">Administrator</Pill> : c.status === "suspended" ? <Pill tone="danger">Suspended</Pill> : <Pill>Active</Pill>);
+
+function CustomerDialog({ customer: c, onClose, onChanged }: { customer: CustomerRow; onClose: () => void; onChanged: () => Promise<void> }) {
+  const { data, error } = useRemote(c.id, () => customerAction(c.id), ["order"]);
+  const [sure, setSure] = useState(false);
+  const [busy, setBusy] = useState(false);
+  const suspend = c.status === "active";
+  const change = async () => {
+    setBusy(true);
+    const res = await attempt(setCustomerStatusAction(c.id, suspend ? "suspended" : "active"));
+    if (res) toast.success(suspend ? "Account suspended" : "Account active again");
+    await onChanged();
+    setBusy(false);
+    setSure(false);
+  };
+  return (
+    <Dialog open onOpenChange={(o) => !o && onClose()}>
+      <AdminDialogContent className="max-h-[90dvh] overflow-y-auto sm:max-w-xl">
+        <DialogHeader>
+          <DialogTitle className="pr-6 text-lg font-semibold">{c.fullName || c.email}</DialogTitle>
+          <DialogDescription className="text-sm break-words text-[#666]">
+            {c.email}
+            {c.phone && ` · ${c.phone}`}
+          </DialogDescription>
+        </DialogHeader>
+        <dl className="grid grid-cols-2 gap-4 text-sm sm:grid-cols-4">
+          <div><dt className="text-xs text-[#666]">Account</dt><dd className="mt-1"><AccountPill c={c} /></dd></div>
+          <div><dt className="text-xs text-[#666]">Orders</dt><dd className="mt-1 font-medium tabular-nums">{c.orders}</dd></div>
+          <div><dt className="text-xs text-[#666]">Spent</dt><dd className="mt-1 font-medium tabular-nums">{formatPrice(c.spent)}</dd></div>
+          <div><dt className="text-xs text-[#666]">Last sign-in</dt><dd className="mt-1">{c.lastSignInAt ? formatDate(c.lastSignInAt) : "Never"}</dd></div>
+        </dl>
+        {error && <Notice tone="warning">{error}</Notice>}
+        {!data && !error && <div className="h-40 animate-pulse rounded-lg bg-[#F2F2F2]" />}
+        {data && (
+          <>
+            {data.cities.length > 0 && <p className="text-sm text-[#666]">Delivers to {data.cities.join("; ")}</p>}
+            <section>
+              <h3 className="mb-2 text-sm font-semibold">Orders</h3>
+              {data.orders.length === 0 && <p className="text-sm text-[#666]">No orders yet.</p>}
+              <ul className="divide-y divide-[#EAEAEA] text-sm">
+                {data.orders.map((o) => (
+                  <li key={o.id} className="flex flex-wrap items-center gap-3 py-2">
+                    <Link href={`/admin/orders?open=${o.id}`} className="font-medium hover:underline">{o.number}</Link>
+                    <span className="text-[#666]">{formatDate(o.date)}</span>
+                    <span className="ml-auto tabular-nums">{formatPrice(o.total)}</span>
+                    <OrderPill order={o} />
+                  </li>
+                ))}
+              </ul>
+            </section>
+            <section>
+              <h3 className="mb-2 text-sm font-semibold">Recent activity</h3>
+              {data.activity.length === 0 && <p className="text-sm text-[#666]">Nothing yet.</p>}
+              <ul className="space-y-1.5 text-sm">
+                {data.activity.map((a, i) => (
+                  <li key={i} className="grid gap-x-3 sm:grid-cols-[170px_1fr]">
+                    <span className="text-[#666]">{formatDateTime(a.at)}</span>
+                    <span className="min-w-0 break-words">{a.text}</span>
+                  </li>
+                ))}
+              </ul>
+            </section>
+          </>
+        )}
+        {c.role !== "admin" && (
+          <div className="space-y-3 border-t border-[#EAEAEA] pt-4">
+            {sure && <p className="text-sm text-[#666]">{suspend ? "They are signed out and can't sign in or order until you lift this. Their orders stay." : "They can sign in and order again."}</p>}
+            <div className="flex gap-2">
+              {sure && <AdminButton type="button" variant="outline" disabled={busy} onClick={() => setSure(false)}>Cancel</AdminButton>}
+              <AdminButton type="button" variant={sure && suspend ? "danger" : "outline"} disabled={busy} onClick={() => (sure ? void change() : setSure(true))}>
+                {busy ? "Saving…" : suspend ? "Suspend account" : "Reactivate account"}
+              </AdminButton>
+            </div>
+          </div>
+        )}
+      </AdminDialogContent>
+    </Dialog>
+  );
+}
+
+export function CustomersScreen() {
+  const [q, setQ] = useState("");
+  const [status, setStatus] = useState<"all" | "active" | "suspended">("all");
+  const [sort, setSort] = useState<"newest" | "spent" | "orders" | "name">("newest");
+  const [page, setPage] = useState(1);
+  const [openId, setOpenId] = useState<string | null>(null);
+  const search = useDebounced(q.trim());
+  const { data, error, loading, reload } = useRemote(JSON.stringify([search, status, sort, page]), () => customersAction({ search, status, sort, page }), ["customer", "order"]);
+  const open = data?.rows.find((c) => c.id === openId);
+  return (
+    <>
+      <AdminPageHeader title="Customers" description="Everyone with an account. Spending counts paid orders." />
+      <Panel>
+        <div className="flex flex-wrap gap-2">
+          <div className="min-w-56 flex-1">
+            <SearchInput value={q} onChange={(v) => { setQ(v); setPage(1); }} placeholder="Search by name, email or phone" />
+          </div>
+          <FilterSelect label="Account status" value={status} onChange={(v) => { setStatus(v); setPage(1); }} options={[{ value: "all", label: "Any account" }, { value: "active", label: "Active" }, { value: "suspended", label: "Suspended" }]} />
+          <FilterSelect label="Sort by" value={sort} onChange={(v) => { setSort(v); setPage(1); }} options={[{ value: "newest", label: "Newest first" }, { value: "spent", label: "Highest spending" }, { value: "orders", label: "Most orders" }, { value: "name", label: "Name" }]} />
+        </div>
+        <div className="mt-4" aria-busy={loading}>
+          {error && <Notice tone="warning">{error}</Notice>}
+          {!data && !error && <div className="h-64 animate-pulse rounded-lg bg-[#F2F2F2]" />}
+          {data && data.rows.length === 0 && <EmptyState title={search || status !== "all" ? "No customers match" : "No customers yet"} />}
+          {data && data.rows.length > 0 && (
+            <TableWrap minWidth={820}>
+              <thead>
+                <tr>
+                  <Th>Customer</Th>
+                  <Th>Phone</Th>
+                  <Th>Orders</Th>
+                  <Th>Spent</Th>
+                  <Th>Joined</Th>
+                  <Th>Account</Th>
+                </tr>
+              </thead>
+              <tbody>
+                {data.rows.map((c) => (
+                  <tr key={c.id}>
+                    <td>
+                      <button type="button" onClick={() => setOpenId(c.id)} className="min-h-9 text-left hover:underline">
+                        <span className="block font-medium">{c.fullName || "No name yet"}</span>
+                        <span className="text-xs text-[#666]">{c.email}</span>
+                      </button>
+                    </td>
+                    <td>{c.phone || "—"}</td>
+                    <td className="tabular-nums">{c.orders}</td>
+                    <td className="tabular-nums">{formatPrice(c.spent)}</td>
+                    <td>{formatDate(c.createdAt)}</td>
+                    <td><AccountPill c={c} /></td>
+                  </tr>
+                ))}
+              </tbody>
+            </TableWrap>
+          )}
+          {data && <Pagination table={{ total: data.total, page, pages: Math.ceil(data.total / data.pageSize), setPage }} />}
+        </div>
+      </Panel>
+      {open && <CustomerDialog customer={open} onClose={() => setOpenId(null)} onChanged={reload} />}
+    </>
+  );
+}

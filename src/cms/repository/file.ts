@@ -210,19 +210,6 @@ export class FileRepository implements ContentRepository {
 
   /* -------------------------- collections -------------------------- */
 
-  async readCollection<T>(name: string) {
-    if (!/^[a-z0-9-]+$/.test(name)) return null;
-    return readJson<T[]>(path.join(ROOT, "data", `${name}.json`));
-  }
-
-  async writeCollection<T>(name: string, items: T[]) {
-    this.ensureWritable();
-    if (!/^[a-z0-9-]+$/.test(name)) throw new RepositoryError("Invalid collection.", "invalid");
-    await writeJsonAtomic(path.join(ROOT, "data", `${name}.json`), items);
-  }
-
-  /* ------------------------------ audit ----------------------------- */
-
   async audit(entry: Omit<AuditEntry, "id" | "at">) {
     if (!this.writable) return;
     const file = path.join(ROOT, "audit.json");

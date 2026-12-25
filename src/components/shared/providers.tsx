@@ -5,7 +5,7 @@ import { useEffect } from "react";
 import { Toaster } from "sonner";
 import { TooltipProvider } from "@/components/ui/tooltip";
 import { useCart } from "@/stores/cart";
-import { useAuth, useUI } from "@/stores/ui";
+import { useUI } from "@/stores/ui";
 import { useRecentlyViewed, useWishlist } from "@/stores/wishlist";
 
 function StoreHydrator() {
@@ -15,7 +15,6 @@ function StoreHydrator() {
       useCart.persist.rehydrate(),
       useWishlist.persist.rehydrate(),
       useRecentlyViewed.persist.rehydrate(),
-      useAuth.persist.rehydrate(),
     ]).finally(setHydrated);
   }, [setHydrated]);
   return null;

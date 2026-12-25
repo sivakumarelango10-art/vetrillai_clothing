@@ -1,11 +1,13 @@
 import "server-only";
 import { cacheLife, cacheTag } from "next/cache";
 import { draftMode } from "next/headers";
+import { withLiveData } from "@/server/live-data";
 import { getRepository } from "./repository";
 import { siteContentSchema, type SiteContent } from "./schema";
 import { buildSeedContent, seedHelpContent } from "./seed";
 import { forStorefront } from "./storefront-view";
 
+export { INVENTORY_TAG, REVIEWS_TAG } from "@/server/live-data";
 export const CMS_TAG = "cms";
 
 /** Validates a stored document. Returns null when it can't be used at all. */
@@ -41,6 +43,12 @@ export async function getSiteContent(): Promise<{ content: SiteContent; preview:
   } catch (e) {
     console.error("[cms] could not read content — serving the last known version", e);
     content = lastGood ?? buildSeedContent();
+  }
+  try {
+    // Stock and ratings are cached under their own tags; those tags also refresh this entry.
+    content = await withLiveData(content);
+  } catch (e) {
+    console.error("[store] live stock unavailable; showing the published numbers (checkout still checks the real ones)", e);
   }
   return { content: forStorefront(content, { preview: isEnabled, now: Date.now() }), preview: isEnabled };
 }

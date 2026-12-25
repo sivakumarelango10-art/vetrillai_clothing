@@ -3,36 +3,9 @@ import os from "node:os";
 import path from "node:path";
 import sharp from "sharp";
 import { afterAll, beforeAll, describe, expect, it, vi } from "vitest";
-import { signSession, verifySession } from "@/cms/auth/session";
 import { extensionFor, sniffType } from "@/cms/media";
 import type { ContentRepository } from "@/cms/repository/types";
 import { buildSeedContent } from "@/cms/seed";
-
-describe("sessions", () => {
-  beforeAll(() => {
-    vi.stubEnv("ADMIN_SESSION_SECRET", "x".repeat(40));
-    vi.stubEnv("ADMIN_EMAIL", "owner@example.com");
-    vi.stubEnv("ADMIN_PASSWORD", "test-only");
-  });
-  afterAll(() => vi.unstubAllEnvs());
-
-  it("accepts a signed token and refuses tampered, expired or missing ones", async () => {
-    const token = await signSession({ sub: "e@example.com", role: "editor" });
-    expect(await verifySession(token)).toMatchObject({ role: "editor" });
-    const forged = `${Buffer.from(JSON.stringify({ sub: "e", role: "owner", exp: 9999999999 })).toString("base64url")}.${token.split(".")[1]}`;
-    expect(await verifySession(forged)).toBeNull();
-    expect(await verifySession(await signSession({ sub: "e", role: "owner" }, -10))).toBeNull();
-    expect(await verifySession("nonsense")).toBeNull();
-    expect(await verifySession(undefined)).toBeNull();
-  });
-
-  it("refuses everything when the secret changes", async () => {
-    const token = await signSession({ sub: "e", role: "owner" });
-    vi.stubEnv("ADMIN_SESSION_SECRET", "y".repeat(40));
-    expect(await verifySession(token)).toBeNull();
-    vi.stubEnv("ADMIN_SESSION_SECRET", "x".repeat(40));
-  });
-});
 
 describe("file type detection", () => {
   it("goes by content, not by name", async () => {

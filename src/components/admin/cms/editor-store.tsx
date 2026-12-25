@@ -4,7 +4,6 @@ import { createContext, useContext, useEffect, useState } from "react";
 import { toast } from "sonner";
 import { createStore, useStore } from "zustand";
 import { discardDraftAction, publishAction, saveDraftAction, type EditorSnapshot } from "@/cms/actions";
-import type { Role } from "@/cms/auth/session";
 import type { SiteContent } from "@/cms/schema";
 
 /*
@@ -16,7 +15,7 @@ import type { SiteContent } from "@/cms/schema";
 export interface EditorState {
   content: SiteContent;
   snapshot: EditorSnapshot;
-  session: { sub: string; role: Role };
+  session: { id: string; email: string; name: string; phone: string };
   dirty: boolean;
   saving: boolean;
   publishing: boolean;

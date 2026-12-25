@@ -4,7 +4,7 @@ import { getSupabaseConfig, isSupabaseConfigured } from "./config";
 
 export async function updateSession(request: NextRequest) {
   // Without Supabase there is no session to refresh; the storefront must still load.
-  if (!isSupabaseConfigured) return NextResponse.next({ request });
+  if (!isSupabaseConfigured) return { response: NextResponse.next({ request }), signedIn: false };
 
   const { url, key } = getSupabaseConfig();
   let supabaseResponse = NextResponse.next({ request });
@@ -27,6 +27,6 @@ export async function updateSession(request: NextRequest) {
     },
   });
 
-  await supabase.auth.getClaims();
-  return supabaseResponse;
+  const { data } = await supabase.auth.getClaims();
+  return { response: supabaseResponse, signedIn: Boolean(data?.claims.sub) };
 }

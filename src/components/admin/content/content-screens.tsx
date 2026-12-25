@@ -3,11 +3,12 @@
 import { useState } from "react";
 import type { Field } from "@/cms/fields";
 import { newId } from "@/cms/schema";
-import { logoutAction } from "@/cms/actions";
-import { AdminButton, AdminPageHeader, Panel } from "../admin-ui";
-import { useContentSlice, useEditor } from "../cms/editor-store";
+import { AdminPageHeader, Panel } from "../admin-ui";
+import { useContentSlice } from "../cms/editor-store";
 import { FieldList } from "../cms/fields";
-import { FilterSelect, Notice } from "../cms/ui";
+import { FilterSelect, Notice, Pill, formatDateTime } from "../cms/ui";
+import { useRemote } from "../store/live";
+import { integrationsAction } from "@/server/actions/admin";
 import { BoundFields, SettingsScreen } from "./settings-form";
 
 const TESTIMONIALS: Field[] = [
@@ -193,11 +194,36 @@ export const ShippingSettings = () => (
   </SettingsScreen>
 );
 
+function PaymentStatus() {
+  const { data, error } = useRemote("integrations", integrationsAction);
+  if (error) return <Notice tone="warning">{error}</Notice>;
+  if (!data) return <div className="h-20 animate-pulse rounded-xl bg-white" />;
+  const { razorpay, email, lastWebhook } = data;
+  const rows: [string, boolean, string][] = [
+    ["Razorpay", razorpay.ready, razorpay.ready ? (razorpay.live ? "Connected, taking real payments" : "Connected in test mode. No real money moves.") : "Not set up. Customers can't pay online until RAZORPAY_KEY_ID and RAZORPAY_KEY_SECRET are set on the server."],
+    ["Razorpay webhook", razorpay.webhook, razorpay.webhook ? (lastWebhook ? `Last message ${formatDateTime(lastWebhook)}` : "Set up, no message received yet") : "Set RAZORPAY_WEBHOOK_SECRET, so payments are recorded even if the customer closes the page."],
+    ["Order emails", email, email ? "Ready" : "Not set up. No order emails are sent until RESEND_API_KEY and EMAIL_FROM are set."],
+  ];
+  return (
+    <Panel title="Connections">
+      <ul className="divide-y divide-[#EAEAEA] text-sm">
+        {rows.map(([name, ok, text]) => (
+          <li key={name} className="flex items-start gap-4 py-3 first:pt-0 last:pb-0">
+            <span className="min-w-0 flex-1">
+              <span className="block font-medium">{name}</span>
+              <span className="text-[#666]">{text}</span>
+            </span>
+            <Pill tone={ok ? "solid" : "outline"}>{ok ? "On" : "Off"}</Pill>
+          </li>
+        ))}
+      </ul>
+    </Panel>
+  );
+}
+
 export const PaymentSettings = () => (
-  <SettingsScreen title="Payments" description="What customers can choose at checkout.">
-    <Notice tone="warning">
-      <strong className="font-semibold">Online payments aren&apos;t live yet.</strong> Checkout still runs in demo mode. Taking real money needs a Razorpay account, a server that creates orders and checks payment signatures, and the secret key in the server&apos;s environment settings, never here.
-    </Notice>
+  <SettingsScreen title="Payments" description="What customers can choose at checkout. Keys are kept in the server's settings, never here.">
+    <PaymentStatus />
     <BoundFields
       title="Cash on delivery"
       path="settings.commerce"
@@ -214,43 +240,7 @@ export const PaymentSettings = () => (
         { kind: "toggle", key: "cards", label: "Cards" },
         { kind: "toggle", key: "netbanking", label: "Net banking" },
         { kind: "toggle", key: "wallets", label: "Wallets" },
-        { kind: "text", key: "razorpayKeyId", label: "Razorpay key ID (public)", help: "Starts with rzp_test_ or rzp_live_. Stored for the future integration; nothing uses it yet.", max: 60 },
       ]}
     />
   </SettingsScreen>
 );
-
-export function AccountScreen() {
-  const session = useEditor((s) => s.session);
-  const storage = useEditor((s) => s.snapshot.storage);
-  return (
-    <SettingsScreen title="Account">
-      <Panel title="Signed in as">
-        <dl className="space-y-3 text-sm">
-          <div>
-            <dt className="text-xs text-[#666]">Email</dt>
-            <dd>{session.sub}</dd>
-          </div>
-          <div>
-            <dt className="text-xs text-[#666]">Role</dt>
-            <dd>{session.role === "owner" ? "Owner: can edit, publish and restore versions" : "Editor: can edit and save drafts. Only the owner publishes."}</dd>
-          </div>
-          <div>
-            <dt className="text-xs text-[#666]">Content storage</dt>
-            <dd>{storage.description}</dd>
-          </div>
-        </dl>
-        <form action={logoutAction} className="mt-5">
-          <AdminButton type="submit" variant="outline">
-            Sign out
-          </AdminButton>
-        </form>
-      </Panel>
-      <Panel title="Change the password or add an editor">
-        <p className="text-sm leading-relaxed text-[#444]">
-          Sign-in details live in the server&apos;s environment settings, so they can&apos;t be changed on this screen. Set ADMIN_EMAIL and ADMIN_PASSWORD for the owner, or EDITOR_EMAIL and EDITOR_PASSWORD for an editor, then restart the site. Changing ADMIN_SESSION_SECRET signs everyone out.
-        </p>
-      </Panel>
-    </SettingsScreen>
-  );
-}

@@ -10,7 +10,7 @@ import { useCatalog, useSite } from "@/cms/client/site-context";
 import type { NavItem } from "@/cms/schema";
 import { cn } from "@/lib/utils";
 import { useCart } from "@/stores/cart";
-import { useAuth, useUI } from "@/stores/ui";
+import { useUI } from "@/stores/ui";
 import { useWishlist } from "@/stores/wishlist";
 import { EASE } from "../motion/reveal";
 import { Logo } from "./logo";
@@ -134,7 +134,6 @@ export function Header() {
   const setMenuOpen = useUI((s) => s.setMenuOpen);
   const cartCount = useCart((s) => s.items.reduce((n, i) => n + i.quantity, 0));
   const wishCount = useWishlist((s) => s.ids.length);
-  const user = useAuth((s) => s.user);
   const [hidden, setHidden] = useState(false);
   const [scrolled, setScrolled] = useState(false);
   const [open, setOpen] = useState<string | null>(null);
@@ -210,7 +209,7 @@ export function Header() {
             </button>
           )}
           {h.icons.account && (
-            <Link href={user ? "/account" : "/login"} className={cn(iconBtn, "hidden sm:inline-flex")} aria-label="Account">
+            <Link href="/account" className={cn(iconBtn, "hidden sm:inline-flex")} aria-label="Account">
               <User />
             </Link>
           )}

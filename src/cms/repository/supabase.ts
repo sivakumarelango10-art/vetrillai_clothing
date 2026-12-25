@@ -6,13 +6,11 @@ import { RepositoryError, type AuditEntry, type ContentRepository, type MediaAss
 
 /*
  * Supabase repository (PostgREST + Storage REST APIs, server-side only).
- * Requires the tables, RPC and bucket from supabase/migrations/0001_cms.sql and:
+ * Requires the tables, functions and bucket from supabase/migrations/ and:
  *   SUPABASE_URL, SUPABASE_SECRET_KEY         (server env only — never NEXT_PUBLIC_)
  *   SUPABASE_MEDIA_BUCKET                       (optional, default "media")
  * The secret key never reaches the browser: this module is server-only and
  * every caller is an authorised server action / route handler.
- *
- * STATUS: save, publish, discard, restore and media were tested against a live project (2026-12-25).
  */
 
 type Row<T> = T & Record<string, unknown>;
@@ -74,9 +72,9 @@ export class SupabaseRepository implements ContentRepository {
     return { content, meta: { revision: r.revision, updatedAt: r.updated_at, updatedBy: actor } };
   }
 
-  async publish(actor: string, note: string) {
+  async publish(actor: string, note: string, actorId?: string) {
     // Single transaction in SQL: copy draft → published and insert a version row.
-    const rows = await this.rest<Row<{ id: string; published_at: string; revision: number }>[]>("rpc/cms_publish", { method: "POST", body: JSON.stringify({ p_actor: actor, p_note: note }) });
+    const rows = await this.rest<Row<{ id: string; published_at: string; revision: number }>[]>("rpc/cms_publish", { method: "POST", body: JSON.stringify({ p_actor: actor, p_note: note, p_actor_id: actorId ?? null }) });
     const v = rows?.[0];
     if (!v) throw new RepositoryError("Nothing to publish yet.", "not_found");
     return { id: v.id, publishedAt: v.published_at, publishedBy: actor, note, revision: v.revision } satisfies VersionSummary;
@@ -137,20 +135,12 @@ export class SupabaseRepository implements ContentRepository {
     await this.rest(`cms_media?id=eq.${id}`, { method: "DELETE" });
   }
 
-  async readCollection<T>(name: string) {
-    const rows = await this.rest<Row<{ items: T[] }>[]>(`cms_collections?name=eq.${encodeURIComponent(name)}&select=items`);
-    return rows[0]?.items ?? null;
-  }
-
-  async writeCollection<T>(name: string, items: T[]) {
-    await this.rest("cms_collections", { method: "POST", headers: { Prefer: "resolution=merge-duplicates,return=minimal" }, body: JSON.stringify({ name, items }) });
-  }
-
-  async audit(entry: Omit<AuditEntry, "id" | "at">) {
-    await this.rest("cms_audit", { method: "POST", headers: { Prefer: "return=minimal" }, body: JSON.stringify(entry) });
+  async audit({ actor, action, detail, actorId }: Omit<AuditEntry, "id" | "at"> & { actorId?: string }) {
+    await this.rest("audit_logs", { method: "POST", headers: { Prefer: "return=minimal" }, body: JSON.stringify({ actor, action, detail, actor_id: actorId ?? null }) });
   }
 
   async listAudit(limit = 100) {
-    return this.rest<AuditEntry[]>(`cms_audit?select=*&order=at.desc&limit=${limit}`);
+    const rows = await this.rest<{ id: number; actor: string; action: string; detail: string; created_at: string }[]>(`audit_logs?select=id,actor,action,detail,created_at&order=id.desc&limit=${limit}`);
+    return rows.map((r) => ({ id: String(r.id), at: r.created_at, actor: r.actor, action: r.action, detail: r.detail }));
   }
 }

@@ -9,6 +9,11 @@ export const couponSchema = z.object({
   minSubtotal: z.number().min(0).default(0),
   active: z.boolean().default(true),
   usageCount: z.number().int().min(0).default(0),
+  /** 0 = no limit. */
+  maxDiscount: z.number().min(0).default(0),
+  usageLimit: z.number().int().min(0).default(0),
+  perUserLimit: z.number().int().min(0).default(0),
+  firstOrderOnly: z.boolean().default(false),
   expiresAt: z.string().default("2027-12-31"),
 });
 
@@ -103,7 +108,6 @@ export const settingsSchema = z.object({
     .prefault({}),
   payments: z
     .object({
-      razorpayKeyId: z.string().regex(/^$|^rzp_(test|live)_[A-Za-z0-9]+$/).default(""),
       upi: z.boolean().default(true),
       cards: z.boolean().default(true),
       netbanking: z.boolean().default(true),

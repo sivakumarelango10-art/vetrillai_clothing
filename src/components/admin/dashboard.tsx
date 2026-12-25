@@ -1,14 +1,16 @@
 "use client";
 
-import { Boxes, CalendarClock, GalleryVertical, History, House, Images, LayoutTemplate, Palette, Tag } from "lucide-react";
+import { CalendarClock, History, House, Images, IndianRupee, Palette, ShoppingCart, Tag, Users } from "lucide-react";
 import Link from "next/link";
 import { useState } from "react";
-import { deriveStock } from "@/cms/catalog";
 import { campaignStatus } from "@/cms/storefront-view";
-import { AdminPageHeader, Panel, StatCard } from "./admin-ui";
+import { formatDate, formatPrice } from "@/lib/format";
+import { dashboardAction } from "@/server/actions/admin";
+import { AdminPageHeader, Panel, RevenueChart, StatCard } from "./admin-ui";
 import { useEditor } from "./cms/editor-store";
-import { EmptyState, Pill, formatDateTime } from "./cms/ui";
-import { StockPill } from "./store/products-table";
+import { EmptyState, Notice, Pill, formatDateTime } from "./cms/ui";
+import { useRemote } from "./store/live";
+import { PaymentPill } from "./store/orders";
 
 const SHORTCUTS = [
   { href: "/admin/website/homepage", label: "Edit the homepage", icon: House },
@@ -24,19 +26,70 @@ export function AdminDashboard() {
   const snapshot = useEditor((s) => s.snapshot);
   const dirty = useEditor((s) => s.dirty);
   const [now] = useState(() => Date.now());
-  const products = content.catalog.products.map((p) => deriveStock(p, content.badges.lowStockThreshold));
-  const low = products.filter((p) => p.status === "published" && p.stockStatus !== "in_stock").sort((a, b) => a.stock - b.stock);
+  const threshold = content.badges.lowStockThreshold;
+  const { data, error } = useRemote(`dashboard:${threshold}`, () => dashboardAction(threshold), ["order", "inventory", "customer", "published", "inbox"]);
+  const todo = data
+    ? [
+        { n: data.pending, label: "new or unpaid orders", href: "/admin/orders" },
+        { n: data.toShip, label: "orders to ship", href: "/admin/orders" },
+        { n: data.refundsDue, label: "refunds due", href: "/admin/orders" },
+        { n: data.pendingReviews, label: "reviews to check", href: "/admin/reviews" },
+        { n: data.newMessages, label: "new messages", href: "/admin/messages" },
+      ].filter((t) => t.n > 0)
+    : [];
   const campaigns = content.marketing.campaigns.filter((c) => ["live", "scheduled"].includes(campaignStatus(c, now)));
   const { draftMeta, publishedMeta } = snapshot;
   return (
     <>
-      <AdminPageHeader title="Dashboard" description="What's in your store and what's waiting to go live." />
-      <div className="grid gap-4 sm:grid-cols-2 xl:grid-cols-4">
-        <StatCard label="Products" value={products.length} hint={`${products.filter((p) => p.status === "published").length} published`} icon={Tag} />
-        <StatCard label="Low or out of stock" value={low.length} hint={`Fewer than ${content.badges.lowStockThreshold} pieces`} icon={Boxes} />
-        <StatCard label="Collections" value={content.catalog.collections.length} hint={`${content.catalog.collections.filter((c) => c.visible).length} visible`} icon={GalleryVertical} />
-        <StatCard label="Pages" value={content.pages.length} hint={`${content.pages.filter((p) => p.visible).length} visible`} icon={LayoutTemplate} />
-      </div>
+      <AdminPageHeader title="Dashboard" description="Sales, stock and what's waiting for you. It updates by itself." />
+      {error && <div className="mb-6"><Notice tone="warning">{error}</Notice></div>}
+      {!data && !error && <div className="h-32 animate-pulse rounded-xl bg-white" />}
+      {data && (
+        <>
+          <div className="grid gap-4 sm:grid-cols-2 xl:grid-cols-4">
+            <StatCard label="Revenue" value={data.revenue} money hint={`${data.paidOrders} paid orders`} icon={IndianRupee} />
+            <StatCard label="Orders" value={data.orders} hint={`${data.pending} pending, ${data.toShip} to ship`} icon={ShoppingCart} />
+            <StatCard label="Customers" value={data.customers} hint="With an account" icon={Users} />
+            <StatCard label="Products" value={data.products} hint="Published" icon={Tag} />
+          </div>
+          {todo.length > 0 && (
+            <ul className="mt-4 flex flex-wrap gap-2" aria-label="Waiting for you">
+              {todo.map((t) => (
+                <li key={t.label}>
+                  <Link href={t.href} className="inline-flex min-h-9 items-center gap-1.5 rounded-full border border-[#D6D6D6] bg-white px-4 text-sm hover:border-[#111]"><strong className="font-semibold tabular-nums">{t.n}</strong> {t.label}</Link>
+                </li>
+              ))}
+            </ul>
+          )}
+          <div className="mt-6 grid gap-6 xl:grid-cols-3">
+            <Panel title="Last 6 months" className="xl:col-span-2" action={<Link href="/admin/analytics" className="text-xs underline underline-offset-2">Analytics</Link>}>
+              <RevenueChart data={data.months} />
+            </Panel>
+            <Panel title="Recent orders" action={<Link href="/admin/orders" className="text-xs underline underline-offset-2">All orders</Link>}>
+              {data.recent.length === 0 ? (
+                <EmptyState title="No orders yet" />
+              ) : (
+                <ul className="divide-y divide-[#EAEAEA]">
+                  {data.recent.map((o) => (
+                    <li key={o.id}>
+                      <Link href={`/admin/orders?open=${o.id}`} className="flex items-center gap-3 py-2.5 text-sm hover:bg-[#FAFAFA]">
+                        <span className="min-w-0 flex-1">
+                          <span className="block truncate font-medium">{o.customerName}</span>
+                          <span className="text-xs text-[#666]">{o.number} · {formatDate(o.createdAt)}</span>
+                        </span>
+                        <span className="text-right">
+                          <span className="block tabular-nums">{formatPrice(o.total)}</span>
+                          <PaymentPill status={o.paymentStatus} />
+                        </span>
+                      </Link>
+                    </li>
+                  ))}
+                </ul>
+              )}
+            </Panel>
+          </div>
+        </>
+      )}
       <div className="mt-6 grid gap-6 xl:grid-cols-3">
         <Panel title="Website" className="xl:col-span-1">
           <dl className="space-y-3 text-sm">
@@ -72,17 +125,17 @@ export function AdminDashboard() {
       </div>
       <div className="mt-6 grid gap-6 xl:grid-cols-2">
         <Panel title="Needs restocking" action={<Link href="/admin/inventory" className="text-xs underline underline-offset-2">Inventory</Link>}>
-          {low.length === 0 ? (
-            <EmptyState title="Everything is well stocked" />
+          {!data?.lowStock.length ? (
+            <EmptyState title={data ? "Everything is well stocked" : "Loading…"} />
           ) : (
             <ul className="divide-y divide-[#EAEAEA]">
-              {low.slice(0, 6).map((p) => (
-                <li key={p.id} className="flex items-center gap-3 py-2.5 text-sm">
-                  <Link href={`/admin/products/${p.id}`} className="min-w-0 flex-1 truncate font-medium hover:underline">
+              {data.lowStock.map((p) => (
+                <li key={p.productId + p.option} className="flex items-center gap-3 py-2.5 text-sm">
+                  <Link href={`/admin/products/${p.productId}`} className="min-w-0 flex-1 truncate font-medium hover:underline">
                     {p.name}
+                    {p.option && <span className="font-normal text-[#666]"> · {p.option}</span>}
                   </Link>
-                  <span className="tabular-nums">{p.stock}</span>
-                  <StockPill product={p} />
+                  <Pill tone={p.quantity ? "outline" : "danger"}>{p.quantity ? `${p.quantity} left` : "Out of stock"}</Pill>
                 </li>
               ))}
             </ul>

@@ -12,7 +12,7 @@ import { AdminDialogContent, ConfirmDialog, EmptyState, IconBtn, Pill, SearchInp
 import { NumberInput } from "../store/product-editor";
 
 type Coupon = SiteContent["marketing"]["coupons"][number];
-const BLANK: Coupon = { code: "", description: "", type: "percent", value: 10, minSubtotal: 0, active: true, usageCount: 0, expiresAt: "" };
+const BLANK: Coupon = { code: "", description: "", type: "percent", value: 10, minSubtotal: 0, active: true, usageCount: 0, maxDiscount: 0, usageLimit: 0, perUserLimit: 0, firstOrderOnly: false, expiresAt: "" };
 const worth = (c: Coupon) => (c.type === "percent" ? `${c.value}% off` : c.type === "flat" ? `${formatPrice(c.value)} off` : "Free shipping");
 
 function CouponDialog({ initial, taken, onClose, onSave }: { initial: Coupon; taken: string[]; onClose: () => void; onSave: (c: Coupon) => void }) {
@@ -29,7 +29,7 @@ function CouponDialog({ initial, taken, onClose, onSave }: { initial: Coupon; ta
   };
   return (
     <Dialog open onOpenChange={(o) => !o && onClose()}>
-      <AdminDialogContent>
+      <AdminDialogContent className="max-h-[90dvh] overflow-y-auto">
         <DialogHeader>
           <DialogTitle className="text-lg font-semibold">{initial.code ? `Edit ${initial.code}` : "New coupon"}</DialogTitle>
           <DialogDescription className="text-sm text-[#666]">Works after you publish. The server checks every code at checkout.</DialogDescription>
@@ -72,6 +72,25 @@ function CouponDialog({ initial, taken, onClose, onSave }: { initial: Coupon; ta
               <span className={alabel}>Expires on</span>
               <input type="date" value={c.expiresAt} onChange={(e) => setC({ ...c, expiresAt: e.target.value })} className={ainput} />
             </label>
+            {c.type === "percent" && (
+              <label>
+                <span className={alabel}>Largest discount (₹)</span>
+                <NumberInput value={c.maxDiscount} onChange={(v) => setC({ ...c, maxDiscount: v ?? 0 })} />
+              </label>
+            )}
+            <label>
+              <span className={alabel}>Uses in total</span>
+              <NumberInput value={c.usageLimit} step={1} onChange={(v) => setC({ ...c, usageLimit: Math.floor(v ?? 0) })} />
+            </label>
+            <label>
+              <span className={alabel}>Uses per customer</span>
+              <NumberInput value={c.perUserLimit} step={1} onChange={(v) => setC({ ...c, perUserLimit: Math.floor(v ?? 0) })} />
+            </label>
+          </div>
+          <p className="text-xs text-[#666]">0 means no limit.</p>
+          <div className="flex items-center justify-between gap-3 text-sm">
+            <span>Only for a customer&apos;s first order</span>
+            <AdminSwitch checked={c.firstOrderOnly} label="Only for a customer's first order" onChange={(firstOrderOnly) => setC({ ...c, firstOrderOnly })} />
           </div>
           {error && (
             <p role="alert" className="text-sm text-[#B42318]">

@@ -6,10 +6,11 @@ import { useRouter } from "next/navigation";
 import { useEffect, useRef, useState } from "react";
 import { toast } from "sonner";
 import { useCatalog, useSettings } from "@/cms/client/site-context";
-import { categoryName } from "@/cms/catalog";
+import { availableFor, categoryName } from "@/cms/catalog";
 import { cn } from "@/lib/utils";
+import { requestRestockAction } from "@/server/actions/shop";
 import { useCart } from "@/stores/cart";
-import { useUI } from "@/stores/ui";
+import { useSession, useUI } from "@/stores/ui";
 import { useRecentlyViewed } from "@/stores/wishlist";
 import type { Product, Size } from "@/types";
 import { QuantityStepper } from "../cart/cart-parts";
@@ -40,17 +41,12 @@ function Disclosure({ title, children, defaultOpen = false }: { title: string; c
   );
 }
 
-function PincodeCheck() {
+function PincodeCheck({ dispatchText }: { dispatchText: string }) {
   const [pin, setPin] = useState("");
-  const [state, setState] = useState<"idle" | "loading" | "ok" | "error">("idle");
+  const [state, setState] = useState<"idle" | "ok" | "error">("idle");
   const check = (e: React.FormEvent) => {
     e.preventDefault();
-    if (!/^[1-9][0-9]{5}$/.test(pin)) {
-      setState("error");
-      return;
-    }
-    setState("loading");
-    setTimeout(() => setState("ok"), 700);
+    setState(/^[1-9][0-9]{5}$/.test(pin) ? "ok" : "error");
   };
   return (
     <form onSubmit={check} className="mt-1">
@@ -69,13 +65,13 @@ function PincodeCheck() {
           className="h-11 w-full bg-transparent text-sm outline-none placeholder:text-taupe"
         />
         <button type="submit" className="eyebrow shrink-0 text-ink">
-          {state === "loading" ? "Checking…" : "Check"}
+          Check
         </button>
       </div>
       <AnimatePresence mode="wait">
         {state === "ok" && (
           <motion.p key="ok" initial={{ opacity: 0, y: -4 }} animate={{ opacity: 1, y: 0 }} className="mt-2 text-xs text-olive">
-            ✓ Delivers to {pin}. Dispatch in 10–12 days, then 3–5 days in transit. (Estimate — courier integration pending)
+            We ship across India. {dispatchText}, then the courier&apos;s transit time to {pin}.
           </motion.p>
         )}
         {state === "error" && (
@@ -104,8 +100,13 @@ export function ProductInfo({ product }: { product: Product }) {
   const [added, setAdded] = useState(false);
   const [stickyVisible, setStickyVisible] = useState(false);
   const ctaRef = useRef<HTMLDivElement>(null);
+  const [waiting, setWaiting] = useState<"idle" | "busy" | "done">("idle");
+  const userId = useSession((s) => s.userId);
   const soldOut = product.stockStatus === "out_of_stock";
-  const maxQty = Math.max(1, Math.min(10, product.stock));
+  const colorName = color || "Default";
+  const left = size ? availableFor(product, size, colorName) : null;
+  const maxQty = Math.max(1, Math.min(10, left ?? product.stock));
+  const quantity = Math.min(qty, maxQty);
 
   useEffect(() => {
     if (hydrated) pushRecent(product.slug);
@@ -137,28 +138,38 @@ export function ProductInfo({ product }: { product: Product }) {
   }, []);
 
   const requireSize = () => {
-    if (size) return true;
+    if (size && left) return true;
     setSizeError(true);
     ctaRef.current?.scrollIntoView({ behavior: "smooth", block: "center" });
-    toast.error("Please select a size");
+    toast.error(size ? "That size just sold out. Please choose another." : "Please select a size");
     return false;
   };
 
   const add = () => {
     if (!requireSize() || !size) return;
-    addItem(product, { size, color, quantity: qty });
+    const count = addItem(product, { size, color, quantity });
+    if (!count) return void toast.error("Your bag already has every piece we have in this size");
     setAdded(true);
     setTimeout(() => setAdded(false), 1800);
     toast.success("Added to your bag", {
-      description: `${product.name} · Size ${size} · Qty ${qty}`,
+      description: `${product.name} · Size ${size} · Qty ${count}`,
       action: { label: "View bag", onClick: () => setCartOpen(true) },
     });
   };
 
   const buyNow = () => {
     if (!requireSize() || !size) return;
-    addItem(product, { size, color, quantity: qty });
+    addItem(product, { size, color, quantity });
     router.push("/checkout");
+  };
+
+  const notifyMe = async () => {
+    if (!userId) return router.push(`/login?next=${encodeURIComponent(`/product/${product.slug}`)}`);
+    setWaiting("busy");
+    const r = await requestRestockAction(product.id).catch(() => ({ ok: false as const, error: "We couldn't reach the store. Please try again." }));
+    setWaiting(r.ok ? "done" : "idle");
+    if (r.ok) toast.success("You're on the waitlist", { description: "We'll get in touch when this piece is back." });
+    else toast.error(r.error);
   };
 
   const share = async () => {
@@ -187,7 +198,7 @@ export function ProductInfo({ product }: { product: Product }) {
         <h1 className="mt-3 font-display text-[2.1rem] leading-[1.06] font-medium min-[400px]:text-[2.35rem] sm:text-[2.75rem]">{product.name}</h1>
         <p className="mt-2 text-[15px] text-taupe">{product.subtitle}</p>
         <a href="#reviews" className="mt-2 inline-flex min-h-11 items-center gap-2 text-sm">
-          <span className="flex">
+          <span className={cn("flex", !product.reviewCount && "hidden")}>
             {Array.from({ length: 5 }).map((_, i) => (
               <Star key={i} className={cn("size-3.5", i < Math.round(product.rating) ? "fill-ink stroke-ink" : "stroke-ink/30")} />
             ))}
@@ -202,13 +213,13 @@ export function ProductInfo({ product }: { product: Product }) {
 
       <div className="mt-8 space-y-7">
         {/* colour */}
-        <div>
+        <div className={cn(!product.colors.length && "hidden")}>
           <p className="mb-3 text-[13px] font-semibold">
             Colour: <span className="font-normal text-ink/65">{color}</span>
           </p>
           <div className="flex gap-3">
             {product.colors.map((c) => (
-              <button key={c.name} onClick={() => setColor(c.name)} aria-label={c.name} aria-pressed={color === c.name} className={cn("size-9 rounded-full ring-offset-[3px] ring-offset-ivory transition-all", color === c.name ? "ring-1 ring-ink" : "ring-1 ring-ink/15")} style={{ background: c.hex }} />
+              <button key={c.name} type="button" onClick={() => setColor(c.name)} aria-label={c.name} aria-pressed={color === c.name} className={cn("size-9 rounded-full ring-offset-[3px] ring-offset-ivory transition-all", color === c.name ? "ring-1 ring-ink" : "ring-1 ring-ink/15")} style={{ background: c.hex }} />
             ))}
           </div>
         </div>
@@ -223,7 +234,7 @@ export function ProductInfo({ product }: { product: Product }) {
           </div>
           <motion.div className="grid grid-cols-6 gap-2" animate={sizeError ? { x: [0, -8, 8, -5, 5, 0] } : { x: 0 }} transition={{ duration: 0.45 }}>
             {(["XS", "S", "M", "L", "XL", "XXL"] as Size[]).map((s) => {
-              const available = product.sizes.includes(s) && !soldOut;
+              const available = availableFor(product, s, colorName) > 0;
               const on = size === s;
               return (
                 <button
@@ -257,7 +268,7 @@ export function ProductInfo({ product }: { product: Product }) {
         {/* actions */}
         <div ref={ctaRef} className="space-y-3">
           <div className="flex gap-3">
-            <QuantityStepper value={qty} onChange={setQty} max={maxQty} />
+            <QuantityStepper value={quantity} onChange={setQty} max={maxQty} />
             <LuxeButton className="flex-1" size="md" onClick={add} disabled={soldOut} aria-live="polite">
               <AnimatePresence mode="wait" initial={false}>
                 {added ? (
@@ -279,8 +290,8 @@ export function ProductInfo({ product }: { product: Product }) {
             <WishlistButton product={product} variant="inline" />
           </div>
           {soldOut && (
-            <LuxeButton variant="outline" full onClick={() => toast.success("You're on the waitlist", { description: "We'll email you when the next batch is ready." })}>
-              Notify me when available
+            <LuxeButton variant="outline" full onClick={notifyMe} disabled={waiting !== "idle"}>
+              {waiting === "done" ? "You're on the waitlist" : waiting === "busy" ? "One moment…" : userId ? "Notify me when available" : "Sign in to join the waitlist"}
             </LuxeButton>
           )}
         </div>
@@ -300,7 +311,7 @@ export function ProductInfo({ product }: { product: Product }) {
 
         <div>
           <p className="eyebrow mb-2">Delivery</p>
-          <PincodeCheck />
+          <PincodeCheck dispatchText={dispatchText} />
         </div>
 
         <div>
@@ -333,7 +344,7 @@ export function ProductInfo({ product }: { product: Product }) {
           </Disclosure>
           <Disclosure title="Shipping & returns">
             <p className="flex gap-2.5">
-              <Truck className="mt-0.5 size-4 shrink-0 text-olive" /> Dispatched within 10–12 days. Complimentary shipping on orders above ₹1,999; ₹99 below.
+              <Truck className="mt-0.5 size-4 shrink-0 text-olive" /> {dispatchText}. Complimentary shipping on orders above ₹{commerce.freeShippingThreshold.toLocaleString("en-IN")}; ₹{commerce.shippingFee.toLocaleString("en-IN")} below.
             </p>
             <p className="mt-3 flex gap-2.5">
               <RotateCcw className="mt-0.5 size-4 shrink-0 text-olive" /> No exchanges. Damaged or incorrect items are replaced or refunded when reported with an unboxing video within 48 hours.

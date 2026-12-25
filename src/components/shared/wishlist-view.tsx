@@ -6,6 +6,7 @@ import Image from "next/image";
 import Link from "next/link";
 import { useState } from "react";
 import { toast } from "sonner";
+import { colorInStock } from "@/cms/catalog";
 import { useCatalog } from "@/cms/client/site-context";
 import { cn } from "@/lib/utils";
 import { useCart } from "@/stores/cart";
@@ -27,7 +28,11 @@ function WishlistItem({ product }: { product: Product }) {
       toast.error("Choose a size first");
       return;
     }
-    addItem(product, { size });
+    const color = colorInStock(product, size);
+    if (!color || !addItem(product, { size, color })) {
+      toast.error("Your bag already has every piece we have in this size");
+      return;
+    }
     remove(product.id);
     toast.success("Moved to your bag", { description: `${product.name} · Size ${size}`, action: { label: "View bag", onClick: () => setCartOpen(true) } });
   };
@@ -59,7 +64,7 @@ function WishlistItem({ product }: { product: Product }) {
         <>
           <div className="mt-3 flex flex-wrap gap-1.5" role="group" aria-label="Size">
             {product.sizes.map((s) => (
-              <button key={s} onClick={() => setSize(s)} aria-pressed={size === s} className={cn("h-8 min-w-9 border px-2 text-xs transition-colors", size === s ? "border-ink bg-ink text-ivory" : "border-ink/15 hover:border-ink")}>
+              <button key={s} onClick={() => setSize(s)} disabled={!colorInStock(product, s)} aria-pressed={size === s} className={cn("disabled:pointer-events-none disabled:text-ink/30 disabled:line-through h-8 min-w-9 border px-2 text-xs transition-colors", size === s ? "border-ink bg-ink text-ivory" : "border-ink/15 hover:border-ink")}>
                 {s}
               </button>
             ))}

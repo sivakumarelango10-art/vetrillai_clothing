@@ -7,10 +7,11 @@ import { useState } from "react";
 import { useForm } from "react-hook-form";
 import { toast } from "sonner";
 import { z } from "zod";
+import { emailField } from "@/lib/schemas";
 import { cn } from "@/lib/utils";
-import { subscribeNewsletter } from "@/services/commerce";
+import { subscribeAction } from "@/server/actions/shop";
 
-const schema = z.object({ email: z.email("Enter a valid email address") });
+const schema = z.object({ email: emailField });
 type Values = z.infer<typeof schema>;
 
 export function NewsletterForm({ tone = "light" }: { tone?: "light" | "dark" }) {
@@ -19,14 +20,15 @@ export function NewsletterForm({ tone = "light" }: { tone?: "light" | "dark" }) 
   const dark = tone === "dark";
 
   const onSubmit = async (v: Values) => {
-    await subscribeNewsletter(v.email);
+    const r = await subscribeAction(v.email).catch(() => ({ ok: false as const, error: "We couldn't reach the store. Please try again." }));
+    if (!r.ok) return void toast.error(r.error);
     setDone(true);
     reset();
-    toast.success("Welcome to the Vetrillai circle", { description: "Look out for new drops and studio notes in your inbox." });
+    toast.success("Welcome to the Vetrillai circle", { description: "You're on the list for new drops and studio notes." });
   };
 
   return (
-    <form onSubmit={handleSubmit(onSubmit)} noValidate className="w-full">
+    <form method="post" onSubmit={handleSubmit(onSubmit)} noValidate className="w-full">
       <div className={cn("flex items-center border-b transition-colors focus-within:border-current", dark ? "border-ivory/30 text-ivory" : "border-ink/25 text-ink")}>
         <label htmlFor={`nl-${tone}`} className="sr-only">
           Email address

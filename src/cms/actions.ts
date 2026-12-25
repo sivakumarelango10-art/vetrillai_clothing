@@ -1,60 +1,41 @@
 "use server";
 
 import { updateTag } from "next/cache";
-import { cookies, draftMode, headers } from "next/headers";
-import { redirect } from "next/navigation";
-import { orders as sampleOrders } from "@/data/admin";
-import type { Order, OrderStatus } from "@/types";
-import { AuthError, requireAdmin } from "./auth/server";
-import { SESSION_COOKIE, SESSION_TTL_SECONDS, authConfigured, signSession, verifyCredentials } from "./auth/session";
-import { CMS_TAG, parseStoredContent } from "./content";
+import { after } from "next/server";
+import { dbConfigured, serverDb } from "@/server/db";
+import { rateLimit } from "@/server/rate-limit";
+import { requireAdmin, UserError } from "@/server/session";
+import type { ActionResult } from "@/types";
+import { CMS_TAG, INVENTORY_TAG, parseStoredContent } from "./content";
 import { BUILT_IN_MEDIA, isCategory } from "./media";
 import { getRepository, RepositoryError, type MediaAsset } from "./repository";
 import type { DocumentMeta, SiteContent, VersionSummary } from "./schema";
 import { buildSeedContent } from "./seed";
 import { validateContent } from "./validate";
 
-export type ActionResult<T = undefined> = { ok: true; data: T } | { ok: false; error: string; issues?: string[] };
+/* Website editor actions. Each one checks the administrator role itself. */
 
 function fail(e: unknown): { ok: false; error: string } {
-  if (e instanceof AuthError || e instanceof RepositoryError) return { ok: false, error: e.message };
+  if (e instanceof UserError || e instanceof RepositoryError) return { ok: false, error: e.message };
   console.error("[cms] action failed", e);
-  return { ok: false, error: "Something went wrong while saving. Nothing was changed." };
+  return { ok: false, error: "Something went wrong. Please try again." };
 }
 
-/* ------------------------------------------------------------------ */
-/* Authentication                                                      */
-/* ------------------------------------------------------------------ */
-
-const attempts = new Map<string, { count: number; until: number }>();
-
-export async function loginAction(_prev: { error?: string } | undefined, form: FormData): Promise<{ error?: string }> {
-  if (!authConfigured()) return { error: "Admin sign-in isn't configured on this server. Set ADMIN_EMAIL, ADMIN_PASSWORD and ADMIN_SESSION_SECRET." };
-  const ip = (await headers()).get("x-forwarded-for")?.split(",")[0]?.trim() || "local";
-  const rec = attempts.get(ip);
-  if (rec && rec.until > Date.now() && rec.count >= 5) return { error: "Too many attempts. Please wait a few minutes and try again." };
-
-  const email = String(form.get("email") ?? "").slice(0, 200);
-  const password = String(form.get("password") ?? "").slice(0, 200);
-  const role = await verifyCredentials(email, password);
-  if (!role) {
-    const next = { count: (rec && rec.until > Date.now() ? rec.count : 0) + 1, until: Date.now() + 10 * 60 * 1000 };
-    attempts.set(ip, next);
-    await new Promise((r) => setTimeout(r, 400));
-    return { error: "Email or password is incorrect." };
-  }
-  attempts.delete(ip);
-  const token = await signSession({ sub: email.trim().toLowerCase(), role });
-  (await cookies()).set(SESSION_COOKIE, token, { httpOnly: true, secure: process.env.NODE_ENV === "production", sameSite: "lax", path: "/", maxAge: SESSION_TTL_SECONDS });
-  await getRepository().audit({ actor: email, action: "auth.login", detail: role }).catch(() => {});
-  const nextPath = String(form.get("next") ?? "/admin");
-  redirect(nextPath.startsWith("/admin") && !nextPath.startsWith("//") ? nextPath : "/admin");
+async function admin() {
+  const user = await requireAdmin();
+  await rateLimit("admin", user.id);
+  return user;
 }
 
-export async function logoutAction() {
-  (await cookies()).delete(SESSION_COOKIE);
-  (await draftMode()).disable();
-  redirect("/admin/login");
+/** Clears the cached pages, then (after the response, when that has taken effect) tells open pages to refresh. */
+function goLive() {
+  updateTag(CMS_TAG);
+  updateTag(INVENTORY_TAG);
+  if (!dbConfigured()) return;
+  after(async () => {
+    const { error } = await serverDb().rpc("announce_content");
+    if (error) console.error("[cms] live refresh failed", error.message);
+  });
 }
 
 /* ------------------------------------------------------------------ */
@@ -87,7 +68,7 @@ async function snapshot(): Promise<EditorSnapshot> {
 
 export async function loadEditorAction(): Promise<ActionResult<EditorSnapshot>> {
   try {
-    await requireAdmin();
+    await admin();
     return { ok: true, data: await snapshot() };
   } catch (e) {
     return fail(e);
@@ -96,12 +77,12 @@ export async function loadEditorAction(): Promise<ActionResult<EditorSnapshot>> 
 
 export async function saveDraftAction(content: unknown, expectedRevision: number): Promise<ActionResult<EditorSnapshot>> {
   try {
-    const session = await requireAdmin();
+    const user = await admin();
     const parsed = validateContent(content);
     if (!parsed.ok) return { ok: false, error: "Some fields need attention before saving.", issues: parsed.issues.slice(0, 20) };
     const repo = getRepository();
-    await repo.saveDraft(parsed.content, session.sub, expectedRevision);
-    await repo.audit({ actor: session.sub, action: "draft.save", detail: `revision ${expectedRevision + 1}` });
+    await repo.saveDraft(parsed.content, user.email, expectedRevision);
+    await repo.audit({ actor: user.email, actorId: user.id, action: "draft.save", detail: `revision ${expectedRevision + 1}` });
     return { ok: true, data: await snapshot() };
   } catch (e) {
     return fail(e);
@@ -110,16 +91,16 @@ export async function saveDraftAction(content: unknown, expectedRevision: number
 
 export async function publishAction(note: string): Promise<ActionResult<{ version: VersionSummary; snapshot: EditorSnapshot }>> {
   try {
-    const session = await requireAdmin(["owner"]);
+    const user = await admin();
     const repo = getRepository();
     const draft = (await repo.getDraft()) ?? (await repo.getPublished());
     // Validate again server-side: never publish a document the storefront can't render.
     const check = validateContent(draft?.content ?? buildSeedContent());
     if (!check.ok) return { ok: false, error: "The draft has invalid content and was not published.", issues: check.issues.slice(0, 20) };
-    if (!draft) await repo.saveDraft(check.content, session.sub, 0);
-    const version = await repo.publish(session.sub, String(note ?? "").slice(0, 200));
-    await repo.audit({ actor: session.sub, action: "publish", detail: version.note || version.id });
-    updateTag(CMS_TAG);
+    if (!draft) await repo.saveDraft(check.content, user.email, 0);
+    const version = await repo.publish(user.email, String(note ?? "").slice(0, 200), user.id);
+    await repo.audit({ actor: user.email, actorId: user.id, action: "publish", detail: version.note || version.id });
+    goLive();
     return { ok: true, data: { version, snapshot: await snapshot() } };
   } catch (e) {
     return fail(e);
@@ -128,9 +109,9 @@ export async function publishAction(note: string): Promise<ActionResult<{ versio
 
 export async function discardDraftAction(): Promise<ActionResult<EditorSnapshot>> {
   try {
-    const session = await requireAdmin();
-    await getRepository().discardDraft(session.sub);
-    await getRepository().audit({ actor: session.sub, action: "draft.discard", detail: "" });
+    const user = await admin();
+    await getRepository().discardDraft(user.email);
+    await getRepository().audit({ actor: user.email, actorId: user.id, action: "draft.discard", detail: "" });
     return { ok: true, data: await snapshot() };
   } catch (e) {
     return fail(e);
@@ -139,7 +120,7 @@ export async function discardDraftAction(): Promise<ActionResult<EditorSnapshot>
 
 export async function listVersionsAction(): Promise<ActionResult<VersionSummary[]>> {
   try {
-    await requireAdmin();
+    await admin();
     return { ok: true, data: await getRepository().listVersions() };
   } catch (e) {
     return fail(e);
@@ -149,17 +130,17 @@ export async function listVersionsAction(): Promise<ActionResult<VersionSummary[
 /** Copies a published version into the draft; optionally publishes it straight away. */
 export async function restoreVersionAction(id: string, expectedRevision: number, publishNow: boolean): Promise<ActionResult<EditorSnapshot>> {
   try {
-    const session = await requireAdmin(["owner"]);
+    const user = await admin();
     const repo = getRepository();
     const version = await repo.getVersion(id);
     if (!version) return { ok: false, error: "That version no longer exists." };
     const content = parseStoredContent(version.content);
     if (!content) return { ok: false, error: "That version can't be read by this version of the CMS." };
-    await repo.saveDraft(content, session.sub, expectedRevision);
-    await repo.audit({ actor: session.sub, action: "version.restore", detail: id });
+    await repo.saveDraft(content, user.email, expectedRevision);
+    await repo.audit({ actor: user.email, actorId: user.id, action: "version.restore", detail: id });
     if (publishNow) {
-      await repo.publish(session.sub, `Restored ${id}`);
-      updateTag(CMS_TAG);
+      await repo.publish(user.email, `Restored ${id}`, user.id);
+      goLive();
     }
     return { ok: true, data: await snapshot() };
   } catch (e) {
@@ -169,7 +150,7 @@ export async function restoreVersionAction(id: string, expectedRevision: number,
 
 export async function listAuditAction(): Promise<ActionResult<Awaited<ReturnType<ReturnType<typeof getRepository>["listAudit"]>>>> {
   try {
-    await requireAdmin(["owner"]);
+    await admin();
     return { ok: true, data: await getRepository().listAudit(200) };
   } catch (e) {
     return fail(e);
@@ -182,7 +163,7 @@ export async function listAuditAction(): Promise<ActionResult<Awaited<ReturnType
 
 export async function listMediaAction(): Promise<ActionResult<MediaAsset[]>> {
   try {
-    await requireAdmin();
+    await admin();
     const uploaded = await getRepository().listMedia();
     return { ok: true, data: [...uploaded, ...BUILT_IN_MEDIA] };
   } catch (e) {
@@ -192,7 +173,7 @@ export async function listMediaAction(): Promise<ActionResult<MediaAsset[]>> {
 
 export async function updateMediaAction(id: string, patch: { name?: string; alt?: string; category?: string; folder?: string }): Promise<ActionResult<MediaAsset>> {
   try {
-    await requireAdmin();
+    await admin();
     if (id.startsWith("builtin:")) return { ok: false, error: "Built-in brand assets can't be renamed." };
     const clean: Partial<Pick<MediaAsset, "name" | "alt" | "category" | "folder">> = {};
     if (typeof patch.name === "string") clean.name = patch.name.trim().slice(0, 120) || "Untitled";
@@ -218,7 +199,7 @@ async function findUsage(url: string) {
 
 export async function mediaUsageAction(id: string): Promise<ActionResult<{ published: boolean; draft: boolean }>> {
   try {
-    await requireAdmin();
+    await admin();
     const asset = (await getRepository().listMedia()).find((a) => a.id === id) ?? BUILT_IN_MEDIA.find((a) => a.id === id);
     if (!asset) return { ok: false, error: "Asset not found." };
     return { ok: true, data: await findUsage(asset.url) };
@@ -229,7 +210,7 @@ export async function mediaUsageAction(id: string): Promise<ActionResult<{ publi
 
 export async function deleteMediaAction(id: string): Promise<ActionResult> {
   try {
-    const session = await requireAdmin();
+    const user = await admin();
     if (id.startsWith("builtin:")) return { ok: false, error: "Built-in brand and product assets can't be deleted." };
     const repo = getRepository();
     const asset = (await repo.listMedia()).find((a) => a.id === id);
@@ -239,45 +220,8 @@ export async function deleteMediaAction(id: string): Promise<ActionResult> {
       return { ok: false, error: `“${asset.name}” is still used ${usage.published ? "on the live site" : ""}${usage.published && usage.draft ? " and " : ""}${usage.draft ? "in the draft" : ""}. Replace it first, then delete.` };
     }
     await repo.deleteMedia(id);
-    await repo.audit({ actor: session.sub, action: "media.delete", detail: asset.url });
+    await repo.audit({ actor: user.email, actorId: user.id, action: "media.delete", detail: asset.url });
     return { ok: true, data: undefined };
-  } catch (e) {
-    return fail(e);
-  }
-}
-
-/* ------------------------------------------------------------------ */
-/* Operational data (orders)                                           */
-/* ------------------------------------------------------------------ */
-
-/** Orders from storage, or clearly flagged sample orders until checkout writes real ones. */
-async function readOrders() {
-  const stored = await getRepository().readCollection<Order>("orders");
-  return stored ?? sampleOrders;
-}
-
-const ORDER_STATUSES: OrderStatus[] = ["pending", "confirmed", "packed", "shipped", "out_for_delivery", "delivered", "cancelled"];
-
-export async function listOrdersAction(): Promise<ActionResult<Order[]>> {
-  try {
-    await requireAdmin();
-    return { ok: true, data: await readOrders() };
-  } catch (e) {
-    return fail(e);
-  }
-}
-
-export async function saveOrderStatusAction(orderId: string, status: OrderStatus): Promise<ActionResult<Order[]>> {
-  try {
-    const session = await requireAdmin();
-    if (!ORDER_STATUSES.includes(status)) return { ok: false, error: "Unknown status." };
-    const orders = await readOrders();
-    if (!orders.some((o) => o.id === orderId)) return { ok: false, error: "Order not found." };
-    const next = orders.map((o) => (o.id === orderId ? { ...o, status } : o));
-    const repo = getRepository();
-    await repo.writeCollection("orders", next);
-    await repo.audit({ actor: session.sub, action: "order.status", detail: `${orderId} → ${status}` });
-    return { ok: true, data: next };
   } catch (e) {
     return fail(e);
   }

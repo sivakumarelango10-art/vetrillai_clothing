@@ -1,8 +1,9 @@
 import type { NextConfig } from "next";
 
-const supabaseHost = (() => {
+const supabase = (() => {
   try {
-    return process.env.SUPABASE_URL ? new URL(process.env.SUPABASE_URL).hostname : null;
+    const url = process.env.SUPABASE_URL || process.env.NEXT_PUBLIC_SUPABASE_URL;
+    return url ? new URL(url) : null;
   } catch {
     return null;
   }
@@ -26,11 +27,31 @@ const nextConfig: NextConfig = {
     // blocks as a private address. Development only, and still limited to the host below.
     dangerouslyAllowLocalIP: process.env.NODE_ENV === "development",
     // CMS media uploaded to Supabase Storage (public bucket) when connected.
-    remotePatterns: supabaseHost ? [{ protocol: "https", hostname: supabaseHost, pathname: "/storage/v1/object/public/**" }] : [],
+    remotePatterns: supabase ? [{ protocol: supabase.protocol === "http:" ? "http" : "https", hostname: supabase.hostname, port: supabase.port, pathname: "/storage/v1/object/public/**" }] : [],
   },
   // CMS content is read from the file system at runtime (see src/cms/repository/file.ts).
   outputFileTracingIncludes: {
     "/**": ["./content/**/*.json"],
+  },
+  async headers() {
+    return [
+      {
+        source: "/(.*)",
+        headers: [
+          { key: "X-Content-Type-Options", value: "nosniff" },
+          { key: "Referrer-Policy", value: "strict-origin-when-cross-origin" },
+          // The admin's live preview shows the store in a frame, so only this site may frame it.
+          { key: "X-Frame-Options", value: "SAMEORIGIN" },
+          { key: "Content-Security-Policy", value: "frame-ancestors 'self'; base-uri 'self'; object-src 'none'; form-action 'self'" },
+          { key: "Permissions-Policy", value: "camera=(), microphone=(), geolocation=()" },
+        ],
+      },
+      // Browsers must check for a newer page after publishing. Vercel already sends this; a plain Node server
+      // would let them reuse an old copy. Private pages keep the stricter "no-store" from Next.js.
+      ...(process.env.VERCEL
+        ? []
+        : [{ source: "/((?!_next/|api/|account|admin|checkout|login|register|forgot-password|reset-password|auth/|.*\\..*).*)", headers: [{ key: "Cache-Control", value: "public, max-age=0, must-revalidate" }] }]),
+    ];
   },
   async rewrites() {
     return {

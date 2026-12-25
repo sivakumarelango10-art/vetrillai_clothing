@@ -58,8 +58,8 @@ export function RevenueChart({ data, height = 260 }: { data: { month: string; re
   const W = 640;
   const H = height;
   const pad = { t: 20, r: 12, b: 30, l: 48 };
-  const max = Math.max(...data.map((d) => d.revenue)) * 1.15;
-  const maxO = Math.max(...data.map((d) => d.orders)) * 1.2;
+  const max = Math.max(1, ...data.map((d) => d.revenue)) * 1.15;
+  const maxO = Math.max(1, ...data.map((d) => d.orders)) * 1.2;
   const bw = (W - pad.l - pad.r) / data.length;
   const y = (v: number) => pad.t + (H - pad.t - pad.b) * (1 - v / max);
   const yo = (v: number) => pad.t + (H - pad.t - pad.b) * (1 - v / maxO);
@@ -147,7 +147,7 @@ export function Donut({ data, size = 180 }: { data: { label: string; value: numb
 }
 
 export function BarList({ data, format = (n: number) => `${n}%` }: { data: { label: string; value: number }[]; format?: (n: number) => string }) {
-  const max = Math.max(...data.map((d) => d.value));
+  const max = Math.max(1, ...data.map((d) => d.value));
   return (
     <ul className="space-y-4">
       {data.map((d, i) => (

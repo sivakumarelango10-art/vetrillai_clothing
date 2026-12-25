@@ -10,20 +10,19 @@ import { formatPrice } from "@/lib/format";
 import { computeTotals } from "@/lib/pricing";
 import { useCatalog, useSettings } from "@/cms/client/site-context";
 import { useEscape, useFocusTrap, useLockScroll } from "@/hooks/use-overlay";
-import { useCart } from "@/stores/cart";
 import { useUI } from "@/stores/ui";
 import { LuxeLink } from "../shared/luxe-button";
 import { CartLine, FreeShippingMeter } from "./cart-parts";
+import { useBag } from "./use-bag";
 
 export function CartDrawer() {
   const open = useUI((s) => s.cartOpen);
   const setOpen = useUI((s) => s.setCartOpen);
-  const items = useCart((s) => s.items);
-  const coupon = useCart((s) => s.coupon);
+  const items = useBag();
   const pathname = usePathname();
   const { products } = useCatalog();
   const commerce = useSettings().commerce;
-  const totals = computeTotals(items, coupon, commerce);
+  const totals = computeTotals(items, commerce);
   const close = () => setOpen(false);
 
   useEffect(() => setOpen(false), [pathname, setOpen]);
@@ -31,7 +30,7 @@ export function CartDrawer() {
   useEscape(open, () => setOpen(false));
   const trapRef = useFocusTrap<HTMLElement>(open);
 
-  const suggestions = products.filter((p) => p.isBestseller && !items.some((i) => i.productId === p.id)).slice(0, 2);
+  const suggestions = products.filter((p) => p.isBestseller && p.stockStatus !== "out_of_stock" && !items.some((i) => i.productId === p.id)).slice(0, 2);
 
   return (
     <AnimatePresence>

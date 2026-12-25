@@ -9,7 +9,7 @@ import { useEffect, useState } from "react";
 import { useSite } from "@/cms/client/site-context";
 import { useEscape, useFocusTrap, useLockScroll } from "@/hooks/use-overlay";
 import { useCart } from "@/stores/cart";
-import { useAuth, useUI } from "@/stores/ui";
+import { useSession, useUI } from "@/stores/ui";
 import { useWishlist } from "@/stores/wishlist";
 import { EASE } from "../motion/reveal";
 import { Instagram } from "../shared/icons";
@@ -27,7 +27,7 @@ export function MobileMenu() {
   const setOpen = useUI((s) => s.setMenuOpen);
   const setCartOpen = useUI((s) => s.setCartOpen);
   const hydrated = useUI((s) => s.hydrated);
-  const user = useAuth((s) => s.user);
+  const signedIn = useSession((s) => Boolean(s.userId));
   const cartCount = useCart((s) => s.items.reduce((n, i) => n + i.quantity, 0));
   const wishCount = useWishlist((s) => s.ids.length);
   const pathname = usePathname();
@@ -114,8 +114,8 @@ export function MobileMenu() {
 
               <motion.ul initial={{ opacity: 0 }} animate={{ opacity: 1 }} transition={{ delay: 0.3 }} className="mt-7 border-t border-ink/8 px-5">
                 <li>
-                  <Link href={user ? "/account" : "/login"} className="flex min-h-13 items-center gap-3 border-b border-ink/8 text-[15px]">
-                    <User className="size-[18px] stroke-[1.5]" /> <span className="flex-1">{user ? `My account · ${user.firstName}` : "Sign in / Register"}</span>
+                  <Link href="/account" className="flex min-h-13 items-center gap-3 border-b border-ink/8 text-[15px]">
+                    <User className="size-[18px] stroke-[1.5]" /> <span className="flex-1">{signedIn ? "My account" : "Sign in / Register"}</span>
                     <ArrowRight className="size-4 text-taupe" />
                   </Link>
                 </li>

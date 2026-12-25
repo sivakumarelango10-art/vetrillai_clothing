@@ -65,7 +65,7 @@ export interface ContentRepository {
   /** Saves the draft. Throws `conflict` if `expectedRevision` is stale. */
   saveDraft(content: SiteContent, actor: string, expectedRevision: number): Promise<StoredDocument>;
   /** Atomically promotes the current draft to published and records a version. */
-  publish(actor: string, note: string): Promise<VersionSummary>;
+  publish(actor: string, note: string, actorId?: string): Promise<VersionSummary>;
   /** Replaces the draft with the published document. */
   discardDraft(actor: string): Promise<StoredDocument>;
   listVersions(): Promise<VersionSummary[]>;
@@ -76,9 +76,6 @@ export interface ContentRepository {
   updateMedia(id: string, patch: Partial<Pick<MediaAsset, "name" | "alt" | "category" | "folder">>): Promise<MediaAsset>;
   deleteMedia(id: string): Promise<void>;
 
-  readCollection<T>(name: string): Promise<T[] | null>;
-  writeCollection<T>(name: string, items: T[]): Promise<void>;
-
-  audit(entry: Omit<AuditEntry, "id" | "at">): Promise<void>;
+  audit(entry: Omit<AuditEntry, "id" | "at"> & { actorId?: string }): Promise<void>;
   listAudit(limit?: number): Promise<AuditEntry[]>;
 }

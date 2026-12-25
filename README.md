@@ -1,8 +1,9 @@
-# Vetrillai Clothing — Storefront & Admin (Frontend)
+# Vetrillai Clothing — Store & Admin
 
-Premium fashion e-commerce frontend for **Vetrillai Clothing** — *Wear Your Story*.
+Fashion e-commerce platform for **Vetrillai Clothing** — *Wear Your Story*.
 Built with Next.js 16 (App Router, Cache Components), React 19, TypeScript, Tailwind CSS v4,
-shadcn/ui (Base UI), Motion, Zustand, React Hook Form + Zod, Sonner and `next/image`.
+shadcn/ui (Base UI), Motion, Zustand, React Hook Form + Zod, and Supabase (Postgres, Auth, Storage, Realtime).
+Payments use Razorpay.
 
 > Brand spelling follows the official logo and Instagram handle: **VETRILLAI** (`@vetrillai_clothing`).
 
@@ -15,8 +16,12 @@ npm run build      # production build
 npm start          # serve the production build
 npm run lint
 npm run typecheck
-npm test           # Vitest
+npm test           # Vitest (database tests are skipped without TEST_DATABASE_URL)
+npm run test:e2e   # Playwright, see Tests
+npm run db:seed    # publish the original site content into an empty database
 ```
+
+Copy `.env.example` to `.env.local` first. Every name is explained there.
 
 ## Project structure
 
@@ -29,41 +34,74 @@ public/assets/
   campaigns/     Instagram reel covers
 src/
   app/
-    (store)/     storefront: home, shop, product/[slug], collections/[slug], cart, wishlist,
-                 checkout, account/*, about, contact, faq, policies
-    (auth)/      login, register, forgot-password, reset-password
-    admin/       login + (panel): dashboard, store, website, marketing, content, settings
-    api/         cms/media (uploads), media (serves uploads), preview (Draft Mode)
-  cms/           schema (Zod), seed, validation, auth, repository (files | Supabase), actions, theme
-  components/    ui (shadcn) · layout · motion · home · product · shop · cart · checkout ·
-                 account · admin · forms · shared
-  constants/     site config, navigation, announcements
-  data/          mock catalogue, content, admin data, policies
-  hooks/         use-media-query, use-overlay (scroll lock, escape, focus trap)
-  lib/           utils, formatting, pricing
-  services/      products, commerce, auth — the ONLY layer that touches data
-  stores/        zustand: cart, wishlist/recently-viewed, ui/session
-  types/         domain types (mirror future Supabase tables)
+    (store)/     storefront, checkout and account/*
+    (auth)/      login (customers and administrators), register, forgot-password, reset-password
+    admin/       (panel): dashboard, orders, customers, inventory, reviews, messages, website, settings
+    api/         cms/media (uploads), media, preview (Draft Mode), webhooks/razorpay
+    auth/callback   Google sign-in and email links
+  cms/           schema (Zod), validation, repository (files | Supabase), editor actions, theme
+  components/    ui (shadcn) · layout · home · product · shop · cart · checkout · account · admin · shared
+  data/          original site content, used once by `db:seed` (and as a fallback without a database)
+  hooks/         use-realtime, use-bag, use-overlay …
+  lib/           shared schemas, formatting, safe redirects
+  proxy.ts       refreshes sessions, sends signed-out visitors to /login
+  server/        server-only: session and roles, orders, payments, rate limits, email, actions/*
+  stores/        zustand: cart, wishlist, ui
+supabase/migrations/   0001 CMS storage, 0002 commerce
+tests/           unit tests, db/ (Postgres), e2e/ (Playwright)
 ```
 
-## CMS and admin panel (`/admin`)
+## Accounts and roles
 
-1. Copy the admin variables from `.env.example` into `.env.local`: `ADMIN_EMAIL`, `ADMIN_PASSWORD`,
-   `ADMIN_SESSION_SECRET` (32+ random characters). Optional: `EDITOR_EMAIL` / `EDITOR_PASSWORD` for a
-   person who may edit drafts but not publish.
-2. Sign in at `/admin/login`.
-3. Edit anything. Changes stay in one draft until you press **Save draft** and then **Publish**.
-   Visitors only ever receive the published version. Every publish is kept under **Version history**.
+Everyone signs in at `/login`. There are two roles, `user` and `admin`, stored in `profiles.role`. Nobody can
+change their own role: the website and the browser API both lack permission to do it.
 
-| Storage | When | Notes |
-| --- | --- | --- |
-| Files | default | `content/*.json` and `public/uploads/`. For local work or a server with a permanent disk. Commit both folders to ship the content with a deploy. |
-| Read-only files | on Vercel without Supabase | The committed content is shown; saving is refused with a message. |
-| Supabase | `SUPABASE_URL` + `SUPABASE_SECRET_KEY` set | Run `supabase/migrations/0001_cms.sql` first. The key stays on the server. |
+**First administrator.** Set `ADMIN_BOOTSTRAP_EMAIL`, then register or use Google with that email. Once the
+address is verified and no administrator exists, that account becomes the administrator. This happens once and
+is written to `audit_logs`. After that the variable has no effect and can be removed.
 
-Vercel limits a request body to about 4.5 MB, so larger uploads need direct-to-storage uploads there.
+**Changing the administrator.** The new person signs in once. Then, in the Supabase SQL editor:
 
-Not connected yet: real orders and customers, online payments, reviews, newsletter and contact form delivery.
+```sql
+select private.set_user_role('new-admin@example.com', 'admin');
+select private.set_user_role('old-admin@example.com', 'user');
+```
+
+The function refuses unverified emails and refuses to remove the last administrator.
+
+## Website editor
+
+Changes stay in one draft until **Save draft** and then **Publish**. Visitors only get the published version.
+Every publish is kept under **Version history**. Prices, stock, coupons and orders are always checked in the
+database at checkout, never taken from the browser. Vercel limits a request to about 4.5 MB, so keep uploads
+below that.
+
+## Orders and payments
+
+1. `create_order` prices the bag, checks the coupon, takes the stock and stores the order in one transaction.
+2. Cash on delivery stops there. For Razorpay the server creates a Razorpay order and the browser opens checkout.
+3. The order becomes paid only after the server checks the signature, or when the signed webhook arrives.
+   Repeated or late messages don't change anything twice.
+4. An online order that isn't paid within 30 minutes is cancelled and its stock goes back.
+
+A second payment for the same order is recorded in `audit_logs`; refund it in Razorpay's dashboard.
+
+## Tests
+
+`tests/db` and `tests/e2e` write test data, so they refuse to run against anything but a local Supabase.
+
+```bash
+npx supabase start          # needs Docker; prints the local URL and keys
+npx tsx scripts/seed.ts --env .env.e2e
+npx next build              # with the .env.e2e values in the environment
+npm run test:e2e
+TEST_DATABASE_URL=postgresql://postgres:postgres@127.0.0.1:57322/postgres npm test
+```
+
+Put the local URL and keys in `.env.e2e` under the names from `.env.example`, plus
+`NEXT_PUBLIC_SITE_URL=http://localhost:3006`, `ADMIN_BOOTSTRAP_EMAIL=owner@example.com` and
+`RAZORPAY_WEBHOOK_SECRET=local-hook`. The CLI can't read an `.env.local` that starts with a byte order mark;
+save it as plain UTF-8.
 
 ## Design system
 
@@ -92,33 +130,41 @@ Tokens live in `src/app/globals.css` (`@theme`), shared components in `src/compo
 
 ## Replacing images
 
-* Product photos: drop 3:4 images (≥1200×1600) into `public/assets/products/<slug>/` and
-  update `images` in `src/data/products.ts`.
+* Product photos: drop 3:4 images (≥1200×1600) into `public/assets/products/<slug>/`,
+  or upload them in the admin panel, then choose them on the product.
 * Logo: the original is `public/assets/logo/vetrillai-logo-1200.webp`; the header uses the
   transparent wordmark extracted from it. Supply an SVG/PNG master to replace these.
 
-## Deploying to Vercel
+## Deploying
 
-1. Import the GitHub repo in Vercel (framework auto-detected as Next.js).
-2. Set `NEXT_PUBLIC_SITE_URL` to the production domain.
-3. To edit content on the live site, also set the admin and Supabase variables (see CMS and admin panel).
-4. Deploy.
+Database first, website second. Both migrations can be run again safely and don't delete data.
 
-## Backend integration (next phase)
+1. Back up: Supabase → Database → Backups.
+2. Run `supabase/migrations/0001_cms.sql`, then `0002_commerce.sql`, in the Supabase SQL editor
+   (or `npx prisma db execute --file supabase/migrations/0002_commerce.sql --url "<DIRECT_URL>"`).
+3. `npm run db:seed` publishes the original content if the database has none.
+4. Vercel → Settings → Environment Variables: set the names from `.env.example` for Production. For Preview use
+   a separate Supabase project and Razorpay **test** keys. `DATABASE_URL` and `DIRECT_URL` aren't needed there.
+5. Deploy, then check: sign in as the administrator, publish a small change, place a cash order.
 
-* **Supabase** — replace function bodies in `src/services/*.ts` with Supabase queries;
-  customer auth in `src/services/auth.ts` maps 1:1 to `supabase.auth.*`; protect `/account`.
-  The admin panel and CMS storage are already done (see CMS and admin panel).
-* **Razorpay** — implement `POST /api/payments/razorpay/order` and `/verify` route handlers
-  (server-only secrets), open Razorpay Checkout from `CheckoutView`, and add a webhook to
-  update order payment status. See comments in `src/services/commerce.ts`.
-* **Coupons** — codes are checked on the server; check them again when real orders are created.
+To undo a release, use Vercel → Deployments → Promote on the previous one. The new tables don't disturb it.
 
-## Placeholder content to replace before launch
+### Settings outside the code
 
-* Prices (Instagram posts say “comment PRICE”), stock levels and ratings.
-* Authentication: `src/services/auth.ts` returns "not configured" until Supabase is connected — sign-in never fakes success. The account area can be opened as a clearly labelled sample-data preview.
-* Products flagged `isPlaceholder` in `src/data/products.ts` (built from alternate shots).
-* Testimonials, sample reviews, admin/order/customer mock data.
-* Contact phone/WhatsApp/email in `src/constants/site.ts`.
-* Policy pages are templates — have them reviewed.
+| Where | What |
+| --- | --- |
+| Supabase → Auth → URL Configuration | Site URL = your domain. Redirect URLs: `https://your-domain/auth/callback**` and `http://localhost:3000/auth/callback**` |
+| Supabase → Auth → Providers | Email with **Confirm email** on. Google with the client ID and secret from Google Cloud; its redirect URI there is `https://<project-ref>.supabase.co/auth/v1/callback` |
+| Supabase → Auth → SMTP | Your own mail server. The built-in one is only for testing and sends a few emails an hour |
+| Supabase → Auth → Rate Limits | Review the limits after adding SMTP. Turn on IP address forwarding so limits count visitors and not the web server |
+| Supabase → Auth → Passwords | Minimum 8 characters, leaked password protection if your plan has it |
+| Supabase → Realtime | Check your plan's limit on open connections: each open store page uses one |
+| Razorpay → Webhooks | `https://your-domain/api/webhooks/razorpay`, your `RAZORPAY_WEBHOOK_SECRET`, events `payment.authorized`, `payment.captured`, `payment.failed`, `order.paid`, `refund.processed` |
+| Resend → Domains | Verify the domain used in `EMAIL_FROM` |
+
+## Before launch
+
+* Check every price, stock number and product description: they started as placeholders.
+* Replace the sample testimonials in the admin panel.
+* Check the store's phone, WhatsApp, email and delivery text in the admin panel.
+* Have the policy pages reviewed.

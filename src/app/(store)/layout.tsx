@@ -9,6 +9,7 @@ import { MobileMenu } from "@/components/layout/mobile-menu";
 import { SearchOverlay } from "@/components/layout/overlays";
 import { CustomCursor, ScrollProgress } from "@/components/motion/effects";
 import { Preloader } from "@/components/motion/preloader";
+import { LiveUpdates } from "@/components/shared/live-updates";
 
 export default async function StoreLayout({ children }: { children: React.ReactNode }) {
   const { content, preview } = await getSiteContent();
@@ -34,6 +35,7 @@ export default async function StoreLayout({ children }: { children: React.ReactN
         <SearchOverlay />
         <MobileMenu />
         <PreviewBar />
+        {!preview && <LiveUpdates />}
       </div>
     </SiteProvider>
   );

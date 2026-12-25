@@ -6,12 +6,13 @@ import Link from "next/link";
 import { useRouter } from "next/navigation";
 import { useState } from "react";
 import { toast } from "sonner";
-import { categoryName, deriveStock, discountPercent, effectivePrice } from "@/cms/catalog";
+import { categoryName, deriveStock, discountPercent, effectivePrice, withStock } from "@/cms/catalog";
 import { newId, productSchema, type CmsProduct } from "@/cms/schema";
 import { formatPrice } from "@/lib/format";
 import { AdminButton, AdminPageHeader, Panel } from "../admin-ui";
 import { useEditor } from "../cms/editor-store";
 import { ainput, alabel } from "../cms/fields";
+import { useStock } from "./live";
 import { ConfirmDialog, EmptyState, FilterSelect, IconBtn, Pagination, Pill, SearchInput, TableWrap, Th, uniqueSlug, useTable } from "../cms/ui";
 
 const STOCK_LABEL = { in_stock: "In stock", low_stock: "Low stock", out_of_stock: "Out of stock" } as const;
@@ -56,7 +57,8 @@ export function ProductsTable() {
   const [cat, setCat] = useState("all");
   const [status, setStatus] = useState<"all" | "published" | "draft" | "sale" | "low">("all");
   const [removing, setRemoving] = useState<CmsProduct | null>(null);
-  const products = raw.map((p) => deriveStock(p, threshold));
+  const { stock } = useStock();
+  const products = withStock(raw, stock).map((p) => deriveStock(p, threshold));
   const term = q.trim().toLowerCase();
   const list = products.filter(
     (p) =>

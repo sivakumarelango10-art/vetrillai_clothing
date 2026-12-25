@@ -1,14 +1,11 @@
 import type { ProductImage, SeedCategory as Category, SeedCollection as Collection, SeedProduct as Product, Size } from "@/types";
 
 /*
- * MOCK CATALOGUE
- * ---------------------------------------------------------------
- * Photography comes from the @vetrillai_clothing Instagram posts
- * (Dec 2026). The first six products mirror real posts and their
- * captions. Products flagged `isPlaceholder` are demo items built
- * from alternate shots of those looks — replace them with real SKUs.
- * Prices are placeholders: Instagram posts say "comment PRICE".
- * Swap this file for Supabase queries in src/services/products.ts.
+ * ORIGINAL CATALOGUE
+ * Published once into an empty database by scripts/seed.ts. After that the store
+ * reads the database, and products are edited in the admin panel, not here.
+ * Prices started as placeholders. Products flagged `isPlaceholder` are built from
+ * alternate photos of the first six.
  */
 
 const img = (folder: string, n: number, alt: string): ProductImage => ({

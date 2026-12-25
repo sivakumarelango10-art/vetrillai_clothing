@@ -1,8 +1,6 @@
 "use client";
 
 import { create } from "zustand";
-import { createJSONStorage, persist } from "zustand/middleware";
-import type { UserProfile } from "@/types";
 
 interface UIState {
   cartOpen: boolean;
@@ -26,25 +24,11 @@ export const useUI = create<UIState>()((set) => ({
   setHydrated: () => set({ hydrated: true }),
 }));
 
-/** Mock session — replace with Supabase Auth session in the next phase. */
-interface AuthState {
-  user: UserProfile | null;
-  setUser: (u: UserProfile | null) => void;
-  updateProfile: (p: Partial<UserProfile>) => void;
-  signOut: () => void;
-}
-
-export const useAuth = create<AuthState>()(
-  persist(
-    (set, get) => ({
-      user: null,
-      setUser: (user) => set({ user }),
-      updateProfile: (p) => {
-        const u = get().user;
-        if (u) set({ user: { ...u, ...p } });
-      },
-      signOut: () => set({ user: null }),
-    }),
-    { name: "vetrillai-session", storage: createJSONStorage(() => localStorage), skipHydration: true },
-  ),
-);
+/**
+ * Who is signed in on this device, for labels and live updates only.
+ * It gives no access to anything: the server checks the session on every request.
+ */
+export const useSession = create<{ userId: string | null; setUserId: (userId: string | null) => void }>()((set) => ({
+  userId: null,
+  setUserId: (userId) => set({ userId }),
+}));

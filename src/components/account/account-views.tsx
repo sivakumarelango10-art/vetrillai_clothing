@@ -5,44 +5,47 @@ import { AnimatePresence, motion } from "motion/react";
 import { Edit3, Home, Plus, Trash2 } from "lucide-react";
 import Link from "next/link";
 import { useRouter } from "next/navigation";
-import { useState } from "react";
+import { useState, useTransition } from "react";
 import { useForm } from "react-hook-form";
 import { toast } from "sonner";
 import { z } from "zod";
 import { Dialog, DialogContent, DialogDescription, DialogHeader, DialogTitle } from "@/components/ui/dialog";
-import { formatPrice } from "@/lib/format";
+import { formatDate, formatPrice } from "@/lib/format";
+import { passwordField, profileSchema, savedAddressSchema } from "@/lib/schemas";
 import { cn } from "@/lib/utils";
+import { changePasswordAction } from "@/server/actions/auth";
+import { defaultAddressAction, deleteAccountAction, deleteAddressAction, saveAddressAction, savePreferencesAction, saveProfileAction } from "@/server/actions/shop";
 import { useWishlist } from "@/stores/wishlist";
-import { useAuth } from "@/stores/ui";
-import type { Address, Order } from "@/types";
+import type { ActionResult, Address, CurrentUser, NotificationPreferences, OrderLine, OrderSummary } from "@/types";
 import { Field, INDIAN_STATES, SelectField } from "../forms/field";
 import { Counter } from "../motion/effects";
 import { LuxeButton, LuxeLink } from "../shared/luxe-button";
 import { ToggleSwitch } from "../shared/toggle-switch";
 import { OrderCard } from "./order-ui";
 
-/* ---------------------------- Overview ---------------------------- */
-const profileSchema = z.object({
-  firstName: z.string().min(2, "Required"),
-  lastName: z.string().min(1, "Required"),
-  email: z.email("Enter a valid email"),
-  phone: z.string().regex(/^$|^[6-9]\d{9}$/, "Enter a valid mobile number"),
-  birthday: z.string().optional(),
-});
+type OrderCardData = OrderSummary & { items: OrderLine[] };
 
-export function AccountOverview({ orders }: { orders: Order[] }) {
-  const user = useAuth((s) => s.user)!;
-  const update = useAuth((s) => s.updateProfile);
+/** Runs a server action from a button or form: shows the problem, or returns the data. */
+async function call<T>(p: Promise<ActionResult<T>>): Promise<{ data: T } | null> {
+  const r = await p.catch(() => ({ ok: false as const, error: "We couldn't reach the store. Check your connection and try again." }));
+  if (r.ok) return { data: r.data };
+  toast.error(r.error);
+  return null;
+}
+
+/* ---------------------------- Overview ---------------------------- */
+export function AccountOverview({ user, orders }: { user: CurrentUser; orders: OrderCardData[] }) {
+  const router = useRouter();
   const wishCount = useWishlist((s) => s.ids.length);
   const [edit, setEdit] = useState(false);
-  const { register, handleSubmit, formState, reset } = useForm<z.infer<typeof profileSchema>>({ resolver: zodResolver(profileSchema), values: { firstName: user.firstName, lastName: user.lastName, email: user.email, phone: user.phone, birthday: user.birthday ?? "" } });
-  const spent = orders.filter((o) => o.status !== "cancelled").reduce((s, o) => s + o.total, 0);
+  const { register, handleSubmit, formState, reset } = useForm<z.infer<typeof profileSchema>>({ resolver: zodResolver(profileSchema), values: { fullName: user.fullName, phone: user.phone } });
+  const spent = orders.filter((o) => o.paymentStatus === "paid").reduce((s, o) => s + o.total, 0);
 
   const save = async (v: z.infer<typeof profileSchema>) => {
-    await new Promise((r) => setTimeout(r, 500));
-    update(v);
+    if (!(await call(saveProfileAction(v)))) return;
     setEdit(false);
     toast.success("Profile updated");
+    router.refresh();
   };
 
   return (
@@ -70,10 +73,10 @@ export function AccountOverview({ orders }: { orders: Order[] }) {
           </div>
           <dl className="mt-5 space-y-3 text-sm">
             {[
-              ["Name", `${user.firstName} ${user.lastName}`.trim()],
+              ["Name", user.fullName || "—"],
               ["Email", user.email],
-              ["Mobile", user.phone || "—"],
-              ["Birthday", user.birthday || "Add for a birthday surprise"],
+              ["Mobile", user.phone ? `+91 ${user.phone}` : "—"],
+              ["Member since", formatDate(user.createdAt, { month: "long", year: "numeric" })],
             ].map(([k, v]) => (
               <div key={k} className="flex justify-between gap-4">
                 <dt className="text-taupe">{k}</dt>
@@ -102,6 +105,7 @@ export function AccountOverview({ orders }: { orders: Order[] }) {
           {orders.slice(0, 2).map((o) => (
             <OrderCard key={o.id} order={o} />
           ))}
+          {!orders.length && <p className="border border-ink/10 p-6 text-sm text-taupe">You haven&apos;t placed an order yet.</p>}
         </div>
       </section>
 
@@ -109,14 +113,11 @@ export function AccountOverview({ orders }: { orders: Order[] }) {
         <DialogContent className="max-w-[calc(100%-2rem)] rounded-none bg-ivory p-6 sm:max-w-lg sm:p-8">
           <DialogHeader>
             <DialogTitle className="font-display text-3xl font-medium">Edit profile</DialogTitle>
-            <DialogDescription>Changes save to this device until Supabase profiles are connected.</DialogDescription>
+            <DialogDescription>Your email address is your sign-in and can&apos;t be changed here.</DialogDescription>
           </DialogHeader>
-          <form onSubmit={handleSubmit(save)} noValidate className="grid gap-4 sm:grid-cols-2">
-            <Field label="First name" error={formState.errors.firstName?.message} {...register("firstName")} />
-            <Field label="Last name" error={formState.errors.lastName?.message} {...register("lastName")} />
-            <Field containerClassName="sm:col-span-2" label="Email" type="email" error={formState.errors.email?.message} {...register("email")} />
-            <Field label="Mobile" inputMode="numeric" maxLength={10} error={formState.errors.phone?.message} {...register("phone")} />
-            <Field label="Birthday" type="date" {...register("birthday")} />
+          <form method="post" onSubmit={handleSubmit(save)} noValidate className="grid gap-4 sm:grid-cols-2">
+            <Field containerClassName="sm:col-span-2" label="Full name" autoComplete="name" error={formState.errors.fullName?.message} {...register("fullName")} />
+            <Field containerClassName="sm:col-span-2" label="Mobile" type="tel" inputMode="numeric" autoComplete="tel-national" maxLength={10} error={formState.errors.phone?.message} {...register("phone")} />
             <LuxeButton type="submit" full className="sm:col-span-2" disabled={formState.isSubmitting}>
               {formState.isSubmitting ? "Saving…" : "Save changes"}
             </LuxeButton>
@@ -128,9 +129,9 @@ export function AccountOverview({ orders }: { orders: Order[] }) {
 }
 
 /* ----------------------------- Orders ----------------------------- */
-export function OrdersList({ orders }: { orders: Order[] }) {
+export function OrdersList({ orders }: { orders: OrderCardData[] }) {
   const [tab, setTab] = useState<"all" | "active" | "delivered">("all");
-  const filtered = orders.filter((o) => (tab === "all" ? true : tab === "delivered" ? o.status === "delivered" : !["delivered", "cancelled"].includes(o.status)));
+  const filtered = orders.filter((o) => (tab === "all" ? true : tab === "delivered" ? o.status === "delivered" : !["delivered", "cancelled", "returned"].includes(o.status)));
   return (
     <div>
       <div className="mb-6 flex gap-2">
@@ -156,32 +157,30 @@ export function OrdersList({ orders }: { orders: Order[] }) {
 }
 
 /* ---------------------------- Addresses --------------------------- */
-const addrSchema = z.object({
-  label: z.string().min(2, "Give it a name"),
-  fullName: z.string().min(2, "Required"),
-  phone: z.string().regex(/^[6-9]\d{9}$/, "Enter a valid mobile number"),
-  line1: z.string().min(5, "Required"),
-  line2: z.string().optional(),
-  city: z.string().min(2, "Required"),
-  state: z.string().min(2, "Select a state"),
-  pincode: z.string().regex(/^[1-9][0-9]{5}$/, "6-digit PIN code"),
-});
-
 export function AddressBook({ initial }: { initial: Address[] }) {
   const [list, setList] = useState(initial);
   const [editing, setEditing] = useState<Address | "new" | null>(null);
-  const { register, handleSubmit, formState, reset } = useForm<z.infer<typeof addrSchema>>({ resolver: zodResolver(addrSchema) });
+  const { register, handleSubmit, formState, reset } = useForm<z.input<typeof savedAddressSchema>, unknown, z.output<typeof savedAddressSchema>>({ resolver: zodResolver(savedAddressSchema) });
+  const [busy, start] = useTransition();
 
   const open = (a: Address | "new") => {
     setEditing(a);
     reset(a === "new" ? { label: "", fullName: "", phone: "", line1: "", line2: "", city: "", state: "", pincode: "" } : a);
   };
-  const save = (v: z.infer<typeof addrSchema>) => {
-    if (editing === "new") setList((l) => [...l, { ...v, id: `addr-${Date.now()}`, isDefault: l.length === 0 }]);
-    else if (editing) setList((l) => l.map((a) => (a.id === editing.id ? { ...a, ...v } : a)));
+  const save = async (v: z.output<typeof savedAddressSchema>) => {
+    const done = await call(saveAddressAction(editing === "new" || !editing ? null : editing.id, v));
+    if (!done) return;
+    setList(done.data);
     setEditing(null);
     toast.success("Address saved");
   };
+  const change = (p: () => ReturnType<typeof deleteAddressAction>, message: string) =>
+    start(async () => {
+      const done = await call(p());
+      if (!done) return;
+      setList(done.data);
+      toast(message);
+    });
 
   return (
     <div>
@@ -208,11 +207,11 @@ export function AddressBook({ initial }: { initial: Address[] }) {
               <div className="mt-3 -ml-2 flex flex-wrap text-xs">
                 <button onClick={() => open(a)} className="eyebrow inline-flex min-h-11 items-center px-2 text-[11px] hover:text-olive">Edit</button>
                 {!a.isDefault && (
-                  <button onClick={() => { setList((l) => l.map((x) => ({ ...x, isDefault: x.id === a.id }))); toast("Default address updated"); }} className="eyebrow inline-flex min-h-11 items-center px-2 text-[11px] hover:text-olive">
+                  <button disabled={busy} onClick={() => change(() => defaultAddressAction(a.id), "Default address updated")} className="eyebrow inline-flex min-h-11 items-center px-2 text-[11px] hover:text-olive">
                     Set as default
                   </button>
                 )}
-                <button onClick={() => { setList((l) => l.filter((x) => x.id !== a.id)); toast("Address removed"); }} className="eyebrow inline-flex min-h-11 items-center gap-1 px-2 text-[11px] text-destructive">
+                <button disabled={busy} onClick={() => change(() => deleteAddressAction(a.id), "Address removed")} className="eyebrow inline-flex min-h-11 items-center gap-1 px-2 text-[11px] text-destructive">
                   <Trash2 className="size-3" /> Delete
                 </button>
               </div>
@@ -231,7 +230,7 @@ export function AddressBook({ initial }: { initial: Address[] }) {
             <DialogTitle className="font-display text-3xl font-medium">{editing === "new" ? "New address" : "Edit address"}</DialogTitle>
             <DialogDescription>Used for faster checkout.</DialogDescription>
           </DialogHeader>
-          <form onSubmit={handleSubmit(save)} noValidate className="grid gap-4 sm:grid-cols-2">
+          <form method="post" onSubmit={handleSubmit(save)} noValidate className="grid gap-4 sm:grid-cols-2">
             <Field label="Label" placeholder="Home, Office…" error={formState.errors.label?.message} {...register("label")} />
             <Field label="Full name" error={formState.errors.fullName?.message} {...register("fullName")} />
             <Field containerClassName="sm:col-span-2" label="Address" error={formState.errors.line1?.message} {...register("line1")} />
@@ -240,7 +239,7 @@ export function AddressBook({ initial }: { initial: Address[] }) {
             <SelectField label="State" options={INDIAN_STATES} error={formState.errors.state?.message} {...register("state")} />
             <Field label="PIN code" inputMode="numeric" maxLength={6} error={formState.errors.pincode?.message} {...register("pincode")} />
             <Field label="Mobile" inputMode="numeric" maxLength={10} error={formState.errors.phone?.message} {...register("phone")} />
-            <LuxeButton type="submit" full className="sm:col-span-2">Save address</LuxeButton>
+            <LuxeButton type="submit" full className="sm:col-span-2" disabled={formState.isSubmitting}>{formState.isSubmitting ? "Saving…" : "Save address"}</LuxeButton>
           </form>
         </DialogContent>
       </Dialog>
@@ -250,71 +249,90 @@ export function AddressBook({ initial }: { initial: Address[] }) {
 
 /* ----------------------------- Settings --------------------------- */
 const pwSchema = z
-  .object({ current: z.string().min(6, "Enter your current password"), next: z.string().min(8, "At least 8 characters"), confirm: z.string() })
+  .object({ current: z.string().min(1, "Enter your current password"), next: passwordField, confirm: z.string() })
   .refine((d) => d.next === d.confirm, { path: ["confirm"], message: "Passwords don't match" });
 
-function Toggle({ label, desc, defaultOn }: { label: string; desc: string; defaultOn?: boolean }) {
-  const [on, setOn] = useState(!!defaultOn);
-  return (
-    <div className="flex items-center justify-between gap-6 border-b border-ink/10 py-5">
-      <div>
-        <p className="text-sm">{label}</p>
-        <p className="text-xs text-taupe">{desc}</p>
-      </div>
-      <ToggleSwitch checked={on} label={label} onChange={(v) => { setOn(v); toast(`${label} ${v ? "on" : "off"}`); }} />
-    </div>
-  );
-}
+const PREFERENCES: { key: keyof NotificationPreferences; label: string; desc: string }[] = [
+  { key: "orderUpdates", label: "Order updates", desc: "Emails when your order is confirmed, shipped and delivered" },
+  { key: "newDrops", label: "New drops", desc: "Be first to know when a new batch lands" },
+  { key: "restockAlerts", label: "Restock alerts", desc: "When a sold-out piece you asked about is back" },
+];
 
-export function AccountSettings() {
-  const router = useRouter();
-  const signOut = useAuth((s) => s.signOut);
+export function AccountSettings({ user, preferences }: { user: CurrentUser; preferences: NotificationPreferences }) {
+  const [prefs, setPrefs] = useState(preferences);
   const [confirmDelete, setConfirmDelete] = useState(false);
-  const { register, handleSubmit, formState, reset } = useForm<z.infer<typeof pwSchema>>({ resolver: zodResolver(pwSchema) });
-  const changePw = async () => {
-    await new Promise((r) => setTimeout(r, 700));
+  const [typed, setTyped] = useState("");
+  const [busy, start] = useTransition();
+  const { register, handleSubmit, formState, reset } = useForm<z.infer<typeof pwSchema>>({ resolver: zodResolver(pwSchema), defaultValues: { current: "", next: "", confirm: "" } });
+
+  const toggle = (key: keyof NotificationPreferences, label: string, on: boolean) =>
+    start(async () => {
+      const next = { ...prefs, [key]: on };
+      setPrefs(next);
+      if (await call(savePreferencesAction(next))) toast(`${label} ${on ? "on" : "off"}`);
+      else setPrefs(prefs);
+    });
+  const changePw = async (v: z.infer<typeof pwSchema>) => {
+    if (!(await call(changePasswordAction(v.current, v.next)))) return;
     reset();
-    toast.success("Password updated", { description: "Demo only — Supabase Auth will handle this." });
+    toast.success("Password updated", { description: "Other devices have been signed out." });
   };
+  const remove = () =>
+    start(async () => {
+      if (await call(deleteAccountAction(typed))) window.location.assign("/");
+    });
+
   return (
     <div className="space-y-12">
       <section>
         <h2 className="font-display text-2xl">Notifications</h2>
         <div className="mt-2">
-          <Toggle label="Order updates" desc="SMS & WhatsApp updates for dispatch and delivery" defaultOn />
-          <Toggle label="New drops" desc="Be first to know when a new batch lands" defaultOn />
-          <Toggle label="Restock alerts" desc="When sold-out pieces in your wishlist return" />
+          {PREFERENCES.map((p) => (
+            <div key={p.key} className="flex items-center justify-between gap-6 border-b border-ink/10 py-5">
+              <div>
+                <p className="text-sm">{p.label}</p>
+                <p className="text-xs text-taupe">{p.desc}</p>
+              </div>
+              <ToggleSwitch checked={prefs[p.key]} label={p.label} onChange={(on) => !busy && toggle(p.key, p.label, on)} />
+            </div>
+          ))}
         </div>
       </section>
       <section>
         <h2 className="font-display text-2xl">Change password</h2>
-        <form onSubmit={handleSubmit(changePw)} noValidate className="mt-6 grid max-w-xl gap-4">
-          <Field label="Current password" type="password" error={formState.errors.current?.message} {...register("current")} />
+        <form method="post" onSubmit={handleSubmit(changePw)} noValidate className="mt-6 grid max-w-xl gap-4">
+          <Field label="Current password" type="password" autoComplete="current-password" error={formState.errors.current?.message} {...register("current")} />
           <div className="grid gap-4 sm:grid-cols-2">
-            <Field label="New password" type="password" error={formState.errors.next?.message} {...register("next")} />
-            <Field label="Confirm" type="password" error={formState.errors.confirm?.message} {...register("confirm")} />
+            <Field label="New password" type="password" autoComplete="new-password" error={formState.errors.next?.message} {...register("next")} />
+            <Field label="Confirm" type="password" autoComplete="new-password" error={formState.errors.confirm?.message} {...register("confirm")} />
           </div>
+          <p className="text-xs text-taupe">
+            Signed up with Google? <Link href="/forgot-password" className="text-ink underline underline-offset-4">Set a password by email</Link> instead.
+          </p>
           <LuxeButton type="submit" className="justify-self-start" disabled={formState.isSubmitting}>
             {formState.isSubmitting ? "Updating…" : "Update password"}
           </LuxeButton>
         </form>
       </section>
-      <section className="border-t border-ink/10 pt-10">
-        <h2 className="font-display text-2xl text-destructive">Delete account</h2>
-        <p className="mt-2 max-w-lg text-sm text-taupe">Permanently remove your profile, addresses and wishlist. Order records are retained as required by law.</p>
-        <LuxeButton variant="outline" className="mt-5 border-destructive/50 text-destructive" onClick={() => setConfirmDelete(true)}>
-          Delete my account
-        </LuxeButton>
-      </section>
-      <Dialog open={confirmDelete} onOpenChange={setConfirmDelete}>
+      {user.role !== "admin" && (
+        <section className="border-t border-ink/10 pt-10">
+          <h2 className="font-display text-2xl text-destructive">Delete account</h2>
+          <p className="mt-2 max-w-lg text-sm text-taupe">Permanently remove your profile, addresses and wishlist. Order records are kept as our sales records.</p>
+          <LuxeButton variant="outline" className="mt-5 border-destructive/50 text-destructive" onClick={() => setConfirmDelete(true)}>
+            Delete my account
+          </LuxeButton>
+        </section>
+      )}
+      <Dialog open={confirmDelete} onOpenChange={(o) => { setConfirmDelete(o); setTyped(""); }}>
         <DialogContent className="max-w-[calc(100%-2rem)] rounded-none bg-ivory p-8 sm:max-w-md">
           <DialogHeader>
             <DialogTitle className="font-display text-3xl font-medium">Are you sure?</DialogTitle>
-            <DialogDescription>This can&apos;t be undone. In this demo it simply signs you out.</DialogDescription>
+            <DialogDescription>This can&apos;t be undone. Type {user.email} to confirm.</DialogDescription>
           </DialogHeader>
+          <Field label="Your email address" type="email" autoComplete="off" value={typed} onChange={(e) => setTyped(e.target.value)} />
           <div className="grid grid-cols-2 gap-3">
             <LuxeButton variant="outline" onClick={() => setConfirmDelete(false)}>Cancel</LuxeButton>
-            <LuxeButton onClick={() => { signOut(); toast("Account deletion requested"); router.push("/"); }}>Delete</LuxeButton>
+            <LuxeButton onClick={remove} disabled={busy || typed.trim().toLowerCase() !== user.email.toLowerCase()}>{busy ? "Deleting…" : "Delete"}</LuxeButton>
           </div>
         </DialogContent>
       </Dialog>

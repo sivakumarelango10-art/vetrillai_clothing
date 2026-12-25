@@ -6,26 +6,20 @@ import { CheckCircle2 } from "lucide-react";
 import { useState } from "react";
 import { useForm } from "react-hook-form";
 import { toast } from "sonner";
-import { z } from "zod";
-import { sendContactMessage } from "@/services/commerce";
+import type { z } from "zod";
+import { contactSchema } from "@/lib/schemas";
+import { sendMessageAction } from "@/server/actions/shop";
 import { Field, SelectField } from "./field";
 import { LuxeButton } from "../shared/luxe-button";
 
-const schema = z.object({
-  name: z.string().min(2, "Please tell us your name"),
-  email: z.email("Enter a valid email"),
-  phone: z.string().regex(/^$|^[6-9]\d{9}$/, "Enter a valid mobile number").optional(),
-  topic: z.string().min(1, "Choose a topic"),
-  orderNumber: z.string().optional(),
-  message: z.string().min(15, "A few more words, please (15+ characters)"),
-});
-type Values = z.infer<typeof schema>;
+type Values = z.infer<typeof contactSchema>;
 
 export function ContactForm() {
   const [sent, setSent] = useState(false);
-  const { register, handleSubmit, formState, reset } = useForm<Values>({ resolver: zodResolver(schema) });
+  const { register, handleSubmit, formState, reset } = useForm<Values>({ resolver: zodResolver(contactSchema), defaultValues: { name: "", email: "", phone: "", topic: "", orderNumber: "", message: "" } });
   const onSubmit = async (v: Values) => {
-    await sendContactMessage(v);
+    const r = await sendMessageAction(v).catch(() => ({ ok: false as const, error: "We couldn't reach the store. Please try again." }));
+    if (!r.ok) return void toast.error(r.error);
     setSent(true);
     reset();
     toast.success("Message sent", { description: "We reply within one working day." });
@@ -40,7 +34,7 @@ export function ContactForm() {
           <LuxeButton variant="outline" className="mt-8" onClick={() => setSent(false)}>Send another message</LuxeButton>
         </motion.div>
       ) : (
-        <motion.form key="form" exit={{ opacity: 0 }} onSubmit={handleSubmit(onSubmit)} noValidate className="grid gap-5 sm:grid-cols-2">
+        <motion.form method="post" key="form" exit={{ opacity: 0 }} onSubmit={handleSubmit(onSubmit)} noValidate className="grid gap-5 sm:grid-cols-2">
           <Field label="Name" autoComplete="name" error={formState.errors.name?.message} {...register("name")} />
           <Field label="Email" type="email" autoComplete="email" error={formState.errors.email?.message} {...register("email")} />
           <Field label="Mobile (optional)" inputMode="numeric" maxLength={10} error={formState.errors.phone?.message} {...register("phone")} />

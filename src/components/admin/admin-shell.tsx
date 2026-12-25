@@ -1,18 +1,19 @@
 "use client";
 
 import {
-  BadgePercent, BookOpenText, Boxes, CalendarClock, ChartNoAxesColumn, CreditCard, ExternalLink, Eye, FileText, FolderTree, GalleryVertical, Globe, History, House, Images, LayoutDashboard, LayoutTemplate, LogOut, Megaphone, Menu, MessageSquareQuote, Palette, PanelBottom, PanelTop, Rocket, Search, Settings2, Share2, ShoppingCart, Store, Tag, Tags, TicketPercent, Truck, UserRound, Users, X,
+  BadgePercent, BookOpenText, Boxes, CalendarClock, ChartNoAxesColumn, CreditCard, ExternalLink, Eye, FileText, FolderTree, GalleryVertical, Globe, History, House, Images, Inbox, LayoutDashboard, LayoutTemplate, LogOut, Megaphone, Menu, MessageSquareQuote, Palette, PanelBottom, PanelTop, Rocket, Search, Settings2, Share2, ShoppingCart, Star, Store, Tag, Tags, TicketPercent, Truck, UserRound, Users, X,
   type LucideIcon,
 } from "lucide-react";
 import Image from "next/image";
 import Link from "next/link";
 import { usePathname, useRouter } from "next/navigation";
 import { useEffect, useRef, useState } from "react";
-import { logoutAction } from "@/cms/actions";
 import { cn } from "@/lib/utils";
+import { signOutAction } from "@/server/actions/auth";
 import { AdminButton } from "./admin-ui";
 import { useEditor } from "./cms/editor-store";
 import { AdminDialogContent, ConfirmDialog, formatDateTime } from "./cms/ui";
+import { AdminLive } from "./store/live";
 import { Dialog, DialogDescription, DialogHeader, DialogTitle } from "@/components/ui/dialog";
 
 interface NavEntry {
@@ -34,7 +35,9 @@ const NAV: { title: string; items: NavEntry[] }[] = [
       { href: "/admin/collections", label: "Collections", icon: GalleryVertical, words: "edits lookbook" },
       { href: "/admin/inventory", label: "Inventory", icon: Boxes, words: "stock" },
       { href: "/admin/orders", label: "Orders", icon: ShoppingCart },
-      { href: "/admin/customers", label: "Customers", icon: Users },
+      { href: "/admin/customers", label: "Customers", icon: Users, words: "users accounts" },
+      { href: "/admin/reviews", label: "Reviews", icon: Star, words: "ratings moderate" },
+      { href: "/admin/messages", label: "Messages", icon: Inbox, words: "contact newsletter subscribers waitlist" },
     ],
   },
   {
@@ -62,7 +65,7 @@ const NAV: { title: string; items: NavEntry[] }[] = [
   {
     title: "Content",
     items: [
-      { href: "/admin/content/testimonials", label: "Testimonials", icon: MessageSquareQuote, words: "reviews quotes" },
+      { href: "/admin/content/testimonials", label: "Testimonials", icon: MessageSquareQuote, words: "quotes" },
       { href: "/admin/content/social", label: "Social gallery", icon: Share2, words: "instagram" },
       { href: "/admin/content/faq", label: "FAQ", icon: BookOpenText, words: "questions help" },
       { href: "/admin/content/policies", label: "Policies", icon: FileText, words: "privacy terms shipping returns refund" },
@@ -124,10 +127,10 @@ function SideFooter() {
       </a>
       <div className="mt-1 flex items-center gap-2 px-3 py-1">
         <div className="min-w-0 flex-1">
-          <p className="truncate text-xs font-medium">{session.sub}</p>
-          <p className="text-[11px] text-[#666] capitalize">{session.role}</p>
+          <p className="truncate text-xs font-medium">{session.name || session.email}</p>
+          <p className="truncate text-[11px] text-[#666]">{session.name ? session.email : "Administrator"}</p>
         </div>
-        <form action={logoutAction}>
+        <form action={signOutAction}>
           <button type="submit" className="inline-flex size-9 items-center justify-center rounded-md text-[#666] hover:bg-[#F2F2F2] hover:text-[#111]" aria-label="Sign out" title="Sign out">
             <LogOut className="size-4" />
           </button>
@@ -245,7 +248,6 @@ function PublishBar() {
   const pending = useEditor((s) => s.snapshot.hasUnpublishedChanges);
   const hasPublished = useEditor((s) => s.snapshot.publishedMeta !== null);
   const writable = useEditor((s) => s.snapshot.storage.writable);
-  const role = useEditor((s) => s.session.role);
   const save = useEditor((s) => s.save);
   const discard = useEditor((s) => s.discard);
   const [publishing, setPublishing] = useState(false);
@@ -293,7 +295,7 @@ function PublishBar() {
       <AdminButton variant="outline" className="h-9 px-3" disabled={!dirty || saving || !writable} onClick={() => void save()}>
         {saving ? "Saving…" : "Save draft"}
       </AdminButton>
-      <AdminButton className="h-9 px-3 sm:px-4" disabled={(!dirty && !pending) || role !== "owner" || !writable} title={role !== "owner" ? "Only the owner can publish" : undefined} onClick={() => setPublishing(true)}>
+      <AdminButton className="h-9 px-3 sm:px-4" disabled={(!dirty && !pending) || !writable} onClick={() => setPublishing(true)}>
         Publish
       </AdminButton>
       <PublishDialog open={publishing} onClose={() => setPublishing(false)} />
@@ -344,6 +346,7 @@ export function AdminShell({ children }: { children: React.ReactNode }) {
   // Builders use the full width beside the sidebar.
   const wide = /^\/admin\/website\/(homepage|pages\/|header|footer|design|preview)/.test(pathname);
   return (
+    <AdminLive>
     <div className="min-h-dvh lg:grid lg:grid-cols-[248px_minmax(0,1fr)]">
       <a href="#admin-main" className="sr-only focus:not-sr-only focus:fixed focus:top-3 focus:left-3 focus:z-[100] focus:rounded-md focus:bg-[#111] focus:px-4 focus:py-2 focus:text-white">
         Skip to content
@@ -384,5 +387,6 @@ export function AdminShell({ children }: { children: React.ReactNode }) {
         </main>
       </div>
     </div>
+    </AdminLive>
   );
 }

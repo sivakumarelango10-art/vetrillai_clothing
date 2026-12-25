@@ -2,43 +2,39 @@
 
 import { zodResolver } from "@hookform/resolvers/zod";
 import { AnimatePresence, motion } from "motion/react";
-import { Banknote, Check, CreditCard, Info, Lock, ShieldCheck, Smartphone, Truck } from "lucide-react";
+import { AlertCircle, Banknote, Check, CreditCard, Info, Lock, ShieldCheck, Smartphone, Truck } from "lucide-react";
 import Image from "next/image";
 import Link from "next/link";
-import { useState } from "react";
+import { useRouter } from "next/navigation";
+import { useRef, useState } from "react";
 import { useForm, useWatch } from "react-hook-form";
 import { toast } from "sonner";
 import { z } from "zod";
-import { Dialog, DialogContent, DialogDescription, DialogHeader, DialogTitle } from "@/components/ui/dialog";
 import { useSettings } from "@/cms/client/site-context";
 import { formatPrice } from "@/lib/format";
-import { computeTotals } from "@/lib/pricing";
+import { payForOrder } from "@/lib/razorpay-checkout";
+import { addressSchema, emailField } from "@/lib/schemas";
 import { cn } from "@/lib/utils";
-import { placeOrder } from "@/services/commerce";
+import { placeOrderAction } from "@/server/actions/shop";
 import { useCart } from "@/stores/cart";
-import { useAuth, useUI } from "@/stores/ui";
+import { useUI } from "@/stores/ui";
+import type { Address, CurrentUser } from "@/types";
 import { OrderSummary } from "../cart/cart-page";
+import { basketOf, useBag, useQuote } from "../cart/use-bag";
 import { Field, INDIAN_STATES, SelectField } from "../forms/field";
 import { EASE } from "../motion/reveal";
 import { LuxeButton, LuxeLink } from "../shared/luxe-button";
 
-const schema = z.object({
-  email: z.email("Enter a valid email"),
-  phone: z.string().regex(/^[6-9]\d{9}$/, "Enter a valid 10-digit mobile number"),
-  firstName: z.string().min(2, "First name is required"),
-  lastName: z.string().min(1, "Last name is required"),
-  address1: z.string().min(5, "Enter your house / street address"),
-  address2: z.string().optional(),
-  city: z.string().min(2, "City is required"),
-  state: z.string().min(2, "Select your state"),
-  pincode: z.string().regex(/^[1-9][0-9]{5}$/, "Enter a valid 6-digit PIN code"),
+const schema = addressSchema.extend({
+  email: emailField,
   delivery: z.enum(["standard", "priority"]),
   payment: z.enum(["razorpay", "cod"]),
-  saveInfo: z.boolean().optional(),
+  saveAddress: z.boolean(),
 });
-type Values = z.infer<typeof schema>;
+type Input = z.input<typeof schema>;
+type Values = z.output<typeof schema>;
 
-
+const addressFields = ({ fullName, phone, line1, line2, city, state, pincode }: Address) => ({ fullName, phone, line1, line2, city, state, pincode });
 
 function Step({ n, title, children }: { n: number; title: string; children: React.ReactNode }) {
   return (
@@ -52,36 +48,78 @@ function Step({ n, title, children }: { n: number; title: string; children: Reac
   );
 }
 
-export function CheckoutView() {
+export function CheckoutView({ user, addresses, onlinePayment }: { user: CurrentUser; addresses: Address[]; onlinePayment: boolean }) {
+  const router = useRouter();
   const hydrated = useUI((s) => s.hydrated);
-  const items = useCart((s) => s.items);
-  const coupon = useCart((s) => s.coupon);
-  const user = useAuth((s) => s.user);
-  const [result, setResult] = useState<{ reference: string; payment: Values["payment"] } | null>(null);
-  const { commerce, payments } = useSettings();
+  const items = useBag();
+  const { commerce, payments, store } = useSettings();
+  const [placed, setPlaced] = useState<"" | "pay" | "done">("");
+  // The same key is sent again if a request is retried, so one bag can't become two orders.
+  const attempt = useRef({ key: "", basket: "" });
   const onlineMethods = [payments.upi && "UPI", payments.cards && "cards", payments.netbanking && "net banking", payments.wallets && "wallets"].filter(Boolean).join(", ");
   const COD_FEE = commerce.codFee;
   const PRIORITY_FEE = commerce.priorityFee;
-  const totals = computeTotals(items, coupon, commerce);
   const PAYMENT_METHODS = [
-    { id: "razorpay" as const, title: "Pay online with Razorpay", desc: onlineMethods.charAt(0).toUpperCase() + onlineMethods.slice(1), icons: [Smartphone, CreditCard], badge: "Coming soon" as string | null },
-    ...(commerce.codEnabled ? [{ id: "cod" as const, title: "Cash on Delivery", desc: `Pay when your order arrives · ₹${COD_FEE} handling fee`, icons: [Banknote], badge: null as string | null }] : []),
+    ...(onlinePayment ? [{ id: "razorpay" as const, title: "Pay online with Razorpay", desc: onlineMethods.charAt(0).toUpperCase() + onlineMethods.slice(1), icons: [Smartphone, CreditCard] }] : []),
+    ...(commerce.codEnabled ? [{ id: "cod" as const, title: "Cash on Delivery", desc: COD_FEE ? `Pay when your order arrives · ₹${COD_FEE} handling fee` : "Pay when your order arrives", icons: [Banknote] }] : []),
   ];
 
-  const { register, handleSubmit, control, setValue, formState } = useForm<Values>({
+  const first = addresses.find((a) => a.isDefault) ?? addresses[0];
+  const { register, handleSubmit, control, setValue, formState } = useForm<Input, unknown, Values>({
     resolver: zodResolver(schema),
-    defaultValues: { delivery: "standard", payment: "razorpay", email: user?.email ?? "", firstName: user?.firstName ?? "", saveInfo: true },
+    defaultValues: {
+      delivery: "standard",
+      payment: onlinePayment ? "razorpay" : "cod",
+      email: user.email,
+      saveAddress: true,
+      ...(first ? addressFields(first) : { fullName: user.fullName, phone: user.phone, line1: "", line2: "", city: "", state: "", pincode: "" }),
+    },
   });
   const payment = useWatch({ control, name: "payment" });
   const delivery = useWatch({ control, name: "delivery" });
+  const current = useWatch({ control, name: ["line1", "pincode"] });
   const e = formState.errors;
+  const price = useQuote(items, delivery, payment);
+  const extra = price.totals.fees;
 
-  const extra = (delivery === "priority" ? PRIORITY_FEE : 0) + (payment === "cod" ? COD_FEE : 0);
+  const fill = (a: Address) => Object.entries(addressFields(a)).forEach(([k, v]) => setValue(k as keyof Input, v, { shouldValidate: true }));
 
   const onSubmit = async (v: Values) => {
-    const res = await placeOrder({ ...v, items, coupon: coupon?.code });
-    setResult({ reference: res.reference, payment: v.payment });
+    if (!price.quote) {
+      toast.error(price.problem || "One moment, we're still checking the price.");
+      return;
+    }
+    const { email, delivery, payment, saveAddress, ...address } = v;
+    const request = { items: basketOf(items), coupon: useCart.getState().coupon?.code ?? "", delivery, payment };
+    const basket = JSON.stringify(request);
+    if (attempt.current.basket !== basket) attempt.current = { key: crypto.randomUUID(), basket };
+    const res = await placeOrderAction({ ...request, key: attempt.current.key, email, address, saveAddress, expectedTotal: price.quote.total }).catch(() => ({ ok: false as const, error: "We couldn't reach the store. Check your connection and press the button again: you won't be charged twice." }));
+    if (!res.ok) {
+      toast.error(res.error);
+      router.refresh();
+      return;
+    }
+    const page = `/account/orders/${res.data.id}`;
+    setPlaced(res.data.payment === "razorpay" ? "pay" : "done");
+    useCart.getState().clear();
+    if (res.data.payment === "razorpay") {
+      const paid = await payForOrder(res.data.id, store);
+      if (paid.status === "paid") toast.success("Payment received", { description: `Thank you. Order ${res.data.number} is confirmed.` });
+      else if (paid.status === "checking") toast("We're checking your payment", { description: "Your order page updates as soon as it's confirmed." });
+      else toast.error(paid.message, { description: "Your order is saved. You can pay from this page." });
+    } else toast.success("Thank you for your order", { description: `Order ${res.data.number} is with our team.` });
+    router.push(page);
   };
+
+  if (placed) {
+    return (
+      <div className="container-luxe flex flex-col items-center py-28 text-center" role="status">
+        <motion.span className="size-8 rounded-full border-2 border-olive border-t-transparent" animate={{ rotate: 360 }} transition={{ duration: 0.8, repeat: Infinity, ease: "linear" }} />
+        <h1 className="display-md mt-6">{placed === "pay" ? "Opening secure payment" : "Order placed"}</h1>
+        <p className="mt-3 max-w-sm text-sm text-taupe">{placed === "pay" ? "Complete the payment in Razorpay's window. Please keep this page open." : "Taking you to your order…"}</p>
+      </div>
+    );
+  }
 
   if (!hydrated) return <div className="container-luxe py-24"><div className="skeleton-shimmer h-[60vh]" /></div>;
 
@@ -118,34 +156,37 @@ export function CheckoutView() {
       </div>
 
       <div className="grid gap-12 lg:grid-cols-12 lg:gap-16">
-        <form onSubmit={handleSubmit(onSubmit)} noValidate className="min-w-0 lg:col-span-7" aria-label="Checkout form">
+        <form method="post" onSubmit={(e) => void handleSubmit(onSubmit)(e)} noValidate className="min-w-0 lg:col-span-7" aria-label="Checkout form">
           <Step n={1} title="Contact">
             <div className="grid gap-5 sm:grid-cols-2">
-              <Field label="Email" type="email" autoComplete="email" placeholder="you@example.com" error={e.email?.message} {...register("email")} />
-              <Field label="Mobile number" type="tel" inputMode="numeric" autoComplete="tel-national" placeholder="98765 43210" maxLength={10} error={e.phone?.message} hint="For delivery updates via SMS/WhatsApp" {...register("phone")} />
+              <Field label="Email" type="email" autoComplete="email" placeholder="you@example.com" hint="For your order confirmation" error={e.email?.message} {...register("email")} />
+              <Field label="Mobile number" type="tel" inputMode="numeric" autoComplete="tel-national" placeholder="98765 43210" maxLength={10} error={e.phone?.message} hint="So the courier can reach you" {...register("phone")} />
             </div>
-            {!user && (
-              <p className="mt-4 text-xs text-taupe">
-                Have an account?{" "}
-                <Link href="/login?next=/checkout" className="link-underline text-ink">
-                  Sign in
-                </Link>{" "}
-                for faster checkout.
-              </p>
-            )}
           </Step>
 
           <Step n={2} title="Shipping address">
+            {addresses.length > 0 && (
+              <div className="mb-6 flex flex-wrap gap-2" role="group" aria-label="Saved addresses">
+                {addresses.map((a) => {
+                  const on = current[0] === a.line1 && current[1] === a.pincode;
+                  return (
+                    <button key={a.id} type="button" onClick={() => fill(a)} aria-pressed={on} className={cn("min-h-11 border px-4 py-2 text-left text-sm transition-colors", on ? "border-ink bg-paper" : "border-ink/15 hover:border-ink/40")}>
+                      <span className="block font-medium">{a.label}</span>
+                      <span className="block text-xs text-taupe">{a.city} {a.pincode}</span>
+                    </button>
+                  );
+                })}
+              </div>
+            )}
             <div className="grid gap-5 sm:grid-cols-2">
-              <Field label="First name" autoComplete="given-name" error={e.firstName?.message} {...register("firstName")} />
-              <Field label="Last name" autoComplete="family-name" error={e.lastName?.message} {...register("lastName")} />
-              <Field containerClassName="sm:col-span-2" label="Address" autoComplete="address-line1" placeholder="House no., building, street" error={e.address1?.message} {...register("address1")} />
-              <Field containerClassName="sm:col-span-2" label="Apartment, landmark (optional)" autoComplete="address-line2" {...register("address2")} />
+              <Field containerClassName="sm:col-span-2" label="Full name" autoComplete="name" error={e.fullName?.message} {...register("fullName")} />
+              <Field containerClassName="sm:col-span-2" label="Address" autoComplete="address-line1" placeholder="House no., building, street" error={e.line1?.message} {...register("line1")} />
+              <Field containerClassName="sm:col-span-2" label="Apartment, landmark (optional)" autoComplete="address-line2" {...register("line2")} />
               <Field label="City" autoComplete="address-level2" error={e.city?.message} {...register("city")} />
               <SelectField label="State" options={INDIAN_STATES} error={e.state?.message} {...register("state")} />
               <Field label="PIN code" inputMode="numeric" autoComplete="postal-code" maxLength={6} error={e.pincode?.message} {...register("pincode")} />
               <label className="flex items-center gap-3 self-end pb-3 text-sm text-ink/80">
-                <input type="checkbox" className="size-4 accent-[var(--color-olive)]" {...register("saveInfo")} /> Save for next time
+                <input type="checkbox" className="size-4 accent-[var(--color-olive)]" {...register("saveAddress")} /> Save for next time
               </label>
             </div>
           </Step>
@@ -153,7 +194,7 @@ export function CheckoutView() {
           <Step n={3} title="Delivery">
             <div className="grid gap-3">
               {[
-                { id: "standard" as const, title: "Standard", desc: "Dispatch in 10–12 days · 3–5 days transit", price: "Included" },
+                { id: "standard" as const, title: "Standard", desc: commerce.dispatchText, price: "Included" },
                 { id: "priority" as const, title: "Priority dispatch", desc: "Moves your order to the front of the batch", price: `+ ₹${PRIORITY_FEE}` },
               ].map((d) => (
                 <button type="button" key={d.id} onClick={() => setValue("delivery", d.id)} aria-pressed={delivery === d.id} className={cn("flex items-center gap-4 border p-4 text-left transition-all duration-300", delivery === d.id ? "border-ink bg-paper" : "border-ink/15 hover:border-ink/40")}>
@@ -181,7 +222,6 @@ export function CheckoutView() {
                   <span className="flex-1">
                     <span className="flex flex-wrap items-center gap-2 text-sm font-medium">
                       {m.title}
-                      {m.badge && <span className="bg-beige/40 px-2 py-0.5 text-[11px] tracking-[0.18em] text-ink uppercase">{m.badge}</span>}
                     </span>
                     <span className="block text-xs text-taupe">{m.desc}</span>
                   </span>
@@ -192,19 +232,25 @@ export function CheckoutView() {
                   </span>
                 </button>
               ))}
+              {!PAYMENT_METHODS.length && <p className="border border-ink/15 p-4 text-sm text-taupe">We can&apos;t take orders online just now. Please contact us to order.</p>}
             </div>
             <AnimatePresence mode="wait">
               <motion.p key={payment} initial={{ opacity: 0, y: 6 }} animate={{ opacity: 1, y: 0 }} exit={{ opacity: 0 }} className="mt-4 flex gap-2.5 bg-sand/70 p-4 text-xs leading-relaxed text-ink/75">
                 <Info className="mt-0.5 size-4 shrink-0 text-olive" />
                 {payment === "razorpay"
-                  ? "You'll be redirected to Razorpay's secure checkout to complete payment. Online payments are being connected — no card details are ever entered or stored on this site."
+                  ? "Razorpay's secure window opens to complete your payment. Your card details go straight to Razorpay and never reach this site."
                   : "Our team will call to confirm your order before dispatch. Please keep exact change ready."}
               </motion.p>
             </AnimatePresence>
           </Step>
 
           <div className="border-t border-ink/10 pt-8">
-            <LuxeButton type="submit" size="lg" full disabled={formState.isSubmitting}>
+            {price.problem && (
+              <p role="alert" className="mb-5 flex items-start gap-2.5 border border-destructive/30 bg-destructive/5 p-4 text-sm text-destructive">
+                <AlertCircle className="mt-0.5 size-4 shrink-0" /> {price.problem}
+              </p>
+            )}
+            <LuxeButton type="submit" size="lg" full disabled={formState.isSubmitting || !price.quote || !PAYMENT_METHODS.length}>
               {formState.isSubmitting ? (
                 <span className="inline-flex items-center gap-3">
                   <motion.span className="size-3.5 rounded-full border-2 border-current border-t-transparent" animate={{ rotate: 360 }} transition={{ duration: 0.8, repeat: Infinity, ease: "linear" }} />
@@ -212,7 +258,7 @@ export function CheckoutView() {
                 </span>
               ) : (
                 <>
-                  <Lock /> {payment === "cod" ? "Place order" : "Pay"} · {formatPrice(totals.total + extra)}
+                  <Lock /> {payment === "cod" ? "Place order" : "Pay"} · {formatPrice(price.totals.total)}
                 </>
               )}
             </LuxeButton>
@@ -236,7 +282,8 @@ export function CheckoutView() {
                     </div>
                     <div className="min-w-0 flex-1">
                       <p className="truncate text-sm">{i.name}</p>
-                      <p className="text-xs text-taupe">Size {i.size} · {i.color}</p>
+                      <p className="text-xs text-taupe">Size {i.size}{i.color !== "Default" && ` · ${i.color}`}</p>
+                      {i.available < i.quantity && <p className="text-xs text-destructive">{i.available ? `Only ${i.available} left` : "Sold out"}</p>}
                     </div>
                     <p className="text-sm tabular-nums">{formatPrice(i.price * i.quantity)}</p>
                   </li>
@@ -245,33 +292,14 @@ export function CheckoutView() {
               {extra > 0 && (
                 <div className="mt-5 space-y-1 border-t border-ink/10 pt-4 text-xs text-taupe">
                   {delivery === "priority" && <p className="flex justify-between"><span>Priority dispatch</span><span>+ ₹{PRIORITY_FEE}</span></p>}
-                  {payment === "cod" && <p className="flex justify-between"><span>COD handling</span><span>+ ₹{COD_FEE}</span></p>}
+                  {payment === "cod" && COD_FEE > 0 && <p className="flex justify-between"><span>COD handling</span><span>+ ₹{COD_FEE}</span></p>}
                 </div>
               )}
             </div>
-            <OrderSummary cta={false} />
+            <OrderSummary cta={false} price={price} />
           </div>
         </aside>
       </div>
-
-      <Dialog open={!!result} onOpenChange={(o) => !o && setResult(null)}>
-        <DialogContent className="max-w-[calc(100%-2rem)] rounded-none bg-ivory p-8 text-center sm:max-w-md">
-          <motion.div initial={{ scale: 0 }} animate={{ scale: 1 }} transition={{ type: "spring", stiffness: 260, damping: 18 }} className="mx-auto flex size-16 items-center justify-center rounded-full bg-olive text-ivory">
-            <Info className="size-7" />
-          </motion.div>
-          <DialogHeader className="items-center">
-            <DialogTitle className="mt-2 font-display text-3xl font-medium">Almost there</DialogTitle>
-            <DialogDescription className="text-sm leading-relaxed">
-              Your details look perfect. {result?.payment === "razorpay" ? "Razorpay checkout" : "Order placement"} will open here once the secure payments &amp; orders backend is connected. You have not been charged.
-            </DialogDescription>
-          </DialogHeader>
-          <p className="eyebrow text-taupe">Draft reference · {result?.reference}</p>
-          <div className="mt-2 grid gap-3">
-            <LuxeButton onClick={() => { setResult(null); toast("Your bag has been kept for you"); }}>Back to checkout</LuxeButton>
-            <LuxeLink href="/shop" variant="link" className="justify-center">Continue shopping</LuxeLink>
-          </div>
-        </DialogContent>
-      </Dialog>
     </div>
   );
 }

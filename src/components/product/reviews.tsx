@@ -3,24 +3,23 @@
 import { zodResolver } from "@hookform/resolvers/zod";
 import { AnimatePresence, motion } from "motion/react";
 import { BadgeCheck, Star } from "lucide-react";
-import { useMemo, useState } from "react";
+import Link from "next/link";
+import { usePathname } from "next/navigation";
+import { useState } from "react";
 import { useForm, useWatch } from "react-hook-form";
 import { toast } from "sonner";
 import { z } from "zod";
 import { Dialog, DialogContent, DialogDescription, DialogHeader, DialogTitle } from "@/components/ui/dialog";
-import { sampleReviews } from "@/data/content";
 import { formatDate } from "@/lib/format";
+import { reviewSchema } from "@/lib/schemas";
 import { cn } from "@/lib/utils";
-import type { Product, Review } from "@/types";
+import { submitReviewAction } from "@/server/actions/shop";
+import { useSession } from "@/stores/ui";
+import type { Product, ReviewSummary } from "@/types";
 import { Reveal } from "../motion/reveal";
 import { LuxeButton } from "../shared/luxe-button";
 
-const schema = z.object({
-  rating: z.number().min(1, "Choose a rating").max(5),
-  title: z.string().min(3, "Add a short title"),
-  body: z.string().min(20, "Tell us a little more (20+ characters)"),
-  author: z.string().min(2, "Enter your name"),
-});
+const schema = reviewSchema.omit({ productId: true, size: true });
 type Values = z.infer<typeof schema>;
 
 function Stars({ value, className }: { value: number; className?: string }) {
@@ -33,24 +32,25 @@ function Stars({ value, className }: { value: number; className?: string }) {
   );
 }
 
-export function Reviews({ product }: { product: Product }) {
-  const [extra, setExtra] = useState<Review[]>([]);
+export function Reviews({ product, summary }: { product: Product; summary: ReviewSummary }) {
+  const pathname = usePathname();
+  const signedIn = useSession((s) => Boolean(s.userId));
   const [open, setOpen] = useState(false);
   const [showAll, setShowAll] = useState(false);
   const rated = product.reviewCount > 0;
-  // Sample reviews belong to the original catalogue only; products added in the admin start with none.
-  const reviews = useMemo(() => [...extra, ...(rated ? sampleReviews(product.id) : [])], [extra, product.id, rated]);
-  const dist = [5, 4, 3, 2, 1].map((n) => ({ n, pct: n === 5 ? 82 : n === 4 ? 14 : n === 3 ? 3 : 1 }));
+  const { reviews, distribution } = summary;
+  const count = distribution.reduce((a, b) => a + b, 0);
+  const dist = [5, 4, 3, 2, 1].map((n) => ({ n, pct: count ? Math.round((distribution[n - 1] / count) * 100) : 0 }));
 
   const { register, handleSubmit, setValue, control, formState, reset } = useForm<Values>({ resolver: zodResolver(schema), defaultValues: { rating: 0, title: "", body: "", author: "" } });
   const rating = useWatch({ control, name: "rating" });
 
   const onSubmit = async (v: Values) => {
-    await new Promise((r) => setTimeout(r, 700));
-    setExtra((x) => [{ id: `new-${Date.now()}`, productId: product.id, author: v.author, location: "", rating: v.rating, title: v.title, body: v.body, size: "S", date: new Date().toISOString(), verified: false }, ...x]);
+    const r = await submitReviewAction({ ...v, productId: product.id }).catch(() => ({ ok: false as const, error: "We couldn't reach the store. Please try again." }));
+    if (!r.ok) return void toast.error(r.error);
     reset();
     setOpen(false);
-    toast.success("Thank you for your review", { description: "It will appear publicly once moderation is connected." });
+    toast.success("Thank you for your review", { description: "It appears here once our team has checked it." });
   };
 
   return (
@@ -83,9 +83,15 @@ export function Reviews({ product }: { product: Product }) {
           </ul>
           </>
           )}
-          <LuxeButton variant="outline" className="mt-8" onClick={() => setOpen(true)}>
-            Write a review
-          </LuxeButton>
+          {signedIn ? (
+            <LuxeButton variant="outline" className="mt-8" onClick={() => setOpen(true)}>
+              Write a review
+            </LuxeButton>
+          ) : (
+            <p className="mt-8 text-sm text-taupe">
+              <Link href={`/login?next=${encodeURIComponent(pathname)}`} className="text-ink underline underline-offset-4">Sign in</Link> to write a review.
+            </p>
+          )}
         </Reveal>
 
         <div className="lg:col-span-7 lg:col-start-6">
@@ -102,8 +108,7 @@ export function Reviews({ product }: { product: Product }) {
                   <p className="mt-2 text-sm leading-relaxed text-ink/75">{r.body}</p>
                   <p className="mt-4 flex flex-wrap items-center gap-x-3 gap-y-1 text-xs text-taupe">
                     <span className="text-ink">{r.author}</span>
-                    {r.location && <span>{r.location}</span>}
-                    <span>Size {r.size}</span>
+                    {r.size && <span>Size {r.size}</span>}
                     {r.verified && (
                       <span className="inline-flex items-center gap-1 text-olive">
                         <BadgeCheck className="size-3.5" /> Verified buyer
@@ -128,7 +133,7 @@ export function Reviews({ product }: { product: Product }) {
             <DialogTitle className="font-display text-3xl font-medium">Write a review</DialogTitle>
             <DialogDescription>{product.name}</DialogDescription>
           </DialogHeader>
-          <form onSubmit={handleSubmit(onSubmit)} className="space-y-5" noValidate>
+          <form method="post" onSubmit={handleSubmit(onSubmit)} className="space-y-5" noValidate>
             <div>
               <p className="eyebrow mb-2">Rating</p>
               <div className="flex gap-1" role="radiogroup" aria-label="Rating">

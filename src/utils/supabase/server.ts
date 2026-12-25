@@ -1,9 +1,12 @@
 import { createServerClient } from "@supabase/ssr";
+import { io } from "next/cache";
 import { cookies } from "next/headers";
 import { getSupabaseConfig } from "./config";
 
 export async function createClient() {
   const cookieStore = await cookies();
+  // The client reads the clock to check the session, so it never runs in a prerender.
+  await io();
   const { url, key } = getSupabaseConfig();
 
   return createServerClient(url, key, {

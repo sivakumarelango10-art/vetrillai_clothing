@@ -179,7 +179,7 @@ export function TableWrap({ children, minWidth = 720 }: { children: React.ReactN
   );
 }
 
-export function Pagination<T>({ table }: { table: TableState<T> }) {
+export function Pagination({ table }: { table: Pick<TableState<unknown>, "total" | "page" | "pages" | "setPage"> }) {
   if (table.pages <= 1) return null;
   return (
     <nav aria-label="Pages" className="mt-4 flex items-center justify-between text-sm text-[#666]">

@@ -19,10 +19,14 @@ const ACTIONS: Record<string, string> = {
   "media.upload": "Uploaded media",
   "media.delete": "Deleted media",
   "order.status": "Changed an order status",
+  "order.refund": "Refunded an order",
+  "inventory.set": "Changed stock",
+  "review.approved": "Approved a review",
+  "review.rejected": "Hid a review",
+  "newsletter.export": "Exported newsletter addresses",
 };
 
 export function VersionHistory() {
-  const owner = useEditor((s) => s.session.role === "owner");
   const dirty = useEditor((s) => s.dirty);
   const revision = useEditor((s) => s.snapshot.draftMeta.revision);
   const publishedAt = useEditor((s) => s.snapshot.publishedMeta?.updatedAt);
@@ -34,11 +38,12 @@ export function VersionHistory() {
   const [busy, setBusy] = useState(false);
 
   const load = useCallback(async () => {
-    const [v, a] = await Promise.all([listVersionsAction(), owner ? listAuditAction() : null]);
+    const [v, a] = await Promise.all([listVersionsAction(), listAuditAction()]);
     if (v.ok) setVersions(v.data);
     else setError(v.error);
-    if (a?.ok) setAudit(a.data);
-  }, [owner]);
+    if (a.ok) setAudit(a.data);
+    else setError(a.error);
+  }, []);
   // Reload after every publish, so the list includes the version just created.
   useEffect(() => {
     // eslint-disable-next-line react-hooks/set-state-in-effect -- state is set after the request resolves
@@ -75,7 +80,6 @@ export function VersionHistory() {
                   {v.note || "No note"} · by {v.publishedBy}
                 </p>
               </div>
-              {owner && (
                 <div className="flex gap-2">
                   <AdminButton variant="outline" className="h-9 px-3" onClick={() => setTarget({ version: v, publish: false })}>
                     <RotateCcw /> Load into draft
@@ -86,13 +90,10 @@ export function VersionHistory() {
                     </AdminButton>
                   )}
                 </div>
-              )}
             </li>
           ))}
         </ul>
-        {!owner && <p className="mt-3 text-xs text-[#666]">Only the owner can restore versions.</p>}
       </Panel>
-      {owner && (
         <Panel title="Activity log" className="mt-6">
           {audit === null && <div className="h-24 animate-pulse rounded-lg bg-[#F2F2F2]" />}
           {audit?.length === 0 && <p className="text-sm text-[#666]">No activity yet.</p>}
@@ -108,7 +109,6 @@ export function VersionHistory() {
             ))}
           </ul>
         </Panel>
-      )}
       <ConfirmDialog open={target !== null} busy={busy} onClose={() => setTarget(null)} onConfirm={restore} title={target?.publish ? "Put this version live?" : "Load this version into the draft?"} confirmLabel={target?.publish ? "Restore live" : "Load into draft"}>
         {target && `Version from ${formatDateTime(target.version.publishedAt)}. `}
         {target?.publish ? "It replaces the live store right away. The current version stays in this list." : "It replaces the current draft. The live store doesn't change until you publish."}

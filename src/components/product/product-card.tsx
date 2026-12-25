@@ -8,7 +8,7 @@ import { useState } from "react";
 import { toast } from "sonner";
 import { blurProps } from "@/lib/images";
 import { cn } from "@/lib/utils";
-import { categoryName } from "@/cms/catalog";
+import { categoryName, colorInStock } from "@/cms/catalog";
 import { useCatalog, useTheme } from "@/cms/client/site-context";
 import { useCart } from "@/stores/cart";
 import { useUI } from "@/stores/ui";
@@ -31,8 +31,9 @@ export function ProductCard({ product, priority = false, className, sizes = DEFA
   const href = `/product/${product.slug}`;
 
   const quickAdd = (size: Product["sizes"][number]) => {
-    addItem(product, { size });
+    const color = colorInStock(product, size);
     setQuick(false);
+    if (!color || !addItem(product, { size, color })) return void toast.error("Your bag already has every piece we have in this size");
     toast.success("Added to your bag", {
       description: `${product.name} · Size ${size}`,
       action: { label: "View bag", onClick: () => setCartOpen(true) },
@@ -103,7 +104,7 @@ export function ProductCard({ product, priority = false, className, sizes = DEFA
                   <p className="mb-2 text-center text-[11px] font-semibold tracking-[0.12em] text-taupe uppercase">Select size</p>
                   <div className="grid grid-cols-3 gap-1.5">
                     {product.sizes.map((s) => (
-                      <button key={s} type="button" onClick={() => quickAdd(s)} className="h-10 border border-ink/15 text-[13px] font-medium transition-colors hover:border-ink hover:bg-ink hover:text-ivory">
+                      <button key={s} type="button" onClick={() => quickAdd(s)} disabled={!colorInStock(product, s)} className="h-10 border border-ink/15 text-[13px] font-medium transition-colors hover:border-ink hover:bg-ink hover:text-ivory disabled:pointer-events-none disabled:text-ink/30 disabled:line-through">
                         {s}
                       </button>
                     ))}

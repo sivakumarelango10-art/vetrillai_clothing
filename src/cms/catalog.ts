@@ -18,6 +18,19 @@ export function deriveStock<T extends Pick<CmsProduct, "stock" | "variants" | "s
   return { ...p, stock, stockStatus };
 }
 
+/** Pieces left for one size and colour. Products without variants share one number. */
+export function availableFor(p: Pick<CmsProduct, "stock" | "variants" | "sizes">, size: string, color: string) {
+  if (!(p.sizes as string[]).includes(size)) return 0;
+  if (!p.variants.length) return Math.max(0, p.stock);
+  return Math.max(0, p.variants.find((v) => v.size === size && (v.color || "Default") === color)?.stock ?? 0);
+}
+
+/** The first colour that still has this size, for quick add. */
+export function colorInStock(p: Pick<CmsProduct, "stock" | "variants" | "sizes" | "colors">, size: string) {
+  const colors = p.colors.length ? p.colors.map((c) => c.name) : ["Default"];
+  return colors.find((c) => availableFor(p, size, c) > 0) ?? null;
+}
+
 export function categoryName(catalog: Pick<Catalog, "categories">, slug: string) {
   return catalog.categories.find((c) => c.slug === slug)?.name ?? slug.replace(/-/g, " ");
 }
@@ -225,4 +238,9 @@ export function filterAndSortProducts(list: CmsProduct[], f: ProductFilters): Cm
       sorted.sort((a, b) => Number(b.isFeatured) - Number(a.isFeatured) || b.popularity - a.popularity);
   }
   return sorted;
+}
+
+/** Puts live stock into products. Rows that don't exist yet keep the starting number typed in the editor. */
+export function withStock<T extends Pick<CmsProduct, "id" | "stock" | "variants">>(products: T[], stock: Record<string, number>): T[] {
+  return products.map((p) => ({ ...p, stock: stock[p.id] ?? p.stock, variants: p.variants.map((v) => ({ ...v, stock: stock[`${p.id}:${v.id}`] ?? v.stock })) }));
 }

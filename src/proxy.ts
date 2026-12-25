@@ -1,40 +1,32 @@
 import { NextResponse, type NextRequest } from "next/server";
-import { SESSION_COOKIE, verifySession } from "@/cms/auth/session";
 import { updateSession } from "@/utils/supabase/middleware";
 
-function preserveSupabaseCookies(source: NextResponse, target: NextResponse) {
-  source.cookies.getAll().forEach((cookie) => target.cookies.set(cookie));
-  return target;
-}
+const under = (pathname: string, base: string) => pathname === base || pathname.startsWith(`${base}/`);
 
 /*
- * Refreshes the Supabase session on every page, and gates the admin panel and preview.
- * This only redirects early; every server action and route handler
- * re-verifies the session itself (see src/cms/auth/server.ts).
+ * Refreshes the Supabase session on every page and sends signed-out visitors to /login.
+ * This only redirects early. Roles and account status are checked in the database by
+ * every protected page, server action and route handler (src/server/session.ts).
  */
 export async function proxy(request: NextRequest) {
-  const supabaseResponse = await updateSession(request);
+  const { response, signedIn } = await updateSession(request);
   const { pathname, search } = request.nextUrl;
-  const isProtected = pathname === "/admin" || pathname.startsWith("/admin/") || pathname === "/api/preview";
-  if (!isProtected || pathname === "/admin/login") return supabaseResponse;
-
-  const session = await verifySession(request.cookies.get(SESSION_COOKIE)?.value);
-  if (session) return supabaseResponse;
-
-  if (pathname.startsWith("/api/")) {
-    return preserveSupabaseCookies(
-      supabaseResponse,
-      NextResponse.json({ error: "Unauthorised" }, { status: 401 }),
-    );
-  }
-  const url = request.nextUrl.clone();
-  url.pathname = "/admin/login";
-  url.search = `?next=${encodeURIComponent(pathname + search)}`;
-  return preserveSupabaseCookies(supabaseResponse, NextResponse.redirect(url));
+  const target = signedIn
+    ? null
+    : pathname === "/admin/login"
+      ? "/login"
+      : pathname === "/api/preview" || under(pathname, "/admin") || under(pathname, "/account") || under(pathname, "/checkout")
+        ? `/login?next=${encodeURIComponent(pathname.startsWith("/api/") ? "/admin" : pathname + search)}`
+        : null;
+  if (!target) return response;
+  const redirect = NextResponse.redirect(new URL(target, request.url));
+  // Keep any session cookies that were just refreshed or cleared.
+  response.cookies.getAll().forEach((cookie) => redirect.cookies.set(cookie));
+  return redirect;
 }
 
 export const config = {
-  // Keep APIs out of the proxy to avoid buffering large uploads; preview still uses the admin gate.
+  // Keep APIs out of the proxy to avoid buffering large uploads; preview still uses the sign-in gate.
   matcher: [
     "/((?!api/|_next/static|_next/image|favicon.ico|.*\\.(?:svg|png|jpg|jpeg|gif|webp)$).*)",
     "/api/preview",

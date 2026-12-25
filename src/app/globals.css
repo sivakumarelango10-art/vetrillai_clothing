@@ -390,3 +390,16 @@
 @media (min-width: 1024px) {
   .sec-heading { font-size: calc(var(--hs-d) * var(--heading-scale, 1)); }
 }
+
+/* Printing an order from the admin prints only the packing slip. */
+@media print {
+  body:has(.print-slip) > :not(:has(.print-slip)) {
+    display: none;
+  }
+  .print-slip {
+    position: static !important;
+    max-height: none !important;
+    transform: none !important;
+    box-shadow: none !important;
+  }
+}

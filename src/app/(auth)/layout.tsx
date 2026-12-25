@@ -1,6 +1,7 @@
 import { ArrowLeft, Lock } from "lucide-react";
 import Image from "next/image";
 import Link from "next/link";
+import { Suspense } from "react";
 import { AuthTabs } from "@/components/account/auth-tabs";
 import { AuthVisual } from "@/components/account/auth-visual";
 import { SITE } from "@/constants/site";
@@ -24,8 +25,11 @@ export default function AuthLayout({ children }: { children: React.ReactNode }) 
               </span>
               <Image src={SITE.logo.wordmark} alt={SITE.name} width={856} height={200} className="h-9 w-auto" priority />
             </Link>
-            <AuthTabs />
-            {children}
+            {/* Separate boundaries: the tabs read the address bar, which must not hold back a static form. */}
+            <Suspense fallback={null}>
+              <AuthTabs />
+            </Suspense>
+            <Suspense fallback={<div className="skeleton-shimmer h-[420px]" />}>{children}</Suspense>
           </div>
         </main>
 

@@ -9,6 +9,7 @@ import { RecentlyViewed } from "@/components/product/recently-viewed";
 import { Reviews } from "@/components/product/reviews";
 import { categoryName } from "@/cms/catalog";
 import { getContent } from "@/cms/content";
+import { getReviews } from "@/server/live-data";
 import { getProductBySlug, getProductSlugs, getRelatedProducts } from "@/services/products";
 
 const SITE_URL = process.env.NEXT_PUBLIC_SITE_URL ?? "https://vetrillai-clothing.vercel.app";
@@ -87,7 +88,7 @@ export default async function ProductPage({ params }: { params: Promise<{ slug: 
           </div>
         </div>
       </div>
-      <Reviews product={product} />
+      <Reviews product={product} summary={await getReviews(product.id)} />
       <div className="bg-paper">
         <ProductRail eyebrow="Complete the look" title={<>You may also <span className="italic text-olive">love</span></>} products={related} href={`/shop?category=${product.category}`} linkLabel="Shop the category" />
       </div>

@@ -90,7 +90,6 @@ export interface CartItem {
   size: Size;
   color: string;
   quantity: number;
-  maxQuantity: number;
 }
 
 export interface Coupon {
@@ -106,15 +105,20 @@ export interface Coupon {
 
 export interface Review {
   id: string;
-  productId: string;
   author: string;
-  location: string;
   rating: number;
   title: string;
   body: string;
-  size: Size;
+  size: string;
   date: string;
   verified: boolean;
+}
+
+export interface ReviewSummary {
+  /** Newest first, limited. */
+  reviews: Review[];
+  /** How many approved reviews gave 1, 2, 3, 4 and 5 stars. */
+  distribution: [number, number, number, number, number];
 }
 
 export interface Testimonial {
@@ -125,70 +129,98 @@ export interface Testimonial {
   product: string;
 }
 
-export type OrderStatus = "pending" | "confirmed" | "packed" | "shipped" | "out_for_delivery" | "delivered" | "cancelled";
+export type OrderStatus = "pending" | "confirmed" | "processing" | "shipped" | "delivered" | "cancelled" | "returned";
+export type PaymentStatus = "pending" | "paid" | "failed" | "refund_due" | "refunded" | "void";
+export type PaymentMethod = "razorpay" | "cod";
 
-export interface Address {
-  id: string;
-  label: string;
+export interface AddressFields {
   fullName: string;
   phone: string;
   line1: string;
-  line2?: string;
+  line2: string;
   city: string;
   state: string;
   pincode: string;
+}
+
+export interface Address extends AddressFields {
+  id: string;
+  label: string;
   isDefault: boolean;
 }
 
 export interface OrderLine {
   productId: string;
+  slug: string;
   name: string;
+  sku: string;
   image: string;
-  size: Size;
+  size: string;
   color: string;
   quantity: number;
   price: number;
 }
 
-export interface Order {
+/** What order lists show. */
+export interface OrderSummary {
   id: string;
   number: string;
-  customerId: string;
+  customerId: string | null;
   customerName: string;
   customerEmail: string;
   date: string;
   status: OrderStatus;
-  paymentStatus: "paid" | "pending" | "refunded" | "failed";
-  paymentMethod: string;
+  paymentStatus: PaymentStatus;
+  paymentMethod: PaymentMethod;
+  total: number;
+}
+
+export interface Order extends OrderSummary {
+  customerPhone: string;
+  delivery: "standard" | "priority";
   items: OrderLine[];
   subtotal: number;
   discount: number;
   shipping: number;
-  total: number;
-  address: Address;
+  fees: number;
+  couponCode: string;
+  /** Unpaid online orders are released after this time. */
+  expiresAt: string;
+  address: AddressFields;
   timeline: { status: OrderStatus; date: string; note: string }[];
+  payment: { method: string; refunded: number; failureReason: string; providerId: string };
 }
 
-export interface Customer {
+export interface CustomerRow {
   id: string;
-  name: string;
   email: string;
+  fullName: string;
   phone: string;
-  city: string;
+  role: Role;
+  status: AccountStatus;
+  createdAt: string;
+  lastSignInAt: string | null;
   orders: number;
-  totalSpent: number;
-  joinedAt: string;
-  status: "active" | "inactive";
+  spent: number;
 }
 
-export interface UserProfile {
+export type Role = "admin" | "user";
+export type AccountStatus = "active" | "suspended";
+
+export interface CurrentUser {
   id: string;
-  firstName: string;
-  lastName: string;
   email: string;
+  fullName: string;
   phone: string;
-  birthday?: string;
+  avatarUrl: string;
+  role: Role;
+  createdAt: string;
 }
 
+export interface NotificationPreferences {
+  orderUpdates: boolean;
+  newDrops: boolean;
+  restockAlerts: boolean;
+}
 
-
+export type ActionResult<T = undefined> = { ok: true; data: T } | { ok: false; error: string; issues?: string[] };
