@@ -4,7 +4,7 @@ import { motion } from "motion/react";
 import { Minus, Plus, X } from "lucide-react";
 import Image from "next/image";
 import Link from "next/link";
-import { FREE_SHIPPING_THRESHOLD } from "@/constants/site";
+import { useSettings } from "@/cms/client/site-context";
 import { formatPrice } from "@/lib/format";
 import { cn } from "@/lib/utils";
 import { useCart } from "@/stores/cart";
@@ -69,7 +69,8 @@ export function CartLine({ item, compact = false, onNavigate }: { item: CartItem
 }
 
 export function FreeShippingMeter({ subtotal }: { subtotal: number }) {
-  const pct = Math.min(100, (subtotal / FREE_SHIPPING_THRESHOLD) * 100);
+  const FREE_SHIPPING_THRESHOLD = useSettings().commerce.freeShippingThreshold;
+  const pct = FREE_SHIPPING_THRESHOLD > 0 ? Math.min(100, (subtotal / FREE_SHIPPING_THRESHOLD) * 100) : 100;
   const remaining = FREE_SHIPPING_THRESHOLD - subtotal;
   return (
     <div>

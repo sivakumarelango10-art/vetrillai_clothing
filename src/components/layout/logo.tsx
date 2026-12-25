@@ -1,25 +1,15 @@
 import Image from "next/image";
 import Link from "next/link";
-import { SITE } from "@/constants/site";
 import { cn } from "@/lib/utils";
 
-/** Official Vetrillai wordmark, extracted from the supplied logo artwork. */
-export function Logo({ className, tone = "olive", withTagline = false, priority = false }: { className?: string; tone?: "olive" | "light"; withTagline?: boolean; priority?: boolean }) {
-  /* `className` sizes the wordmark (e.g. "h-6"); the link keeps a 44px tap height. */
-  const src = withTagline
-    ? tone === "light" ? SITE.logo.wordmarkLight : SITE.logo.wordmark
-    : tone === "light" ? SITE.logo.wordmarkTextLight : SITE.logo.wordmarkText;
+/**
+ * Brand logo from the CMS (Header & Navigation). `width` is the display width in px;
+ * height follows the image's aspect ratio. The link keeps a 44px tap height.
+ */
+export function Logo({ src, alt, width, className, priority = false }: { src: string; alt: string; width: number; className?: string; priority?: boolean }) {
   return (
-    <Link href="/" aria-label={`${SITE.name} — home`} className="inline-flex min-h-11 shrink-0 items-center">
-      <Image
-        src={src}
-        alt={SITE.name}
-        width={withTagline ? 856 : 856}
-        height={withTagline ? 200 : 134}
-        priority={priority}
-        className={cn("w-auto", className)}
-        sizes="220px"
-      />
+    <Link href="/" aria-label={`${alt} — home`} className={cn("inline-flex min-h-11 shrink-0 items-center", className)}>
+      <Image src={src} alt={alt} width={width * 2} height={Math.round(width * 2 * 0.16)} priority={priority} sizes={`${width}px`} className="h-auto max-w-[48vw] object-contain" style={{ width }} unoptimized={src.endsWith(".svg")} />
     </Link>
   );
 }

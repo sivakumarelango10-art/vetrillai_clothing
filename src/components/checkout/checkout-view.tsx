@@ -10,7 +10,7 @@ import { useForm, useWatch } from "react-hook-form";
 import { toast } from "sonner";
 import { z } from "zod";
 import { Dialog, DialogContent, DialogDescription, DialogHeader, DialogTitle } from "@/components/ui/dialog";
-import { COD_FEE } from "@/constants/site";
+import { useSettings } from "@/cms/client/site-context";
 import { formatPrice } from "@/lib/format";
 import { computeTotals } from "@/lib/pricing";
 import { cn } from "@/lib/utils";
@@ -38,10 +38,7 @@ const schema = z.object({
 });
 type Values = z.infer<typeof schema>;
 
-const PAYMENT_METHODS = [
-  { id: "razorpay" as const, title: "Pay online with Razorpay", desc: "UPI, cards, net banking & wallets", icons: [Smartphone, CreditCard], badge: "Coming soon" },
-  { id: "cod" as const, title: "Cash on Delivery", desc: `Pay when your order arrives · ₹${COD_FEE} handling fee`, icons: [Banknote], badge: null },
-];
+
 
 function Step({ n, title, children }: { n: number; title: string; children: React.ReactNode }) {
   return (
@@ -61,7 +58,15 @@ export function CheckoutView() {
   const coupon = useCart((s) => s.coupon);
   const user = useAuth((s) => s.user);
   const [result, setResult] = useState<{ reference: string; payment: Values["payment"] } | null>(null);
-  const totals = computeTotals(items, coupon);
+  const { commerce, payments } = useSettings();
+  const onlineMethods = [payments.upi && "UPI", payments.cards && "cards", payments.netbanking && "net banking", payments.wallets && "wallets"].filter(Boolean).join(", ");
+  const COD_FEE = commerce.codFee;
+  const PRIORITY_FEE = commerce.priorityFee;
+  const totals = computeTotals(items, coupon, commerce);
+  const PAYMENT_METHODS = [
+    { id: "razorpay" as const, title: "Pay online with Razorpay", desc: onlineMethods.charAt(0).toUpperCase() + onlineMethods.slice(1), icons: [Smartphone, CreditCard], badge: "Coming soon" as string | null },
+    ...(commerce.codEnabled ? [{ id: "cod" as const, title: "Cash on Delivery", desc: `Pay when your order arrives · ₹${COD_FEE} handling fee`, icons: [Banknote], badge: null as string | null }] : []),
+  ];
 
   const { register, handleSubmit, control, setValue, formState } = useForm<Values>({
     resolver: zodResolver(schema),
@@ -71,7 +76,7 @@ export function CheckoutView() {
   const delivery = useWatch({ control, name: "delivery" });
   const e = formState.errors;
 
-  const extra = (delivery === "priority" ? 149 : 0) + (payment === "cod" ? COD_FEE : 0);
+  const extra = (delivery === "priority" ? PRIORITY_FEE : 0) + (payment === "cod" ? COD_FEE : 0);
 
   const onSubmit = async (v: Values) => {
     const res = await placeOrder({ ...v, items, coupon: coupon?.code });
@@ -149,7 +154,7 @@ export function CheckoutView() {
             <div className="grid gap-3">
               {[
                 { id: "standard" as const, title: "Standard", desc: "Dispatch in 10–12 days · 3–5 days transit", price: "Included" },
-                { id: "priority" as const, title: "Priority dispatch", desc: "Moves your order to the front of the batch", price: "+ ₹149" },
+                { id: "priority" as const, title: "Priority dispatch", desc: "Moves your order to the front of the batch", price: `+ ₹${PRIORITY_FEE}` },
               ].map((d) => (
                 <button type="button" key={d.id} onClick={() => setValue("delivery", d.id)} aria-pressed={delivery === d.id} className={cn("flex items-center gap-4 border p-4 text-left transition-all duration-300", delivery === d.id ? "border-ink bg-paper" : "border-ink/15 hover:border-ink/40")}>
                   <span className={cn("flex size-5 shrink-0 items-center justify-center rounded-full border", delivery === d.id ? "border-ink" : "border-ink/30")}>
@@ -239,7 +244,7 @@ export function CheckoutView() {
               </ul>
               {extra > 0 && (
                 <div className="mt-5 space-y-1 border-t border-ink/10 pt-4 text-xs text-taupe">
-                  {delivery === "priority" && <p className="flex justify-between"><span>Priority dispatch</span><span>+ ₹149</span></p>}
+                  {delivery === "priority" && <p className="flex justify-between"><span>Priority dispatch</span><span>+ ₹{PRIORITY_FEE}</span></p>}
                   {payment === "cod" && <p className="flex justify-between"><span>COD handling</span><span>+ ₹{COD_FEE}</span></p>}
                 </div>
               )}

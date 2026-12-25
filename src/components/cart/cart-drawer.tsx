@@ -6,9 +6,9 @@ import Image from "next/image";
 import Link from "next/link";
 import { usePathname } from "next/navigation";
 import { useEffect } from "react";
-import { products } from "@/data/products";
 import { formatPrice } from "@/lib/format";
 import { computeTotals } from "@/lib/pricing";
+import { useCatalog, useSettings } from "@/cms/client/site-context";
 import { useEscape, useFocusTrap, useLockScroll } from "@/hooks/use-overlay";
 import { useCart } from "@/stores/cart";
 import { useUI } from "@/stores/ui";
@@ -21,7 +21,9 @@ export function CartDrawer() {
   const items = useCart((s) => s.items);
   const coupon = useCart((s) => s.coupon);
   const pathname = usePathname();
-  const totals = computeTotals(items, coupon);
+  const { products } = useCatalog();
+  const commerce = useSettings().commerce;
+  const totals = computeTotals(items, coupon, commerce);
   const close = () => setOpen(false);
 
   useEffect(() => setOpen(false), [pathname, setOpen]);

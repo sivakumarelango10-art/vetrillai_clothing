@@ -6,7 +6,7 @@ import Image from "next/image";
 import Link from "next/link";
 import { useState } from "react";
 import { toast } from "sonner";
-import { products } from "@/data/products";
+import { useCatalog } from "@/cms/client/site-context";
 import { cn } from "@/lib/utils";
 import { useCart } from "@/stores/cart";
 import { useUI } from "@/stores/ui";
@@ -77,6 +77,7 @@ export function WishlistView({ compact = false }: { compact?: boolean }) {
   const hydrated = useUI((s) => s.hydrated);
   const ids = useWishlist((s) => s.ids);
   const clear = useWishlist((s) => s.clear);
+  const { products } = useCatalog();
   const list = ids.map((id) => products.find((p) => p.id === id)).filter((p): p is Product => Boolean(p));
 
   if (!hydrated) {

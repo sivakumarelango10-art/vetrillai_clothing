@@ -5,14 +5,13 @@ import { ArrowDownRight, ArrowUpRight } from "lucide-react";
 import { useState } from "react";
 import { compactNumber, formatPrice } from "@/lib/format";
 import { cn } from "@/lib/utils";
-import { Counter } from "../motion/effects";
 
 export function AdminPageHeader({ title, description, actions }: { title: string; description?: string; actions?: React.ReactNode }) {
   return (
     <div className="mb-8 flex flex-wrap items-end justify-between gap-4">
       <div>
-        <h1 className="font-display text-4xl leading-none sm:text-[2.75rem]">{title}</h1>
-        {description && <p className="mt-2 text-sm text-taupe">{description}</p>}
+        <h1 className="text-2xl leading-tight font-semibold tracking-[-0.02em]">{title}</h1>
+        {description && <p className="mt-1.5 max-w-2xl text-sm text-taupe">{description}</p>}
       </div>
       {actions && <div className="flex flex-wrap gap-2">{actions}</div>}
     </div>
@@ -24,7 +23,7 @@ export function Panel({ title, action, children, className }: { title?: string; 
     <section className={cn("min-w-0 rounded-xl border border-ink/8 bg-ivory p-5 shadow-[0_1px_0_rgba(22,21,19,0.03)] sm:p-6", className)}>
       {(title || action) && (
         <div className="mb-5 flex items-center justify-between gap-3">
-          {title && <h2 className="font-display text-xl">{title}</h2>}
+          {title && <h2 className="text-base font-semibold">{title}</h2>}
           {action}
         </div>
       )}
@@ -33,25 +32,23 @@ export function Panel({ title, action, children, className }: { title?: string; 
   );
 }
 
-export function StatCard({ label, value, delta, money, icon: Icon, i = 0 }: { label: string; value: number; delta: number; money?: boolean; icon: React.ComponentType<{ className?: string }>; i?: number }) {
-  const up = delta >= 0;
+export function StatCard({ label, value, hint, delta, money, icon: Icon }: { label: string; value: number; hint?: string; /** % change vs last month */ delta?: number; money?: boolean; icon: React.ComponentType<{ className?: string }> }) {
+  const up = (delta ?? 0) >= 0;
   return (
-    <motion.div initial={{ opacity: 0, y: 20 }} animate={{ opacity: 1, y: 0 }} transition={{ delay: i * 0.08, duration: 0.6, ease: [0.22, 1, 0.36, 1] }} className="group relative overflow-hidden rounded-xl border border-ink/8 bg-ivory p-5 sm:p-6">
-      <div className="absolute -top-10 -right-10 size-32 rounded-full bg-beige/20 transition-transform duration-700 group-hover:scale-125" />
-      <div className="relative flex items-center justify-between">
-        <p className="text-xs tracking-wider text-taupe uppercase">{label}</p>
-        <span className="flex size-9 items-center justify-center rounded-lg bg-olive/10 text-olive">
-          <Icon className="size-4" />
-        </span>
+    <div className="rounded-xl border border-[#EAEAEA] bg-white p-5">
+      <div className="flex items-center justify-between text-[#666]">
+        <p className="text-sm">{label}</p>
+        <Icon className="size-4" />
       </div>
-      <p className="relative mt-4 font-display text-4xl leading-none">
-        <Counter value={value} format={money ? (n) => (n > 99999 ? `₹${compactNumber(n)}` : formatPrice(Math.round(n))) : undefined} />
-      </p>
-      <p className={cn("relative mt-3 inline-flex items-center gap-1 text-xs", up ? "text-olive" : "text-destructive")}>
-        {up ? <ArrowUpRight className="size-3.5" /> : <ArrowDownRight className="size-3.5" />}
-        {Math.abs(delta)}% <span className="text-taupe">vs last month</span>
-      </p>
-    </motion.div>
+      <p className="mt-3 text-2xl font-semibold tracking-[-0.02em] tabular-nums">{money ? formatPrice(value) : value.toLocaleString("en-IN")}</p>
+      {hint && <p className="mt-1.5 text-xs text-[#666]">{hint}</p>}
+      {delta !== undefined && (
+        <p className={cn("mt-1.5 inline-flex items-center gap-1 text-xs", up ? "text-[#111]" : "text-destructive")}>
+          {up ? <ArrowUpRight className="size-3.5" /> : <ArrowDownRight className="size-3.5" />}
+          {Math.abs(delta)}% <span className="text-[#666]">vs last month</span>
+        </p>
+      )}
+    </div>
   );
 }
 
@@ -92,7 +89,7 @@ export function RevenueChart({ data, height = 260 }: { data: { month: string; re
                 initial={{ y: H - pad.b, height: 0 }}
                 animate={{ y: y(d.revenue), height: H - pad.b - y(d.revenue) }}
                 transition={{ duration: 1, delay: i * 0.08, ease: [0.22, 1, 0.36, 1] }}
-                className={cn("transition-colors", hover === i ? "fill-olive" : "fill-beige")}
+                className={cn("transition-colors", hover === i ? "fill-[#111]" : "fill-[#D9D9D9]")}
               />
               <text x={pad.l + bw * i + bw / 2} y={H - 10} textAnchor="middle" className="fill-taupe text-[11px]">
                 {d.month}
@@ -100,9 +97,9 @@ export function RevenueChart({ data, height = 260 }: { data: { month: string; re
             </g>
           );
         })}
-        <motion.path d={line} fill="none" stroke="var(--color-clay)" strokeWidth={2} initial={{ pathLength: 0 }} animate={{ pathLength: 1 }} transition={{ duration: 1.6, delay: 0.4, ease: "easeInOut" }} />
+        <motion.path d={line} fill="none" stroke="#111" strokeWidth={2} initial={{ pathLength: 0 }} animate={{ pathLength: 1 }} transition={{ duration: 1.6, delay: 0.4, ease: "easeInOut" }} />
         {data.map((d, i) => (
-          <motion.circle key={d.month} cx={pad.l + bw * i + bw / 2} cy={yo(d.orders)} r={hover === i ? 5 : 3.5} fill="var(--color-ivory)" stroke="var(--color-clay)" strokeWidth={2} initial={{ opacity: 0 }} animate={{ opacity: 1 }} transition={{ delay: 1 + i * 0.08 }} />
+          <motion.circle key={d.month} cx={pad.l + bw * i + bw / 2} cy={yo(d.orders)} r={hover === i ? 5 : 3.5} fill="#fff" stroke="#111" strokeWidth={2} initial={{ opacity: 0 }} animate={{ opacity: 1 }} transition={{ delay: 1 + i * 0.08 }} />
         ))}
       </svg>
       {hover !== null && (
@@ -113,8 +110,8 @@ export function RevenueChart({ data, height = 260 }: { data: { month: string; re
         </div>
       )}
       <div className="mt-3 flex gap-5 text-xs text-taupe">
-        <span className="flex items-center gap-2"><span className="size-2.5 rounded-sm bg-beige" /> Revenue</span>
-        <span className="flex items-center gap-2"><span className="h-0.5 w-4 bg-clay" /> Orders</span>
+        <span className="flex items-center gap-2"><span className="size-2.5 rounded-sm bg-[#D9D9D9]" /> Revenue</span>
+        <span className="flex items-center gap-2"><span className="h-0.5 w-4 bg-[#111]" /> Orders</span>
       </div>
     </div>
   );
@@ -173,7 +170,7 @@ export function AdminButton({ variant = "primary", className, ...props }: React.
     <button
       className={cn(
         "inline-flex h-10 items-center justify-center gap-2 rounded-md px-4 text-sm font-medium transition-all active:scale-[0.98] disabled:opacity-50 [&_svg]:size-4",
-        variant === "primary" && "bg-ink text-ivory hover:bg-olive",
+        variant === "primary" && "bg-[#111] text-white hover:bg-black/80",
         variant === "outline" && "border border-ink/15 bg-ivory hover:border-ink/40",
         variant === "ghost" && "hover:bg-ink/5",
         variant === "danger" && "bg-destructive text-ivory hover:bg-destructive/90",

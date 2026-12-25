@@ -6,10 +6,9 @@ import Image from "next/image";
 import Link from "next/link";
 import { usePathname, useRouter } from "next/navigation";
 import { useEffect, useMemo, useRef, useState } from "react";
-import { products } from "@/data/products";
 import { formatPrice } from "@/lib/format";
-import { filterAndSortProducts } from "@/services/products";
-import { PRICE_BOUNDS } from "@/data/products";
+import { filterAndSortProducts, priceBounds } from "@/cms/catalog";
+import { useCatalog } from "@/cms/client/site-context";
 import { useEscape, useFocusTrap, useLockScroll } from "@/hooks/use-overlay";
 import { useUI } from "@/stores/ui";
 import { EASE } from "../motion/reveal";
@@ -32,6 +31,7 @@ export function SearchOverlay() {
 
 function SearchPanel({ onClose }: { onClose: () => void }) {
   const router = useRouter();
+  const { products } = useCatalog();
   const [q, setQ] = useState("");
   const inputRef = useRef<HTMLInputElement>(null);
   const trapRef = useFocusTrap<HTMLDivElement>(true);
@@ -41,8 +41,8 @@ function SearchPanel({ onClose }: { onClose: () => void }) {
     () =>
       q.trim().length < 2
         ? []
-        : filterAndSortProducts(products, { query: q, categories: [], sizes: [], colors: [], priceRange: PRICE_BOUNDS, availability: "all", sort: "popular" }).slice(0, 6),
-    [q],
+        : filterAndSortProducts(products, { query: q, categories: [], sizes: [], colors: [], priceRange: priceBounds(products), availability: "all", sort: "popular" }).slice(0, 6),
+    [q, products],
   );
 
   const submit = (e: React.FormEvent) => {

@@ -1,157 +1,387 @@
 "use client";
 
-import { AnimatePresence, motion } from "motion/react";
-import { BarChart3, Bell, Boxes, ExternalLink, FolderTree, LayoutDashboard, Menu, Package, Search, Settings, ShoppingCart, TicketPercent, Users, X } from "lucide-react";
+import {
+  BadgePercent, BookOpenText, Boxes, CalendarClock, ChartNoAxesColumn, CreditCard, ExternalLink, Eye, FileText, FolderTree, GalleryVertical, Globe, History, House, Images, LayoutDashboard, LayoutTemplate, LogOut, Megaphone, Menu, MessageSquareQuote, Palette, PanelBottom, PanelTop, Rocket, Search, Settings2, Share2, ShoppingCart, Store, Tag, Tags, TicketPercent, Truck, UserRound, Users, X,
+  type LucideIcon,
+} from "lucide-react";
 import Image from "next/image";
 import Link from "next/link";
-import { usePathname } from "next/navigation";
-import { useState } from "react";
-import { SITE } from "@/constants/site";
-import { useEscape, useFocusTrap, useLockScroll } from "@/hooks/use-overlay";
+import { usePathname, useRouter } from "next/navigation";
+import { useEffect, useRef, useState } from "react";
+import { logoutAction } from "@/cms/actions";
 import { cn } from "@/lib/utils";
-import { useAdmin } from "@/stores/admin";
+import { AdminButton } from "./admin-ui";
+import { useEditor } from "./cms/editor-store";
+import { AdminDialogContent, ConfirmDialog, formatDateTime } from "./cms/ui";
+import { Dialog, DialogDescription, DialogHeader, DialogTitle } from "@/components/ui/dialog";
 
-const NAV = [
-  { group: "Overview", items: [{ href: "/admin", label: "Dashboard", icon: LayoutDashboard }, { href: "/admin/analytics", label: "Analytics", icon: BarChart3 }] },
+interface NavEntry {
+  href: string;
+  label: string;
+  icon: LucideIcon;
+  /** Extra words the search box matches. */
+  words?: string;
+}
+
+const NAV: { title: string; items: NavEntry[] }[] = [
+  { title: "", items: [{ href: "/admin", label: "Dashboard", icon: LayoutDashboard }, { href: "/admin/analytics", label: "Analytics", icon: ChartNoAxesColumn, words: "revenue sales reports" }] },
   {
-    group: "Catalogue",
+    title: "Store management",
     items: [
-      { href: "/admin/products", label: "Products", icon: Package },
+      { href: "/admin/products", label: "Products", icon: Tag, words: "price images variants sku" },
+      { href: "/admin/badges", label: "Product badges", icon: Tags, words: "labels sale new low stock" },
       { href: "/admin/categories", label: "Categories", icon: FolderTree },
-      { href: "/admin/inventory", label: "Inventory", icon: Boxes },
-    ],
-  },
-  {
-    group: "Sales",
-    items: [
+      { href: "/admin/collections", label: "Collections", icon: GalleryVertical, words: "edits lookbook" },
+      { href: "/admin/inventory", label: "Inventory", icon: Boxes, words: "stock" },
       { href: "/admin/orders", label: "Orders", icon: ShoppingCart },
       { href: "/admin/customers", label: "Customers", icon: Users },
-      { href: "/admin/coupons", label: "Coupons", icon: TicketPercent },
     ],
   },
-  { group: "Store", items: [{ href: "/admin/settings", label: "Settings", icon: Settings }] },
+  {
+    title: "Website management",
+    items: [
+      { href: "/admin/website/homepage", label: "Homepage builder", icon: House, words: "hero sections banner" },
+      { href: "/admin/website/pages", label: "Page builder", icon: LayoutTemplate, words: "about contact landing campaign custom" },
+      { href: "/admin/website/header", label: "Header & navigation", icon: PanelTop, words: "logo menu mega dropdown" },
+      { href: "/admin/website/footer", label: "Footer editor", icon: PanelBottom, words: "links social copyright" },
+      { href: "/admin/website/design", label: "Design settings", icon: Palette, words: "colours fonts typography theme layout buttons" },
+      { href: "/admin/website/media", label: "Media library", icon: Images, words: "upload images video" },
+      { href: "/admin/website/preview", label: "Live preview", icon: Eye },
+      { href: "/admin/website/versions", label: "Version history", icon: History, words: "restore rollback audit log" },
+    ],
+  },
+  {
+    title: "Marketing",
+    items: [
+      { href: "/admin/marketing/campaigns", label: "Campaigns", icon: CalendarClock, words: "schedule sale promotion" },
+      { href: "/admin/marketing/coupons", label: "Coupons", icon: TicketPercent, words: "discount code" },
+      { href: "/admin/marketing/banners", label: "Promotional banners", icon: BadgePercent },
+      { href: "/admin/marketing/announcements", label: "Announcement bar", icon: Megaphone },
+    ],
+  },
+  {
+    title: "Content",
+    items: [
+      { href: "/admin/content/testimonials", label: "Testimonials", icon: MessageSquareQuote, words: "reviews quotes" },
+      { href: "/admin/content/social", label: "Social gallery", icon: Share2, words: "instagram" },
+      { href: "/admin/content/faq", label: "FAQ", icon: BookOpenText, words: "questions help" },
+      { href: "/admin/content/policies", label: "Policies", icon: FileText, words: "privacy terms shipping returns refund" },
+    ],
+  },
+  {
+    title: "Settings",
+    items: [
+      { href: "/admin/settings/store", label: "Store information", icon: Store, words: "email phone address whatsapp" },
+      { href: "/admin/settings/general", label: "General", icon: Settings2, words: "currency dispatch intro animation" },
+      { href: "/admin/settings/seo", label: "SEO", icon: Globe, words: "google title description social image" },
+      { href: "/admin/settings/shipping", label: "Shipping", icon: Truck, words: "delivery free fee" },
+      { href: "/admin/settings/payments", label: "Payments", icon: CreditCard, words: "razorpay cod upi" },
+      { href: "/admin/settings/account", label: "Account", icon: UserRound, words: "password role login" },
+    ],
+  },
 ];
 
-function SidebarContent({ onNavigate }: { onNavigate?: () => void }) {
+function SideNav({ onNavigate }: { onNavigate?: () => void }) {
   const pathname = usePathname();
-  const pending = useAdmin((s) => s.orders.filter((o) => o.status === "pending" || o.status === "confirmed").length);
+  const active = (href: string) => (href === "/admin" ? pathname === href : pathname === href || pathname.startsWith(`${href}/`));
   return (
-    <div className="flex h-full flex-col">
-      <Link href="/admin" onClick={onNavigate} className="flex items-center gap-3 px-6 py-6">
-        <Image src={SITE.logo.wordmarkTextLight} alt={SITE.name} width={856} height={134} className="h-6 w-auto" />
-        <span className="rounded-sm bg-beige/20 px-1.5 py-0.5 text-[11px] tracking-[0.2em] text-beige uppercase">Admin</span>
-      </Link>
-      <nav className="flex-1 space-y-7 overflow-y-auto px-3 py-2" aria-label="Admin">
-        {NAV.map((g) => (
-          <div key={g.group}>
-            <p className="mb-2 px-3 text-[11px] tracking-[0.22em] text-sidebar-foreground/40 uppercase">{g.group}</p>
-            <ul className="space-y-0.5">
-              {g.items.map((n) => {
-                const active = n.href === "/admin" ? pathname === "/admin" : pathname.startsWith(n.href);
-                return (
-                  <li key={n.href}>
-                    <Link href={n.href} onClick={onNavigate} aria-current={active ? "page" : undefined} className={cn("relative flex items-center gap-3 rounded-md px-3 py-2.5 text-sm transition-colors", active ? "text-ink" : "text-sidebar-foreground/70 hover:bg-sidebar-accent hover:text-sidebar-foreground")}>
-                      {active && <motion.span layoutId="admin-nav" className="absolute inset-0 rounded-md bg-beige" transition={{ type: "spring", stiffness: 400, damping: 35 }} />}
-                      <n.icon className="relative size-4" />
-                      <span className="relative flex-1">{n.label}</span>
-                      {n.href === "/admin/orders" && pending > 0 && <span className="relative rounded-full bg-clay px-1.5 text-[11px] text-ivory">{pending}</span>}
-                    </Link>
-                  </li>
-                );
-              })}
-            </ul>
-          </div>
-        ))}
-      </nav>
-      <div className="border-t border-sidebar-border p-4">
-        <Link href="/" className="flex items-center justify-between rounded-md px-3 py-2.5 text-sm text-sidebar-foreground/70 hover:bg-sidebar-accent hover:text-sidebar-foreground">
-          View storefront <ExternalLink className="size-3.5" />
-        </Link>
-        <div className="mt-3 flex items-center gap-3 px-3">
-          <span className="flex size-9 items-center justify-center rounded-full bg-olive text-xs text-ivory">VA</span>
-          <div className="text-xs">
-            <p className="text-sidebar-foreground">Vetrillai Admin</p>
-            <p className="text-sidebar-foreground/50">Owner · demo session</p>
-          </div>
+    <nav aria-label="Admin" className="flex-1 overflow-y-auto overscroll-contain px-3 pb-6">
+      {NAV.map((g) => (
+        <div key={g.title} className="mt-5 first:mt-1">
+          {g.title && <p className="px-3 pb-1.5 text-[11px] font-semibold text-[#767676]">{g.title}</p>}
+          <ul className="space-y-0.5">
+            {g.items.map(({ href, label, icon: Icon }) => (
+              <li key={href}>
+                <Link href={href} onClick={onNavigate} aria-current={active(href) ? "page" : undefined} className={cn("flex min-h-9 items-center gap-2.5 rounded-lg px-3 text-[13px] font-medium transition-colors", active(href) ? "bg-[#111] text-white" : "text-[#444] hover:bg-[#F2F2F2] hover:text-[#111]")}>
+                  <Icon className="size-4 shrink-0 stroke-[1.75]" /> {label}
+                </Link>
+              </li>
+            ))}
+          </ul>
         </div>
+      ))}
+    </nav>
+  );
+}
+
+function Brand() {
+  return (
+    <Link href="/admin" className="flex h-16 shrink-0 items-center gap-2.5 px-6">
+      <Image src="/assets/logo/vetrillai-leaf-square.png" alt="" width={28} height={28} className="rounded-md grayscale" />
+      <span className="text-sm font-semibold">
+        Vetrillai <span className="font-normal text-[#666]">Admin</span>
+      </span>
+    </Link>
+  );
+}
+
+function SideFooter() {
+  const session = useEditor((s) => s.session);
+  return (
+    <div className="border-t border-[#EAEAEA] p-3">
+      <a href="/api/preview?exit=1&path=/" target="_blank" rel="noreferrer" className="flex min-h-9 items-center gap-2.5 rounded-lg px-3 text-[13px] font-medium text-[#444] hover:bg-[#F2F2F2]">
+        <ExternalLink className="size-4" /> View live store
+      </a>
+      <div className="mt-1 flex items-center gap-2 px-3 py-1">
+        <div className="min-w-0 flex-1">
+          <p className="truncate text-xs font-medium">{session.sub}</p>
+          <p className="text-[11px] text-[#666] capitalize">{session.role}</p>
+        </div>
+        <form action={logoutAction}>
+          <button type="submit" className="inline-flex size-9 items-center justify-center rounded-md text-[#666] hover:bg-[#F2F2F2] hover:text-[#111]" aria-label="Sign out" title="Sign out">
+            <LogOut className="size-4" />
+          </button>
+        </form>
       </div>
     </div>
   );
 }
 
-export function AdminShell({ children }: { children: React.ReactNode }) {
+/** Jump to any admin screen or product. */
+function QuickSearch() {
+  const router = useRouter();
+  const products = useEditor((s) => s.content.catalog.products);
+  const [q, setQ] = useState("");
   const [open, setOpen] = useState(false);
-  const [notif, setNotif] = useState(false);
-  useLockScroll(open);
-  useEscape(open || notif, () => {
+  const [cursor, setCursor] = useState(0);
+  const box = useRef<HTMLDivElement>(null);
+  const term = q.trim().toLowerCase();
+  const results = !term
+    ? []
+    : [
+        ...NAV.flatMap((g) => g.items).filter((i) => `${i.label} ${i.words ?? ""}`.toLowerCase().includes(term)).map((i) => ({ href: i.href, label: i.label, hint: "Screen" })),
+        ...products.filter((p) => `${p.name} ${p.sku}`.toLowerCase().includes(term)).map((p) => ({ href: `/admin/products/${p.id}`, label: p.name, hint: "Product" })),
+      ].slice(0, 8);
+  const go = (href: string) => {
+    setQ("");
     setOpen(false);
-    setNotif(false);
-  });
-  const drawerRef = useFocusTrap<HTMLElement>(open);
-  const pathname = usePathname();
-  const products = useAdmin((s) => s.products);
-  const lowStock = products.filter((p) => p.stock < 10);
-  const [prevPath, setPrevPath] = useState(pathname);
-  if (prevPath !== pathname) {
-    setPrevPath(pathname);
-    setOpen(false);
-    setNotif(false);
-  }
-
+    router.push(href);
+  };
   return (
-    <div className="min-h-dvh bg-[#f4f1eb] lg:grid lg:grid-cols-[260px_1fr]">
-      <aside className="sticky top-0 hidden h-dvh bg-sidebar lg:block">
-        <SidebarContent />
+    <div ref={box} className="relative hidden w-full max-w-sm md:block" onBlur={(e) => !box.current?.contains(e.relatedTarget) && setOpen(false)}>
+      <Search className="absolute top-1/2 left-3 size-4 -translate-y-1/2 text-[#888]" />
+      <input
+        role="combobox"
+        aria-expanded={open && results.length > 0}
+        aria-controls="admin-search-results"
+        aria-label="Search screens and products"
+        placeholder="Search screens and products"
+        value={q}
+        onChange={(e) => {
+          setQ(e.target.value);
+          setCursor(0);
+          setOpen(true);
+        }}
+        onFocus={() => setOpen(true)}
+        onKeyDown={(e) => {
+          if (e.key === "Escape") setOpen(false);
+          if (e.key === "ArrowDown") setCursor((c) => Math.min(c + 1, results.length - 1));
+          if (e.key === "ArrowUp") setCursor((c) => Math.max(c - 1, 0));
+          if (e.key === "Enter" && results[cursor]) go(results[cursor].href);
+        }}
+        className="h-9 w-full rounded-lg border border-[#EAEAEA] bg-[#F7F7F7] pr-3 pl-9 text-sm outline-none focus:border-[#111] focus:bg-white"
+      />
+      {open && term && (
+        <ul id="admin-search-results" role="listbox" className="absolute inset-x-0 top-11 z-50 rounded-lg border border-[#EAEAEA] bg-white p-1 shadow-lg">
+          {results.length === 0 && <li className="px-3 py-2 text-sm text-[#666]">Nothing matches “{q}”.</li>}
+          {results.map((r, i) => (
+            <li key={r.href} role="option" aria-selected={i === cursor}>
+              <button type="button" tabIndex={-1} onMouseDown={(e) => e.preventDefault()} onClick={() => go(r.href)} className={cn("flex w-full items-center justify-between gap-3 rounded-md px-3 py-2 text-left text-sm", i === cursor && "bg-[#F2F2F2]")}>
+                <span className="truncate">{r.label}</span>
+                <span className="text-xs text-[#666]">{r.hint}</span>
+              </button>
+            </li>
+          ))}
+        </ul>
+      )}
+    </div>
+  );
+}
+
+function PublishDialog({ open, onClose }: { open: boolean; onClose: () => void }) {
+  const publish = useEditor((s) => s.publish);
+  const publishing = useEditor((s) => s.publishing || s.saving);
+  const dirty = useEditor((s) => s.dirty);
+  const published = useEditor((s) => s.snapshot.publishedMeta);
+  const [note, setNote] = useState("");
+  return (
+    <Dialog open={open} onOpenChange={(o) => !o && onClose()}>
+      <AdminDialogContent>
+        <DialogHeader>
+          <DialogTitle className="text-lg font-semibold">Publish to the live store?</DialogTitle>
+          <DialogDescription className="text-sm leading-relaxed text-[#666]">
+            Everything in the draft goes live for visitors right away: products, pages, design and settings.
+            {dirty && " Your unsaved edits are saved first."} The current version is kept in Version history, so you can go back.
+          </DialogDescription>
+        </DialogHeader>
+        <label className="block text-[13px] font-medium">
+          What changed? (optional)
+          <input value={note} onChange={(e) => setNote(e.target.value)} maxLength={200} placeholder="New hero image, Diwali banner" className="mt-1.5 h-10 w-full rounded-lg border border-[#EAEAEA] px-3 text-sm font-normal outline-none focus:border-[#111]" />
+        </label>
+        <p className="text-xs text-[#666]">{published ? `Last published ${formatDateTime(published.updatedAt)} by ${published.updatedBy}` : "This will be the first published version."}</p>
+        <div className="flex justify-end gap-2">
+          <AdminButton variant="outline" onClick={onClose}>
+            Cancel
+          </AdminButton>
+          <AdminButton
+            disabled={publishing}
+            onClick={async () => {
+              if (await publish(note)) setNote("");
+              onClose();
+            }}
+          >
+            <Rocket /> {publishing ? "Publishing…" : "Publish now"}
+          </AdminButton>
+        </div>
+      </AdminDialogContent>
+    </Dialog>
+  );
+}
+
+function PublishBar() {
+  const pathname = usePathname();
+  const pages = useEditor((s) => s.content.pages);
+  const { dirty, saving, issues } = { dirty: useEditor((s) => s.dirty), saving: useEditor((s) => s.saving), issues: useEditor((s) => s.issues) };
+  const pending = useEditor((s) => s.snapshot.hasUnpublishedChanges);
+  const hasPublished = useEditor((s) => s.snapshot.publishedMeta !== null);
+  const writable = useEditor((s) => s.snapshot.storage.writable);
+  const role = useEditor((s) => s.session.role);
+  const save = useEditor((s) => s.save);
+  const discard = useEditor((s) => s.discard);
+  const [publishing, setPublishing] = useState(false);
+  const [discarding, setDiscarding] = useState(false);
+
+  // Ctrl/Cmd + S saves the draft from anywhere in the admin.
+  useEffect(() => {
+    const onKey = (e: KeyboardEvent) => {
+      if ((e.ctrlKey || e.metaKey) && e.key.toLowerCase() === "s") {
+        e.preventDefault();
+        void save();
+      }
+    };
+    window.addEventListener("keydown", onKey);
+    return () => window.removeEventListener("keydown", onKey);
+  }, [save]);
+
+  const editedPage = pathname.startsWith("/admin/website/pages/") ? pages.find((p) => p.id === pathname.split("/").pop()) : undefined;
+  const previewPath = editedPage ? pagePath(editedPage) : "/";
+  const status = dirty ? "Unsaved changes" : pending ? (hasPublished ? "Draft saved, not published" : "Not published yet") : "Live store is up to date";
+  return (
+    <div className="flex items-center gap-1.5 sm:gap-2">
+      <span role="status" className="hidden items-center gap-2 text-xs text-[#666] xl:flex">
+        <span className={cn("size-2 rounded-full", dirty ? "bg-[#B54708]" : pending ? "border-2 border-[#111]" : "bg-[#111]")} />
+        {issues.length ? `${issues.length} to fix` : status}
+      </span>
+      {(dirty || (pending && hasPublished)) && (
+        <AdminButton variant="ghost" className="h-9 px-3 max-sm:hidden" onClick={() => setDiscarding(true)}>
+          Discard
+        </AdminButton>
+      )}
+      <AdminButton
+        variant="outline"
+        className="h-9 px-3"
+        aria-label="Preview the draft in a new tab"
+        onClick={async () => {
+          // Open first (inside the click) so pop-up blockers allow it, then load once the draft is saved.
+          const tab = window.open("about:blank", "_blank");
+          if (dirty && !(await save())) return tab?.close();
+          if (tab) tab.location.href = `/api/preview?path=${encodeURIComponent(previewPath)}`;
+        }}
+      >
+        <Eye /> <span className="max-lg:hidden">Preview</span>
+      </AdminButton>
+      <AdminButton variant="outline" className="h-9 px-3" disabled={!dirty || saving || !writable} onClick={() => void save()}>
+        {saving ? "Saving…" : "Save draft"}
+      </AdminButton>
+      <AdminButton className="h-9 px-3 sm:px-4" disabled={(!dirty && !pending) || role !== "owner" || !writable} title={role !== "owner" ? "Only the owner can publish" : undefined} onClick={() => setPublishing(true)}>
+        Publish
+      </AdminButton>
+      <PublishDialog open={publishing} onClose={() => setPublishing(false)} />
+      <ConfirmDialog
+        open={discarding}
+        onClose={() => setDiscarding(false)}
+        onConfirm={async () => {
+          await discard();
+          setDiscarding(false);
+        }}
+        title="Discard all draft changes?"
+        confirmLabel="Discard changes"
+        danger
+      >
+        The draft goes back to the last published version. {hasPublished ? "" : "Nothing has been published yet, so there is no version to return to. "}This can&apos;t be undone.
+      </ConfirmDialog>
+    </div>
+  );
+}
+
+export function pagePath(page: { slug: string; kind: string }) {
+  return page.kind === "home" ? "/" : page.kind === "about" || page.kind === "contact" ? `/${page.slug}` : `/p/${page.slug}`;
+}
+
+function StatusBanners() {
+  const issues = useEditor((s) => s.issues);
+  const storage = useEditor((s) => s.snapshot.storage);
+  return (
+    <>
+      {!storage.writable && <p className="border-b border-[#F0D9A8] bg-[#FFFAEB] px-4 py-2.5 text-sm text-[#6B4A00] sm:px-8">This deployment is read-only, so changes can&apos;t be saved. Connect Supabase (see the README) or edit on a writable server.</p>}
+      {issues.length > 0 && (
+        <div role="alert" className="border-b border-red-200 bg-red-50 px-4 py-3 text-sm text-[#B42318] sm:px-8">
+          <p className="font-semibold">Nothing was saved yet. Fix {issues.length === 1 ? "this" : "these"} first:</p>
+          <ul className="mt-1 list-disc space-y-0.5 pl-5">
+            {issues.map((i) => (
+              <li key={i}>{i}</li>
+            ))}
+          </ul>
+        </div>
+      )}
+    </>
+  );
+}
+
+export function AdminShell({ children }: { children: React.ReactNode }) {
+  const [menu, setMenu] = useState(false);
+  const pathname = usePathname();
+  // Builders use the full width beside the sidebar.
+  const wide = /^\/admin\/website\/(homepage|pages\/|header|footer|design|preview)/.test(pathname);
+  return (
+    <div className="min-h-dvh lg:grid lg:grid-cols-[248px_minmax(0,1fr)]">
+      <a href="#admin-main" className="sr-only focus:not-sr-only focus:fixed focus:top-3 focus:left-3 focus:z-[100] focus:rounded-md focus:bg-[#111] focus:px-4 focus:py-2 focus:text-white">
+        Skip to content
+      </a>
+      <aside className="sticky top-0 hidden h-dvh flex-col border-r border-[#EAEAEA] bg-white lg:flex">
+        <Brand />
+        <SideNav />
+        <SideFooter />
       </aside>
 
-      <AnimatePresence>
-        {open && (
-          <>
-            <motion.div className="fixed inset-0 z-50 bg-ink/50 lg:hidden" initial={{ opacity: 0 }} animate={{ opacity: 1 }} exit={{ opacity: 0 }} onClick={() => setOpen(false)} />
-            <motion.aside ref={drawerRef} role="dialog" aria-modal="true" aria-label="Admin menu" className="fixed inset-y-0 left-0 z-50 w-72 bg-sidebar lg:hidden" initial={{ x: "-100%" }} animate={{ x: 0 }} exit={{ x: "-100%" }} transition={{ duration: 0.5, ease: [0.76, 0, 0.24, 1] }}>
-              <button onClick={() => setOpen(false)} className="absolute top-3 right-2 inline-flex size-11 items-center justify-center text-sidebar-foreground" aria-label="Close menu">
-                <X className="size-5" />
-              </button>
-              <SidebarContent onNavigate={() => setOpen(false)} />
-            </motion.aside>
-          </>
-        )}
-      </AnimatePresence>
+      <Dialog open={menu} onOpenChange={setMenu}>
+        <AdminDialogContent showCloseButton={false} className="top-0 left-0 flex h-dvh w-[280px] max-w-[85vw] translate-x-0 translate-y-0 flex-col gap-0 rounded-none p-0 sm:max-w-[280px]">
+          <DialogTitle className="sr-only">Admin menu</DialogTitle>
+          <div className="flex items-center justify-between pr-3">
+            <Brand />
+            <button type="button" onClick={() => setMenu(false)} className="inline-flex size-10 items-center justify-center rounded-md hover:bg-[#F2F2F2]" aria-label="Close menu">
+              <X className="size-5" />
+            </button>
+          </div>
+          <SideNav onNavigate={() => setMenu(false)} />
+          <SideFooter />
+        </AdminDialogContent>
+      </Dialog>
 
-      <div className="flex min-w-0 flex-col">
-        <header className="sticky top-0 z-30 flex h-16 items-center gap-3 border-b border-ink/8 bg-[#f4f1eb]/85 px-4 backdrop-blur-lg sm:px-8">
-          <button onClick={() => setOpen(true)} className="inline-flex size-10 items-center justify-center rounded-md hover:bg-ink/5 lg:hidden" aria-label="Open admin menu">
+      <div className="flex min-h-dvh min-w-0 flex-col">
+        <header className="sticky top-0 z-40 flex h-16 items-center gap-2 border-b border-[#EAEAEA] bg-white px-3 sm:gap-4 sm:px-6">
+          <button type="button" onClick={() => setMenu(true)} className="inline-flex size-10 shrink-0 items-center justify-center rounded-md hover:bg-[#F2F2F2] lg:hidden" aria-label="Open menu">
             <Menu className="size-5" />
           </button>
-          <label className="flex h-10 max-w-md flex-1 items-center gap-2 rounded-md border border-ink/10 bg-ivory px-3 text-sm focus-within:border-ink/40">
-            <Search className="size-4 text-taupe" />
-            <input placeholder="Search orders, products, customers…" className="w-full bg-transparent outline-none placeholder:text-taupe" aria-label="Admin search" />
-          </label>
-          <div className="relative ml-auto">
-            <button onClick={() => setNotif((v) => !v)} className="relative inline-flex size-10 items-center justify-center rounded-md hover:bg-ink/5" aria-label="Notifications" aria-expanded={notif}>
-              <Bell className="size-5 stroke-[1.4]" />
-              {lowStock.length > 0 && <span className="absolute top-2 right-2 size-2 rounded-full bg-clay" />}
-            </button>
-            <AnimatePresence>
-              {notif && (
-                <motion.div initial={{ opacity: 0, y: -6, scale: 0.98 }} animate={{ opacity: 1, y: 0, scale: 1 }} exit={{ opacity: 0, y: -6 }} transition={{ duration: 0.2 }} className="absolute right-0 mt-2 w-80 origin-top-right rounded-lg border border-ink/10 bg-ivory p-2 shadow-xl">
-                  <p className="px-3 py-2 text-xs tracking-wider text-taupe uppercase">Alerts</p>
-                  {lowStock.length === 0 && <p className="px-3 py-4 text-sm text-taupe">All caught up.</p>}
-                  {lowStock.map((p) => (
-                    <Link key={p.id} href="/admin/inventory" className="flex items-center gap-3 rounded-md px-3 py-2 text-sm hover:bg-sand">
-                      <span className={cn("size-2 rounded-full", p.stock === 0 ? "bg-destructive" : "bg-clay")} />
-                      <span className="flex-1 truncate">{p.name}</span>
-                      <span className="text-xs text-taupe">{p.stock === 0 ? "Sold out" : `${p.stock} left`}</span>
-                    </Link>
-                  ))}
-                </motion.div>
-              )}
-            </AnimatePresence>
+          <QuickSearch />
+          <div className="ml-auto">
+            <PublishBar />
           </div>
         </header>
-        <motion.main key={pathname} initial={{ opacity: 0, y: 12 }} animate={{ opacity: 1, y: 0 }} transition={{ duration: 0.5, ease: [0.22, 1, 0.36, 1] }} className="min-w-0 flex-1 p-4 sm:p-8">
+        <StatusBanners />
+        <main id="admin-main" className={cn("w-full flex-1", wide ? "p-3 sm:p-4" : "mx-auto max-w-[1320px] px-4 py-6 sm:px-8 sm:py-8")}>
           {children}
-        </motion.main>
+        </main>
       </div>
     </div>
   );

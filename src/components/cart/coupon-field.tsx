@@ -4,7 +4,7 @@ import { AnimatePresence, motion } from "motion/react";
 import { Loader2, Tag, X } from "lucide-react";
 import { useState } from "react";
 import { toast } from "sonner";
-import { validateCoupon } from "@/services/commerce";
+import { validateCouponAction } from "@/cms/public-actions";
 import { useCart } from "@/stores/cart";
 
 export function CouponField({ subtotal }: { subtotal: number }) {
@@ -19,7 +19,7 @@ export function CouponField({ subtotal }: { subtotal: number }) {
     e.preventDefault();
     if (!code.trim()) return setError("Enter a code");
     setLoading(true);
-    const res = await validateCoupon(code, subtotal);
+    const res = await validateCouponAction(code, subtotal);
     setLoading(false);
     if (!res.ok) return setError(res.error);
     apply(res.coupon);
@@ -68,7 +68,7 @@ export function CouponField({ subtotal }: { subtotal: number }) {
                 </motion.p>
               )}
             </AnimatePresence>
-            <p className="mt-2 text-[11px] text-taupe">Try WELCOME10, FREESHIP or VETRILLAI500 (min ₹4,999).</p>
+            
           </motion.form>
         )}
       </AnimatePresence>

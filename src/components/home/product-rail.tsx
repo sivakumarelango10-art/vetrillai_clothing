@@ -9,7 +9,8 @@ import { ProductCard } from "../product/product-card";
 import { LuxeLink } from "../shared/luxe-button";
 
 /** Horizontal product carousel with snap + arrow controls. */
-export function ProductRail({ eyebrow, title, products, href, linkLabel = "View all" }: { eyebrow: string; title: React.ReactNode; products: Product[]; href: string; linkLabel?: string }) {
+export function ProductRail({ eyebrow, title, products, href, linkLabel = "View all", columns = 4, bare = false }: { eyebrow: string; title: React.ReactNode; products: Product[]; href: string; linkLabel?: string; columns?: 3 | 4; bare?: boolean }) {
+  const Wrapper = bare ? "div" : "section";
   const track = useRef<HTMLDivElement>(null);
   const scroll = (dir: 1 | -1) => {
     const el = track.current;
@@ -17,11 +18,11 @@ export function ProductRail({ eyebrow, title, products, href, linkLabel = "View 
     el.scrollBy({ left: dir * el.clientWidth * 0.8, behavior: "smooth" });
   };
   return (
-    <section className="py-20 lg:py-28">
+    <Wrapper className={bare ? undefined : "py-20 lg:py-28"}>
       <div className="container-luxe">
         <div className="mb-10 flex items-end justify-between gap-6">
           <Reveal>
-            <p className="eyebrow text-olive">{eyebrow}</p>
+            {eyebrow && <p className="eyebrow text-olive">{eyebrow}</p>}
             <h2 className="display-md mt-3">{title}</h2>
           </Reveal>
           <div className="flex items-center gap-3">
@@ -43,7 +44,7 @@ export function ProductRail({ eyebrow, title, products, href, linkLabel = "View 
         {products.map((p, i) => (
           <motion.div
             key={p.id}
-            className="w-[66vw] shrink-0 snap-start sm:w-[40vw] md:w-[30vw] lg:w-[calc((100%-3*1.25rem)/4)]"
+            className={columns === 3 ? "w-[66vw] shrink-0 snap-start sm:w-[40vw] md:w-[30vw] lg:w-[calc((100%-2*1.25rem)/3)]" : "w-[66vw] shrink-0 snap-start sm:w-[40vw] md:w-[30vw] lg:w-[calc((100%-3*1.25rem)/4)]"}
             initial={{ opacity: 0, x: 60 }}
             whileInView={{ opacity: 1, x: 0 }}
             viewport={{ once: true, amount: 0.2 }}
@@ -58,6 +59,6 @@ export function ProductRail({ eyebrow, title, products, href, linkLabel = "View 
           {linkLabel}
         </LuxeLink>
       </div>
-    </section>
+    </Wrapper>
   );
 }

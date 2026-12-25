@@ -1,13 +1,8 @@
-import type { Metadata } from "next";
-import { LegalPage } from "@/components/shared/page-header";
-import { terms } from "@/data/legal";
+import { policyMetadata } from "@/cms/policy-metadata";
+import { PolicyView } from "@/components/cms/policy-page";
 
-export const metadata: Metadata = {
-  title: "Terms & Conditions",
-  description: "The terms that apply when you browse and shop at Vetrillai Clothing.",
-  alternates: { canonical: "/terms" },
-};
+export const generateMetadata = () => policyMetadata("terms");
 
 export default function Page() {
-  return <LegalPage eyebrow="Legal" title="Terms & Conditions" updated="15 December 2026" sections={terms} />;
+  return <PolicyView policy="terms" />;
 }

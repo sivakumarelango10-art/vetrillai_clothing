@@ -1,10 +1,18 @@
 /* ------------------------------------------------------------------
-   Domain types — shaped to map 1:1 onto future Supabase tables.
+   Domain types. Catalogue types now come from the CMS schema
+   (src/cms/schema) so admin edits and the storefront share one shape.
 ------------------------------------------------------------------- */
+import type { z } from "zod";
+import type { categorySchema, CmsProduct, collectionSchema } from "@/cms/schema";
+
+export type Product = CmsProduct;
+export type Category = z.infer<typeof categorySchema>;
+export type Collection = z.infer<typeof collectionSchema>;
+export type { ProductFilters, SortOption } from "@/cms/catalog";
 
 export type Size = "XS" | "S" | "M" | "L" | "XL" | "XXL";
 
-export type CategorySlug = "three-piece-sets" | "co-ord-sets" | "maxi-dresses" | "kurtis";
+export type CategorySlug = string;
 
 export type StockStatus = "in_stock" | "low_stock" | "out_of_stock";
 
@@ -21,7 +29,8 @@ export interface ProductColor {
   hex: string;
 }
 
-export interface Product {
+/** Shape of the original hardcoded seed data (see src/data/products.ts). */
+export interface SeedProduct {
   id: string;
   slug: string;
   name: string;
@@ -53,14 +62,14 @@ export interface Product {
   instagramUrl?: string;
 }
 
-export interface Category {
+export interface SeedCategory {
   slug: CategorySlug;
   name: string;
   tagline: string;
   image: string;
 }
 
-export interface Collection {
+export interface SeedCollection {
   slug: string;
   name: string;
   description: string;
@@ -181,14 +190,5 @@ export interface UserProfile {
   birthday?: string;
 }
 
-export type SortOption = "featured" | "newest" | "price-asc" | "price-desc" | "popular";
 
-export interface ProductFilters {
-  query: string;
-  categories: CategorySlug[];
-  sizes: Size[];
-  colors: string[];
-  priceRange: [number, number];
-  availability: "all" | "in_stock";
-  sort: SortOption;
-}
+

@@ -15,7 +15,7 @@ export function CollectionHero({ collection, count }: { collection: Collection; 
   return (
     <section ref={ref} className="relative h-[78svh] min-h-[520px] overflow-hidden bg-ink text-ivory md:h-[72svh]">
       <motion.div className="absolute inset-0" style={reduce ? undefined : { y }} initial={{ scale: 1.15 }} animate={{ scale: 1 }} transition={{ duration: 2.2, ease: EASE }}>
-        <ArtDirectedImage mobile={collection.portrait} desktop={collection.banner} alt={collection.name} priority />
+        {(collection.portrait || collection.banner || collection.image) && <ArtDirectedImage mobile={collection.portrait || collection.banner || collection.image} desktop={collection.banner || collection.portrait || collection.image} alt={collection.name} priority />}
       </motion.div>
       <div className="absolute inset-0 bg-gradient-to-t from-ink/80 via-ink/30 to-ink/10" />
       <motion.div style={reduce ? undefined : { opacity }} className="container-luxe relative flex h-full flex-col justify-end pb-14">

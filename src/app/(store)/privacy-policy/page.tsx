@@ -1,13 +1,8 @@
-import type { Metadata } from "next";
-import { LegalPage } from "@/components/shared/page-header";
-import { privacyPolicy } from "@/data/legal";
+import { policyMetadata } from "@/cms/policy-metadata";
+import { PolicyView } from "@/components/cms/policy-page";
 
-export const metadata: Metadata = {
-  title: "Privacy Policy",
-  description: "How Vetrillai Clothing collects, uses and protects your personal information.",
-  alternates: { canonical: "/privacy-policy" },
-};
+export const generateMetadata = () => policyMetadata("privacy-policy");
 
 export default function Page() {
-  return <LegalPage eyebrow="Legal" title="Privacy Policy" updated="15 December 2026" sections={privacyPolicy} />;
+  return <PolicyView policy="privacy-policy" />;
 }

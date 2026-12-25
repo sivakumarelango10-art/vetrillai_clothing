@@ -3,7 +3,7 @@
 import { AnimatePresence, motion } from "motion/react";
 import { ArrowLeft, Lock, ShoppingBag } from "lucide-react";
 import Link from "next/link";
-import { products } from "@/data/products";
+import { useCatalog, useSettings } from "@/cms/client/site-context";
 import { formatPrice } from "@/lib/format";
 import { computeTotals } from "@/lib/pricing";
 import { useCart } from "@/stores/cart";
@@ -16,7 +16,7 @@ import { CouponField } from "./coupon-field";
 export function OrderSummary({ cta = true }: { cta?: boolean }) {
   const items = useCart((s) => s.items);
   const coupon = useCart((s) => s.coupon);
-  const t = computeTotals(items, coupon);
+  const t = computeTotals(items, coupon, useSettings().commerce);
   return (
     <div className="bg-paper p-6 sm:p-8">
       <h2 className="font-display text-2xl">Order summary</h2>
@@ -77,6 +77,7 @@ export function CartPageView() {
   const hydrated = useUI((s) => s.hydrated);
   const items = useCart((s) => s.items);
   const clear = useCart((s) => s.clear);
+  const { products } = useCatalog();
   const suggestions = products.filter((p) => !items.some((i) => i.productId === p.id) && p.stockStatus !== "out_of_stock").slice(0, 8);
 
   if (!hydrated) {

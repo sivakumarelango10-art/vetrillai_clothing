@@ -1,12 +1,12 @@
 import type { Metadata } from "next";
-import { AdminShell } from "@/components/admin/admin-shell";
 
 export const metadata: Metadata = {
   title: { default: "Admin", template: "%s · Vetrillai Admin" },
   robots: { index: false, follow: false },
 };
 
-/* NOTE: No authorization yet. Protect /admin with Supabase Auth + an admin role (proxy.ts) in the next phase. */
-export default function AdminLayout({ children }: { children: React.ReactNode }) {
-  return <AdminShell>{children}</AdminShell>;
+/* The admin keeps its own fixed white & black palette (.admin-theme),
+   independent of the storefront theme edited in Design Settings. */
+export default function AdminRootLayout({ children }: { children: React.ReactNode }) {
+  return <div className="admin-theme min-h-dvh">{children}</div>;
 }

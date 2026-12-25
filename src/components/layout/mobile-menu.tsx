@@ -6,8 +6,7 @@ import Image from "next/image";
 import Link from "next/link";
 import { usePathname, useRouter } from "next/navigation";
 import { useEffect, useState } from "react";
-import { SITE } from "@/constants/site";
-import { categories } from "@/data/products";
+import { useSite } from "@/cms/client/site-context";
 import { useEscape, useFocusTrap, useLockScroll } from "@/hooks/use-overlay";
 import { useCart } from "@/stores/cart";
 import { useAuth, useUI } from "@/stores/ui";
@@ -16,16 +15,14 @@ import { EASE } from "../motion/reveal";
 import { Instagram } from "../shared/icons";
 import { Logo } from "./logo";
 
-const PRIMARY = [
-  { label: "New In", href: "/shop?sort=newest" },
-  { label: "Shop All", href: "/shop" },
-  { label: "Best Sellers", href: "/shop?sort=popular" },
-  { label: "Collections", href: "/collections/the-kalamkari-edit" },
-  { label: "Our Story", href: "/about" },
-];
-
 /** Left navigation drawer for phones and tablets (hidden from xl up). */
 export function MobileMenu() {
+  const site = useSite();
+  const primary = site.header.navigation
+    .filter((n) => n.visible)
+    .flatMap((n) => [{ label: n.label, href: n.href || "/shop" }, ...(n.type === "link" ? [] : n.children.filter((c) => c.visible).map((c) => ({ label: c.label, href: c.href })))])
+    .filter((l, i, arr) => arr.findIndex((x) => x.href === l.href) === i)
+    .slice(0, 9);
   const open = useUI((s) => s.menuOpen);
   const setOpen = useUI((s) => s.setMenuOpen);
   const setCartOpen = useUI((s) => s.setCartOpen);
@@ -70,23 +67,25 @@ export function MobileMenu() {
             onDragEnd={(_, info) => info.offset.x < -90 && setOpen(false)}
           >
             <div className="flex h-[var(--header-h)] shrink-0 items-center justify-between border-b border-ink/8 pr-2 pl-5">
-              <Logo className="h-5" />
+              <Logo src={site.header.mobileLogo || site.header.logo} alt={site.header.logoAlt} width={site.header.logoWidthMobile} />
               <button data-autofocus onClick={() => setOpen(false)} aria-label="Close menu" className="inline-flex size-11 items-center justify-center rounded-full hover:bg-ink/5">
                 <X className="size-5 stroke-[1.5]" />
               </button>
             </div>
 
             <div className="flex-1 overflow-y-auto overscroll-contain" onPointerDownCapture={(e) => e.stopPropagation()}>
+              {site.header.mobileMenu.showSearch && (
               <form onSubmit={search} role="search" className="px-5 pt-5">
                 <label className="flex h-12 items-center gap-3 border border-ink/15 bg-paper px-4 focus-within:border-ink">
                   <Search className="size-4 shrink-0 text-taupe" />
                   <input value={q} onChange={(e) => setQ(e.target.value)} type="search" enterKeyHint="search" placeholder="Search kurtis, maxis, sets…" aria-label="Search products" className="w-full bg-transparent text-base outline-none placeholder:text-taupe" />
                 </label>
               </form>
+              )}
 
               <nav aria-label="Mobile" className="px-5 pt-4">
                 <ul>
-                  {PRIMARY.map((l, i) => (
+                  {primary.map((l, i) => (
                     <motion.li key={l.href} initial={{ opacity: 0, x: -16 }} animate={{ opacity: 1, x: 0 }} transition={{ delay: 0.08 + i * 0.04, duration: 0.45, ease: EASE }} className="border-b border-ink/8">
                       <Link href={l.href} className="flex min-h-14 items-center justify-between font-display text-[1.65rem] leading-none text-ink active:text-olive">
                         {l.label}
@@ -97,10 +96,11 @@ export function MobileMenu() {
                 </ul>
               </nav>
 
+              {site.header.mobileMenu.showCategories && (
               <motion.section initial={{ opacity: 0 }} animate={{ opacity: 1 }} transition={{ delay: 0.25 }} className="pt-7" aria-label="Shop by category">
                 <p className="eyebrow px-5 text-taupe">Shop by category</p>
                 <div className="no-scrollbar mt-3 flex snap-x gap-3 overflow-x-auto scroll-pl-5 px-5 pb-1">
-                  {categories.map((c) => (
+                  {site.catalog.categories.map((c) => (
                     <Link key={c.slug} href={`/shop?category=${c.slug}`} className="w-32 shrink-0 snap-start">
                       <div className="relative aspect-[3/4] overflow-hidden bg-sand">
                         <Image src={c.image} alt="" fill sizes="128px" className="object-cover object-top" />
@@ -110,6 +110,7 @@ export function MobileMenu() {
                   ))}
                 </div>
               </motion.section>
+              )}
 
               <motion.ul initial={{ opacity: 0 }} animate={{ opacity: 1 }} transition={{ delay: 0.3 }} className="mt-7 border-t border-ink/8 px-5">
                 <li>
@@ -141,8 +142,8 @@ export function MobileMenu() {
             </div>
 
             <div className="flex shrink-0 items-center justify-between border-t border-ink/8 px-5 py-4 pb-[max(1rem,env(safe-area-inset-bottom))]">
-              <p className="font-display text-lg text-olive italic">{SITE.tagline}</p>
-              <a href={SITE.instagram} target="_blank" rel="noreferrer" aria-label="Vetrillai on Instagram" className="inline-flex size-11 items-center justify-center rounded-full border border-ink/12">
+              <p className="font-display text-lg text-olive italic">{site.header.mobileMenu.tagline}</p>
+              <a href={site.settings.store.instagram} target="_blank" rel="noreferrer" aria-label="Vetrillai on Instagram" className="inline-flex size-11 items-center justify-center rounded-full border border-ink/12">
                 <Instagram className="size-[18px]" />
               </a>
             </div>

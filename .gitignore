@@ -46,3 +46,7 @@ next-env.d.ts
 
 .vercel
 .env*
+
+# CMS activity log and order data (may hold personal details)
+/content/audit.json
+/content/data/

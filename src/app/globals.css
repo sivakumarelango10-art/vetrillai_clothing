@@ -8,9 +8,10 @@
    VETRILLAI — design tokens
    Ivory paper, deep ink, warm sand and the olive green of the logo.
 ------------------------------------------------------------------- */
-@theme inline {
-  --color-background: var(--background);
-  --color-foreground: var(--foreground);
+/* Brand tokens are emitted as CSS variables (non-inline @theme) so the
+   storefront theme set in the admin can override them at runtime on
+   .store-theme, while .admin-theme pins its own fixed white/black palette. */
+@theme {
   --font-sans: var(--font-manrope);
   --font-display: var(--font-cormorant);
   --font-heading: var(--font-cormorant);
@@ -26,6 +27,11 @@
   --color-olive: #3b4426;
   --color-olive-light: #5d6a3f;
   --color-clay: #a4643f;
+}
+
+@theme inline {
+  --color-background: var(--background);
+  --color-foreground: var(--foreground);
 
   --color-sidebar-ring: var(--sidebar-ring);
   --color-sidebar-border: var(--sidebar-border);
@@ -124,10 +130,33 @@
   --sidebar-border: #2c2a26;
   --sidebar-ring: #c8b595;
 
-  --header-h: 3.75rem;
+  --header-h: var(--header-h-mobile);
+  /* Storefront theme variables (overridden by the CMS theme on .store-theme). */
+  --header-h-mobile: 3.75rem;
+  --header-h-desktop: 4.5rem;
+  --container-max: 1520px;
+  --heading-weight: 500;
+  --heading-scale: 1;
+  --heading-tracking: -0.015em;
+  --body-size: 15px;
+  --body-leading: 1.65;
+  --nav-tracking: 0.14em;
+  --btn-tracking: 0.14em;
+  --btn-transform: uppercase;
+  --btn-radius: 0px;
+  --btn-bg: var(--color-ink);
+  --btn-fg: var(--color-ivory);
+  --font-nav: var(--font-sans);
+  --font-product: var(--font-display);
+  --font-button: var(--font-sans);
+  --heading-color: inherit;
+  --card-aspect: 3 / 4;
+  --section-scale: 1;
+  --footer-bg: var(--color-ink);
+  --footer-fg: var(--color-ivory);
 }
 @media (min-width: 1024px) {
-  :root { --header-h: 4.5rem; }
+  :root, .store-theme { --header-h: var(--header-h-desktop); }
 }
 
 @layer base {
@@ -151,8 +180,8 @@
   }
   h1, h2, h3, h4 {
     @apply font-display;
-    font-weight: 500;
-    letter-spacing: -0.015em;
+    font-weight: var(--heading-weight);
+    letter-spacing: var(--heading-tracking);
     text-wrap: balance;
   }
   p { text-wrap: pretty; }
@@ -172,7 +201,7 @@
 
 @layer components {
   .container-luxe {
-    @apply mx-auto w-full max-w-[1520px] px-4 min-[375px]:px-5 sm:px-8 lg:px-12;
+    @apply mx-auto w-full max-w-[var(--container-max)] px-4 min-[375px]:px-5 sm:px-8 lg:px-12;
   }
   /* ---------------- Typography system ----------------
      Display & headings: Cormorant Garamond 500 (editorial serif)
@@ -182,40 +211,50 @@
     @apply font-sans text-[11px] font-semibold tracking-[0.18em] uppercase;
   }
   .display-xl {
-    @apply font-display font-medium;
-    font-size: clamp(2.85rem, 9vw + 0.75rem, 8.25rem);
+    @apply font-display;
+    font-weight: var(--heading-weight);
+    font-size: calc(clamp(2.85rem, 9vw + 0.75rem, 8.25rem) * var(--heading-scale));
     line-height: 0.94;
-    letter-spacing: -0.025em;
+    letter-spacing: calc(var(--heading-tracking) - 0.01em);
   }
   .display-lg {
-    @apply font-display font-medium;
-    font-size: clamp(2.35rem, 4.5vw + 1.2rem, 4.75rem);
+    @apply font-display;
+    font-weight: var(--heading-weight);
+    font-size: calc(clamp(2.35rem, 4.5vw + 1.2rem, 4.75rem) * var(--heading-scale));
     line-height: 1.02;
-    letter-spacing: -0.02em;
+    letter-spacing: calc(var(--heading-tracking) - 0.005em);
   }
   .display-md {
-    @apply font-display font-medium;
-    font-size: clamp(2rem, 2.6vw + 1.25rem, 3.25rem);
+    @apply font-display;
+    font-weight: var(--heading-weight);
+    font-size: calc(clamp(2rem, 2.6vw + 1.25rem, 3.25rem) * var(--heading-scale));
     line-height: 1.06;
-    letter-spacing: -0.015em;
+    letter-spacing: var(--heading-tracking);
   }
   .heading-sm {
-    @apply font-display text-[1.6rem] leading-tight font-medium;
+    @apply font-display text-[1.6rem] leading-tight;
+    font-weight: var(--heading-weight);
   }
   .body-lg {
-    @apply text-[16px] leading-[1.7] sm:text-[17px];
+    font-size: calc(var(--body-size) + 1.5px);
+    line-height: var(--body-leading);
   }
   .body-md {
-    @apply text-[15px] leading-[1.65];
+    font-size: var(--body-size);
+    line-height: var(--body-leading);
   }
   .caption {
     @apply text-[12px] leading-snug;
   }
   .nav-link {
-    @apply font-sans text-[12px] font-semibold tracking-[0.14em] uppercase;
+    @apply text-[12px] font-semibold uppercase;
+    font-family: var(--font-nav);
+    letter-spacing: var(--nav-tracking);
   }
   .product-name {
-    @apply font-display text-[1.18rem] leading-[1.2] font-medium sm:text-[1.3rem];
+    @apply text-[1.18rem] leading-[1.2] sm:text-[1.3rem];
+    font-family: var(--font-product);
+    font-weight: var(--heading-weight);
   }
   .price {
     @apply font-sans font-semibold tabular-nums;
@@ -279,4 +318,75 @@
 /* Art-directed images: switch focal point with the source breakpoint. */
 @media (min-width: 768px) {
   img[data-art-directed] { object-position: var(--ad-pos-desktop) !important; }
+}
+
+
+/* ------------------------------------------------------------------
+   Storefront theme scope
+------------------------------------------------------------------- */
+.store-theme {
+  background: var(--color-ivory);
+  color: var(--color-ink);
+  font-family: var(--font-sans);
+  font-size: var(--body-size);
+  --header-h: var(--header-h-mobile);
+}
+@media (min-width: 1024px) {
+  .store-theme { --header-h: var(--header-h-desktop); }
+}
+.store-theme [data-tone="light"] :where(h1, h2, h3) { color: var(--heading-color); }
+
+/* ------------------------------------------------------------------
+   Admin theme — fixed white & black, independent of the storefront.
+------------------------------------------------------------------- */
+.admin-theme {
+  --color-ivory: #ffffff;
+  --color-paper: #ffffff;
+  --color-sand: #f2f2f2;
+  --color-linen: #eaeaea;
+  --color-beige: #eaeaea;
+  --color-taupe: #666666;
+  --color-ink: #111111;
+  --color-olive: #000000;
+  --color-olive-light: #333333;
+  --color-clay: #b42318;
+  --border: #eaeaea;
+  --input: #eaeaea;
+  --ring: #111111;
+  --popover: #ffffff;
+  --popover-foreground: #111111;
+  --font-display: var(--font-manrope);
+  --font-heading: var(--font-manrope);
+  --heading-weight: 600;
+  --heading-tracking: -0.02em;
+  --admin-bg: #f7f7f7;
+  --admin-card: #ffffff;
+  --admin-text: #111111;
+  --admin-muted: #666666;
+  --admin-border: #eaeaea;
+  --admin-muted-bg: #f2f2f2;
+  background: var(--admin-bg);
+  color: var(--admin-text);
+  font-family: var(--font-manrope);
+}
+.admin-theme ::selection { background: #111111; color: #ffffff; }
+
+/* CMS section spacing (set per section; scaled by the theme's spacing preset). */
+.sec-pad {
+  padding-block: calc(var(--pad-m, 4rem) * var(--section-scale, 1));
+}
+@media (min-width: 1024px) {
+  .sec-pad { padding-block: calc(var(--pad-d, 6rem) * var(--section-scale, 1)); }
+}
+/* Optional minimum height; content is centred vertically. */
+.sec-tall { display: flex; flex-direction: column; justify-content: center; min-height: var(--mh-m, 0px); }
+@media (min-width: 1024px) { .sec-tall { min-height: var(--mh-d, 0px); } }
+/* Optional heading size for one section, relative to the theme's scale. */
+.sec-type { --heading-scale: calc(var(--theme-heading-scale, 1) * var(--sec-type-m, 1)); }
+@media (min-width: 1024px) { .sec-type { --heading-scale: calc(var(--theme-heading-scale, 1) * var(--sec-type-d, 1)); } }
+.sec-heading {
+  font-size: calc(var(--hs-m) * var(--heading-scale, 1));
+}
+@media (min-width: 1024px) {
+  .sec-heading { font-size: calc(var(--hs-d) * var(--heading-scale, 1)); }
 }

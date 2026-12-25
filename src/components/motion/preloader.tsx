@@ -3,7 +3,7 @@
 import { AnimatePresence, motion } from "motion/react";
 import Image from "next/image";
 import { useEffect, useState } from "react";
-import { SITE } from "@/constants/site";
+import { useSite } from "@/cms/client/site-context";
 import { EASE } from "./reveal";
 
 /**
@@ -11,6 +11,7 @@ import { EASE } from "./reveal";
  * An inline script (see IntroGate) hides it instantly on later page loads.
  */
 export function Preloader() {
+  const site = useSite();
   const [show, setShow] = useState(true);
 
   useEffect(() => {
@@ -45,11 +46,11 @@ export function Preloader() {
               transition={{ duration: 1.2, ease: EASE }}
               className="relative size-28 sm:size-32"
             >
-              <Image src={SITE.logo.leaf} alt="" fill sizes="128px" className="rounded-full object-cover mix-blend-multiply" priority />
+              <Image src="/assets/logo/vetrillai-leaf-square.png" alt="" fill sizes="128px" className="rounded-full object-cover mix-blend-multiply" priority />
             </motion.div>
             <div className="mt-6 overflow-hidden">
               <motion.div initial={{ y: "100%" }} animate={{ y: 0 }} transition={{ duration: 1, delay: 0.35, ease: EASE }}>
-                <Image src={SITE.logo.wordmark} alt="Vetrillai Clothing" width={260} height={61} className="h-auto w-52 sm:w-64" priority />
+                <Image src={site.header.logo} alt={site.header.logoAlt} width={520} height={84} className="h-auto w-52 sm:w-64" priority />
               </motion.div>
             </div>
             <motion.div
@@ -64,7 +65,7 @@ export function Preloader() {
               animate={{ opacity: 1, letterSpacing: "0.32em" }}
               transition={{ duration: 1.4, delay: 0.6, ease: EASE }}
             >
-              {SITE.tagline}
+              {site.settings.store.tagline}
             </motion.p>
           </div>
         </motion.div>

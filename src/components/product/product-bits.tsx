@@ -3,7 +3,9 @@
 import { AnimatePresence, motion } from "motion/react";
 import { Heart } from "lucide-react";
 import { toast } from "sonner";
-import { discountPercent, formatPrice } from "@/lib/format";
+import { formatPrice } from "@/lib/format";
+import { discountPercent, lowStockBadge, resolveBadges } from "@/cms/catalog";
+import { useBadges, useSettings } from "@/cms/client/site-context";
 import { cn } from "@/lib/utils";
 import { useUI } from "@/stores/ui";
 import { useWishlist } from "@/stores/wishlist";
@@ -40,42 +42,41 @@ export function Price({ price, salePrice, className, size = "md" }: { price: num
    Priority: Out of stock › Sale › Limited edition › Exclusive ›
              New arrival › Trending › Bestseller. Max two on a card.
 ------------------------------------------------------------------- */
-type BadgeKind = "sold_out" | "sale" | "limited" | "exclusive" | "new" | "trending" | "bestseller";
-
-const BADGE_STYLE: Record<BadgeKind, string> = {
-  sold_out: "bg-ink/85 text-ivory",
-  sale: "bg-clay text-ivory",
-  limited: "bg-beige text-ink",
-  exclusive: "bg-ivory text-olive ring-1 ring-inset ring-olive/40",
-  new: "bg-ivory text-ink",
-  trending: "bg-ink text-ivory",
-  bestseller: "bg-olive text-ivory",
-};
-
-export function getBadges(product: Product): { kind: BadgeKind; label: string }[] {
-  if (product.stockStatus === "out_of_stock") return [{ kind: "sold_out", label: "Out of stock" }];
-  const out: { kind: BadgeKind; label: string }[] = [];
-  const off = discountPercent(product.price, product.salePrice);
-  if (off) out.push({ kind: "sale", label: `Sale −${off}%` });
-  if (product.labels?.includes("limited")) out.push({ kind: "limited", label: "Limited edition" });
-  if (product.labels?.includes("exclusive")) out.push({ kind: "exclusive", label: "Exclusive" });
-  if (product.isNewArrival) out.push({ kind: "new", label: "New arrival" });
-  if (product.labels?.includes("trending")) out.push({ kind: "trending", label: "Trending" });
-  if (product.isBestseller) out.push({ kind: "bestseller", label: "Bestseller" });
-  return out;
-}
-
-export function ProductBadges({ product, className, max = 2 }: { product: Product; className?: string; max?: number }) {
-  const badges = getBadges(product).slice(0, max);
+export function ProductBadges({ product, className, max, placement = "card" }: { product: Product; className?: string; max?: number; placement?: "card" | "inline" }) {
+  const settings = useBadges();
+  const badges = resolveBadges(product, settings).slice(0, max ?? settings.maxOnCard);
   if (!badges.length) return null;
+  const pos =
+    placement === "inline"
+      ? ""
+      : settings.position === "top-right"
+        ? "absolute top-2.5 right-14 items-end sm:top-3"
+        : settings.position === "bottom-left"
+          ? "absolute bottom-14 left-2.5 sm:left-3"
+          : "absolute top-2.5 left-2.5 sm:top-3 sm:left-3";
   return (
-    <ul className={cn("flex flex-col items-start gap-1", className)} aria-label="Product labels">
+    <ul className={cn("pointer-events-none flex flex-col items-start gap-1", pos, className)} aria-label="Product labels">
       {badges.map((b) => (
-        <li key={b.kind} className={cn("px-2 py-[5px] text-[11px] leading-none font-bold tracking-[0.1em] uppercase shadow-[0_1px_2px_rgba(0,0,0,0.06)]", BADGE_STYLE[b.kind])}>
+        <li
+          key={b.kind}
+          className={cn("px-2 py-[5px] text-[11px] leading-none font-bold tracking-[0.1em] uppercase shadow-[0_1px_2px_rgba(0,0,0,0.06)]", settings.shape === "pill" && "rounded-full px-2.5")}
+          style={{ background: b.bg, color: b.fg }}
+        >
           {b.label}
         </li>
       ))}
     </ul>
+  );
+}
+
+/** Low-stock strip shown along the bottom of a product image. */
+export function LowStockStrip({ product }: { product: Product }) {
+  const badge = lowStockBadge(product, useBadges());
+  if (!badge) return null;
+  return (
+    <p className="pointer-events-none absolute inset-x-0 bottom-0 py-1.5 text-center text-[11px] font-semibold tracking-[0.06em] uppercase backdrop-blur-sm" style={{ background: `${badge.bg}e6`, color: badge.fg }}>
+      {badge.label}
+    </p>
   );
 }
 
@@ -126,8 +127,9 @@ export function WishlistButton({ product, className, variant = "floating" }: { p
 }
 
 export function StockLabel({ product }: { product: Product }) {
+  const dispatch = useSettings().commerce.dispatchText;
   const map = {
-    in_stock: { dot: "bg-olive", text: "In stock — ready to dispatch in 10–12 days" },
+    in_stock: { dot: "bg-olive", text: `In stock — ${dispatch.charAt(0).toLowerCase()}${dispatch.slice(1)}` },
     low_stock: { dot: "bg-clay", text: `Only ${product.stock} left in this batch` },
     out_of_stock: { dot: "bg-taupe", text: "Sold out — join the waitlist below" },
   }[product.stockStatus];

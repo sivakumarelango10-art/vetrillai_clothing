@@ -7,8 +7,14 @@ import { ProductGallery } from "@/components/product/product-gallery";
 import { ProductInfo } from "@/components/product/product-info";
 import { RecentlyViewed } from "@/components/product/recently-viewed";
 import { Reviews } from "@/components/product/reviews";
-import { SITE } from "@/constants/site";
-import { getCategoryName, getProductBySlug, getProductSlugs, getRelatedProducts } from "@/services/products";
+import { categoryName } from "@/cms/catalog";
+import { getContent } from "@/cms/content";
+import { getProductBySlug, getProductSlugs, getRelatedProducts } from "@/services/products";
+
+const SITE_URL = process.env.NEXT_PUBLIC_SITE_URL ?? "https://vetrillai-clothing.vercel.app";
+
+/* Pages added in the admin after a build have no prerendered shell, so render them in full on the first visit instead of failing. */
+export const instant = false;
 
 export async function generateStaticParams() {
   const slugs = await getProductSlugs();
@@ -20,14 +26,15 @@ export async function generateMetadata({ params }: { params: Promise<{ slug: str
   const product = await getProductBySlug(slug);
   if (!product) return { title: "Product not found" };
   const price = product.salePrice ?? product.price;
+  const image = product.seo.ogImage;
   return {
-    title: product.name,
-    description: `${product.subtitle}. ${product.description.slice(0, 140)}…`,
-    alternates: { canonical: `/product/${product.slug}` },
+    title: product.seo.title || product.name,
+    description: product.seo.description || `${product.subtitle}. ${product.description.slice(0, 140)}…`,
+    alternates: { canonical: product.seo.canonical || `/product/${product.slug}` },
     openGraph: {
-      title: `${product.name} · ${SITE.shortName}`,
+      title: product.seo.title || product.name,
       description: product.subtitle,
-      images: product.images.slice(0, 3).map((i) => ({ url: i.src, width: 1200, height: 1600, alt: i.alt })),
+      images: image ? [{ url: image, alt: product.name }] : product.images.slice(0, 3).map((i) => ({ url: i.src, width: 1200, height: 1600, alt: i.alt })),
     },
     other: { "product:price:amount": String(price), "product:price:currency": "INR" },
   };
@@ -38,33 +45,34 @@ export default async function ProductPage({ params }: { params: Promise<{ slug: 
   const product = await getProductBySlug(slug);
   if (!product) notFound();
   const related = await getRelatedProducts(product, 8);
+  const { catalog, settings } = await getContent();
 
   const jsonLd = {
     "@context": "https://schema.org",
     "@type": "Product",
     name: product.name,
     description: product.description,
-    image: product.images.map((i) => `${SITE.url}${i.src}`),
-    sku: product.id,
-    brand: { "@type": "Brand", name: SITE.name },
-    aggregateRating: { "@type": "AggregateRating", ratingValue: product.rating, reviewCount: product.reviewCount },
+    image: product.images.map((i) => new URL(i.src, SITE_URL).href),
+    sku: product.sku || product.id,
+    brand: { "@type": "Brand", name: settings.store.name },
+    ...(product.reviewCount > 0 && { aggregateRating: { "@type": "AggregateRating", ratingValue: product.rating, reviewCount: product.reviewCount } }),
     offers: {
       "@type": "Offer",
       priceCurrency: "INR",
       price: product.salePrice ?? product.price,
       availability: product.stockStatus === "out_of_stock" ? "https://schema.org/OutOfStock" : "https://schema.org/InStock",
-      url: `${SITE.url}/product/${product.slug}`,
+      url: `${SITE_URL}/product/${product.slug}`,
     },
   };
 
   return (
     <>
-      <script type="application/ld+json" dangerouslySetInnerHTML={{ __html: JSON.stringify(jsonLd) }} />
+      <script type="application/ld+json" dangerouslySetInnerHTML={{ __html: JSON.stringify(jsonLd).replace(/</g, "\\u003c") }} />
       <div className="container-luxe pt-6 pb-16 lg:pt-8">
         <nav aria-label="Breadcrumb" className="mb-6 flex items-center gap-1.5 overflow-hidden text-xs text-taupe">
           <Link href="/" className="hover:text-ink">Home</Link>
           <ChevronRight className="size-3 shrink-0" />
-          <Link href={`/shop?category=${product.category}`} className="shrink-0 hover:text-ink">{getCategoryName(product.category)}</Link>
+          <Link href={`/shop?category=${product.category}`} className="shrink-0 hover:text-ink">{categoryName(catalog, product.category)}</Link>
           <ChevronRight className="size-3 shrink-0" />
           <span className="truncate text-ink/80" aria-current="page">{product.name}</span>
         </nav>

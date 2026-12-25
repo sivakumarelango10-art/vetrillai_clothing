@@ -4,11 +4,11 @@ import { forwardRef } from "react";
 import { cn } from "@/lib/utils";
 
 const luxeButton = cva(
-  "group/lb relative isolate inline-flex items-center justify-center gap-2.5 overflow-hidden whitespace-nowrap font-sans text-[12px] font-semibold tracking-[0.14em] uppercase transition-[color,border-color,transform,opacity] duration-500 ease-[var(--ease-luxe)] active:scale-[0.98] disabled:pointer-events-none disabled:opacity-50 [&_svg]:size-4 [&_svg]:shrink-0",
+  "group/lb relative isolate inline-flex items-center justify-center gap-2.5 overflow-hidden whitespace-nowrap rounded-[var(--btn-radius)] [font-family:var(--font-button)] text-[12px] font-semibold tracking-[var(--btn-tracking)] [text-transform:var(--btn-transform)] transition-[color,border-color,transform,opacity] duration-500 ease-[var(--ease-luxe)] active:scale-[0.98] disabled:pointer-events-none disabled:opacity-50 [&_svg]:size-4 [&_svg]:shrink-0",
   {
     variants: {
       variant: {
-        primary: "bg-ink text-ivory hover:text-ink border border-ink",
+        primary: "bg-[var(--btn-bg)] text-[var(--btn-fg)] hover:text-[var(--btn-bg)] border border-[var(--btn-bg)]",
         olive: "bg-olive text-ivory hover:text-olive border border-olive",
         outline: "border border-ink/80 text-ink hover:text-ivory",
         light: "bg-ivory text-ink hover:text-ivory border border-ivory",
@@ -28,7 +28,7 @@ const luxeButton = cva(
 );
 
 const sweep: Record<string, string> = {
-  primary: "bg-ivory",
+  primary: "bg-[var(--btn-fg)]",
   olive: "bg-ivory",
   outline: "bg-ink",
   light: "bg-ink",

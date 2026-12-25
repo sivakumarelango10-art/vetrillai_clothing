@@ -6,9 +6,12 @@ import { ProductGrid } from "@/components/product/product-grid";
 import { Reveal } from "@/components/motion/reveal";
 import { getCollection, getCollections } from "@/services/products";
 
+/* Pages added in the admin after a build have no prerendered shell, so render them in full on the first visit instead of failing. */
+export const instant = false;
+
 export async function generateStaticParams() {
   const collections = await getCollections();
-  return collections.map((c) => ({ slug: c.slug }));
+  return collections.length ? collections.map((c) => ({ slug: c.slug })) : [{ slug: "__none__" }];
 }
 
 export async function generateMetadata({ params }: { params: Promise<{ slug: string }> }): Promise<Metadata> {
@@ -16,10 +19,10 @@ export async function generateMetadata({ params }: { params: Promise<{ slug: str
   const data = await getCollection(slug);
   if (!data) return { title: "Collection not found" };
   return {
-    title: data.collection.name,
-    description: data.collection.description,
-    alternates: { canonical: `/collections/${slug}` },
-    openGraph: { images: [{ url: data.collection.banner, width: 1920, height: 1080, alt: data.collection.name }] },
+    title: data.collection.seo.title || data.collection.name,
+    description: data.collection.seo.description || data.collection.description,
+    alternates: { canonical: data.collection.seo.canonical || `/collections/${slug}` },
+    openGraph: { images: data.collection.seo.ogImage || data.collection.banner ? [{ url: data.collection.seo.ogImage || data.collection.banner, alt: data.collection.name }] : undefined },
   };
 }
 
@@ -34,7 +37,7 @@ export default async function CollectionPage({ params }: { params: Promise<{ slu
     <>
       <CollectionHero collection={collection} count={products.length} />
       <div className="container-luxe py-16 lg:py-24">
-        <ProductGrid products={products} priorityCount={4} />
+        <ProductGrid products={products} priorityCount={4} columns={collection.layout === "auto" ? undefined : collection.layout === "grid3" ? 3 : 4} />
         <Reveal className="mt-24 border-t border-ink/10 pt-12">
           <p className="eyebrow mb-6 text-taupe">More collections</p>
           <ul className="flex flex-wrap gap-x-10 gap-y-4">

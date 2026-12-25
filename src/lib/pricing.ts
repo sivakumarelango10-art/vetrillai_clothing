@@ -1,4 +1,3 @@
-import { FREE_SHIPPING_THRESHOLD, SHIPPING_FEE } from "@/constants/site";
 import type { CartItem, Coupon } from "@/types";
 
 export interface Totals {
@@ -11,7 +10,13 @@ export interface Totals {
   freeShippingRemaining: number;
 }
 
-export function computeTotals(items: CartItem[], coupon?: Coupon | null): Totals {
+export interface ShippingRules {
+  freeShippingThreshold: number;
+  shippingFee: number;
+}
+
+export function computeTotals(items: CartItem[], coupon: Coupon | null | undefined, rules: ShippingRules): Totals {
+  const { freeShippingThreshold: FREE_SHIPPING_THRESHOLD, shippingFee: SHIPPING_FEE } = rules;
   const itemCount = items.reduce((s, i) => s + i.quantity, 0);
   const subtotal = items.reduce((s, i) => s + i.price * i.quantity, 0);
   const savings = items.reduce((s, i) => s + ((i.compareAt ?? i.price) - i.price) * i.quantity, 0);

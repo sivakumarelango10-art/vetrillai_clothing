@@ -8,16 +8,19 @@ import { useState } from "react";
 import { toast } from "sonner";
 import { blurProps } from "@/lib/images";
 import { cn } from "@/lib/utils";
-import { getCategoryName } from "@/services/products";
+import { categoryName } from "@/cms/catalog";
+import { useCatalog, useTheme } from "@/cms/client/site-context";
 import { useCart } from "@/stores/cart";
 import { useUI } from "@/stores/ui";
 import type { Product } from "@/types";
-import { Price, ProductBadges, WishlistButton } from "./product-bits";
+import { LowStockStrip, Price, ProductBadges, WishlistButton } from "./product-bits";
 
 const DEFAULT_SIZES = "(min-width: 1280px) 22vw, (min-width: 768px) 31vw, 48vw";
 
 export function ProductCard({ product, priority = false, className, sizes = DEFAULT_SIZES }: { product: Product; priority?: boolean; className?: string; sizes?: string }) {
   const [quick, setQuick] = useState(false);
+  const catalog = useCatalog();
+  const cardStyle = useTheme().layout.cardStyle;
   const addItem = useCart((s) => s.addItem);
   const setCartOpen = useUI((s) => s.setCartOpen);
   const soldOut = product.stockStatus === "out_of_stock";
@@ -38,7 +41,7 @@ export function ProductCard({ product, priority = false, className, sizes = DEFA
 
   return (
     <article className={cn("group/card relative flex flex-col", className)} onMouseLeave={() => setQuick(false)}>
-      <div className="relative aspect-[3/4] overflow-hidden bg-sand">
+      <div className={cn("relative aspect-[var(--card-aspect)] overflow-hidden bg-sand", cardStyle === "bordered" && "ring-1 ring-ink/10", cardStyle === "elevated" && "rounded-[var(--radius)] shadow-[0_18px_40px_-24px_rgba(22,21,19,0.45)]")}>
         <Link href={href} aria-label={product.name} data-cursor="View" className="absolute inset-0 block">
           <Image
             src={cover.src}
@@ -66,14 +69,10 @@ export function ProductCard({ product, priority = false, className, sizes = DEFA
           )}
         </Link>
 
-        <ProductBadges product={product} className="pointer-events-none absolute top-2.5 left-2.5 sm:top-3 sm:left-3" />
+        <ProductBadges product={product} />
         <WishlistButton product={product} className="absolute top-1.5 right-1.5 z-10 sm:top-2.5 sm:right-2.5" />
 
-        {lowStock && !quick && (
-          <p className="pointer-events-none absolute inset-x-0 bottom-0 bg-ivory/90 py-1.5 text-center text-[11px] font-semibold tracking-[0.06em] text-clay uppercase backdrop-blur-sm">
-            Only {product.stock} left
-          </p>
-        )}
+        {lowStock && !quick && <LowStockStrip product={product} />}
 
         {!soldOut && (
           <>
@@ -118,10 +117,12 @@ export function ProductCard({ product, priority = false, className, sizes = DEFA
 
       <div className="mt-3 flex flex-1 flex-col">
         <div className="flex items-center justify-between gap-2">
-          <p className="truncate text-[11px] font-semibold tracking-[0.12em] text-taupe uppercase">{getCategoryName(product.category)}</p>
-          <span className="flex shrink-0 items-center gap-1 text-[12px] font-medium text-ink/70" aria-label={`Rated ${product.rating} out of 5`}>
-            <Star className="size-3 fill-clay stroke-clay" /> {product.rating.toFixed(1)}
-          </span>
+          <p className="truncate text-[11px] font-semibold tracking-[0.12em] text-taupe uppercase">{categoryName(catalog, product.category)}</p>
+          {product.reviewCount > 0 && (
+            <span className="flex shrink-0 items-center gap-1 text-[12px] font-medium text-ink/70" aria-label={`Rated ${product.rating} out of 5`}>
+              <Star className="size-3 fill-clay stroke-clay" /> {product.rating.toFixed(1)}
+            </span>
+          )}
         </div>
         <h3 className="product-name mt-1 line-clamp-2">
           <Link href={href} className="transition-colors hover:text-olive">
@@ -145,7 +146,7 @@ export function ProductCard({ product, priority = false, className, sizes = DEFA
 export function ProductCardSkeleton() {
   return (
     <div aria-hidden>
-      <div className="skeleton-shimmer aspect-[3/4]" />
+      <div className="skeleton-shimmer aspect-[var(--card-aspect)]" />
       <div className="skeleton-shimmer mt-3 h-3 w-1/3" />
       <div className="skeleton-shimmer mt-2 h-5 w-3/4" />
       <div className="skeleton-shimmer mt-2 h-4 w-1/4" />

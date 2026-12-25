@@ -14,6 +14,8 @@ npm run dev        # http://localhost:3000
 npm run build      # production build
 npm start          # serve the production build
 npm run lint
+npm run typecheck
+npm test           # Vitest
 ```
 
 ## Project structure
@@ -30,8 +32,9 @@ src/
     (store)/     storefront: home, shop, product/[slug], collections/[slug], cart, wishlist,
                  checkout, account/*, about, contact, faq, policies
     (auth)/      login, register, forgot-password, reset-password
-    admin/       dashboard, analytics, products (+new, [id]), categories, inventory,
-                 orders, customers, coupons, settings
+    admin/       login + (panel): dashboard, store, website, marketing, content, settings
+    api/         cms/media (uploads), media (serves uploads), preview (Draft Mode)
+  cms/           schema (Zod), seed, validation, auth, repository (files | Supabase), actions, theme
   components/    ui (shadcn) · layout · motion · home · product · shop · cart · checkout ·
                  account · admin · forms · shared
   constants/     site config, navigation, announcements
@@ -39,9 +42,28 @@ src/
   hooks/         use-media-query, use-overlay (scroll lock, escape, focus trap)
   lib/           utils, formatting, pricing
   services/      products, commerce, auth — the ONLY layer that touches data
-  stores/        zustand: cart, wishlist/recently-viewed, ui/session, admin
+  stores/        zustand: cart, wishlist/recently-viewed, ui/session
   types/         domain types (mirror future Supabase tables)
 ```
+
+## CMS and admin panel (`/admin`)
+
+1. Copy the admin variables from `.env.example` into `.env.local`: `ADMIN_EMAIL`, `ADMIN_PASSWORD`,
+   `ADMIN_SESSION_SECRET` (32+ random characters). Optional: `EDITOR_EMAIL` / `EDITOR_PASSWORD` for a
+   person who may edit drafts but not publish.
+2. Sign in at `/admin/login`.
+3. Edit anything. Changes stay in one draft until you press **Save draft** and then **Publish**.
+   Visitors only ever receive the published version. Every publish is kept under **Version history**.
+
+| Storage | When | Notes |
+| --- | --- | --- |
+| Files | default | `content/*.json` and `public/uploads/`. For local work or a server with a permanent disk. Commit both folders to ship the content with a deploy. |
+| Read-only files | on Vercel without Supabase | The committed content is shown; saving is refused with a message. |
+| Supabase | `SUPABASE_URL` + `SUPABASE_SERVICE_ROLE_KEY` set | Run `supabase/migrations/0001_cms.sql` first. The key stays on the server. |
+
+Vercel limits a request body to about 4.5 MB, so larger uploads need direct-to-storage uploads there.
+
+Not connected yet: real orders and customers, online payments, reviews, newsletter and contact form delivery.
 
 ## Design system
 
@@ -79,17 +101,18 @@ Tokens live in `src/app/globals.css` (`@theme`), shared components in `src/compo
 
 1. Import the GitHub repo in Vercel (framework auto-detected as Next.js).
 2. Set `NEXT_PUBLIC_SITE_URL` to the production domain.
-3. Deploy. No other environment variables are required for this frontend phase.
+3. To edit content on the live site, also set the admin and Supabase variables (see CMS and admin panel).
+4. Deploy.
 
 ## Backend integration (next phase)
 
 * **Supabase** — replace function bodies in `src/services/*.ts` with Supabase queries;
-  auth in `src/services/auth.ts` maps 1:1 to `supabase.auth.*`; protect `/account` and
-  `/admin` with a `proxy.ts` session check + admin role; move product images to Storage.
+  customer auth in `src/services/auth.ts` maps 1:1 to `supabase.auth.*`; protect `/account`.
+  The admin panel and CMS storage are already done (see CMS and admin panel).
 * **Razorpay** — implement `POST /api/payments/razorpay/order` and `/verify` route handlers
   (server-only secrets), open Razorpay Checkout from `CheckoutView`, and add a webhook to
   update order payment status. See comments in `src/services/commerce.ts`.
-* **Coupons** — move validation server-side (currently `validateCoupon` mock).
+* **Coupons** — codes are checked on the server; check them again when real orders are created.
 
 ## Placeholder content to replace before launch
 

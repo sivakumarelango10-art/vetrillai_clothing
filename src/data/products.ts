@@ -1,4 +1,4 @@
-import type { Category, Collection, Product, ProductImage, Size } from "@/types";
+import type { ProductImage, SeedCategory as Category, SeedCollection as Collection, SeedProduct as Product, Size } from "@/types";
 
 /*
  * MOCK CATALOGUE

@@ -5,9 +5,9 @@ import { Check, ChevronDown, Leaf, MapPin, Package, RotateCcw, Share2, ShieldChe
 import { useRouter } from "next/navigation";
 import { useEffect, useRef, useState } from "react";
 import { toast } from "sonner";
-import { SITE } from "@/constants/site";
+import { useCatalog, useSettings } from "@/cms/client/site-context";
+import { categoryName } from "@/cms/catalog";
 import { cn } from "@/lib/utils";
-import { getCategoryName } from "@/services/products";
 import { useCart } from "@/stores/cart";
 import { useUI } from "@/stores/ui";
 import { useRecentlyViewed } from "@/stores/wishlist";
@@ -89,6 +89,9 @@ function PincodeCheck() {
 }
 
 export function ProductInfo({ product }: { product: Product }) {
+  const catalog = useCatalog();
+  const commerce = useSettings().commerce;
+  const dispatchText = commerce.dispatchText;
   const router = useRouter();
   const addItem = useCart((s) => s.addItem);
   const setCartOpen = useUI((s) => s.setCartOpen);
@@ -175,12 +178,12 @@ export function ProductInfo({ product }: { product: Product }) {
     <div>
       <motion.div initial={{ opacity: 0, y: 20 }} animate={{ opacity: 1, y: 0 }} transition={{ duration: 0.8, ease: EASE }}>
         <div className="flex items-center justify-between gap-4">
-          <p className="eyebrow text-olive">{getCategoryName(product.category)}</p>
+          <p className="eyebrow text-olive">{categoryName(catalog, product.category)}</p>
           <button onClick={share} aria-label="Share this product" className="inline-flex size-9 items-center justify-center rounded-full text-ink/70 hover:bg-ink/5">
             <Share2 className="size-4" />
           </button>
         </div>
-        <ProductBadges product={product} max={3} className="mt-3 flex-row flex-wrap" />
+        <ProductBadges product={product} max={3} placement="inline" className="mt-3 flex-row flex-wrap" />
         <h1 className="mt-3 font-display text-[2.1rem] leading-[1.06] font-medium min-[400px]:text-[2.35rem] sm:text-[2.75rem]">{product.name}</h1>
         <p className="mt-2 text-[15px] text-taupe">{product.subtitle}</p>
         <a href="#reviews" className="mt-2 inline-flex min-h-11 items-center gap-2 text-sm">
@@ -190,11 +193,11 @@ export function ProductInfo({ product }: { product: Product }) {
             ))}
           </span>
           <span className="link-underline text-ink/70">
-            {product.rating.toFixed(1)} · {product.reviewCount} reviews
+            {product.reviewCount > 0 ? `${product.rating.toFixed(1)} · ${product.reviewCount} reviews` : "No reviews yet"}
           </span>
         </a>
         <Price price={product.price} salePrice={product.salePrice} size="lg" className="mt-6" />
-        <p className="mt-2 text-[12px] text-taupe">MRP inclusive of all taxes · Free shipping above ₹1,999</p>
+        <p className="mt-2 text-[12px] text-taupe">MRP inclusive of all taxes · Free shipping above ₹{commerce.freeShippingThreshold.toLocaleString("en-IN")}</p>
       </motion.div>
 
       <div className="mt-8 space-y-7">
@@ -285,10 +288,10 @@ export function ProductInfo({ product }: { product: Product }) {
         {/* delivery */}
         <div className="grid grid-cols-3 gap-2 border-y border-ink/10 py-5 text-center text-[11px] text-ink/75">
           <div className="flex flex-col items-center gap-2">
-            <Truck className="size-5 stroke-[1.2] text-olive" /> Free shipping over ₹1,999
+            <Truck className="size-5 stroke-[1.2] text-olive" /> Free shipping over ₹{commerce.freeShippingThreshold.toLocaleString("en-IN")}
           </div>
           <div className="flex flex-col items-center gap-2">
-            <Package className="size-5 stroke-[1.2] text-olive" /> {SITE.dispatch}
+            <Package className="size-5 stroke-[1.2] text-olive" /> {dispatchText}
           </div>
           <div className="flex flex-col items-center gap-2">
             <ShieldCheck className="size-5 stroke-[1.2] text-olive" /> Secure checkout

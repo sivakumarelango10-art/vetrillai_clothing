@@ -19,3 +19,56 @@ export function WhatsApp(props: SVGProps<SVGSVGElement>) {
     </svg>
   );
 }
+
+const base = { viewBox: "0 0 24 24", fill: "none", stroke: "currentColor", strokeWidth: 1.5, strokeLinecap: "round" as const, strokeLinejoin: "round" as const, "aria-hidden": true };
+
+export function Facebook(props: SVGProps<SVGSVGElement>) {
+  return (
+    <svg {...base} {...props}>
+      <path d="M14 8.5h2.5V5H14a3.5 3.5 0 0 0-3.5 3.5V11H8v3.5h2.5V21H14v-6.5h2.5L17 11h-3V9a.5.5 0 0 1 .5-.5Z" />
+    </svg>
+  );
+}
+
+export function Youtube(props: SVGProps<SVGSVGElement>) {
+  return (
+    <svg {...base} {...props}>
+      <rect x="2.5" y="5.5" width="19" height="13" rx="4" />
+      <path d="m10.5 9.5 4 2.5-4 2.5z" fill="currentColor" stroke="none" />
+    </svg>
+  );
+}
+
+export function Pinterest(props: SVGProps<SVGSVGElement>) {
+  return (
+    <svg {...base} {...props}>
+      <circle cx="12" cy="12" r="9" />
+      <path d="M11 8.5c2.6-.9 5 .6 4.3 3.3-.5 2-2.6 2.9-3.7 1.6M11.4 10.5 9.5 20" />
+    </svg>
+  );
+}
+
+export function XLogo(props: SVGProps<SVGSVGElement>) {
+  return (
+    <svg {...base} {...props}>
+      <path d="M4 4l16 16M20 4 4 20" />
+    </svg>
+  );
+}
+
+export function SocialIcon({ platform, ...props }: { platform: string } & SVGProps<SVGSVGElement>) {
+  switch (platform) {
+    case "facebook":
+      return <Facebook {...props} />;
+    case "youtube":
+      return <Youtube {...props} />;
+    case "whatsapp":
+      return <WhatsApp {...props} />;
+    case "pinterest":
+      return <Pinterest {...props} />;
+    case "x":
+      return <XLogo {...props} />;
+    default:
+      return <Instagram {...props} />;
+  }
+}

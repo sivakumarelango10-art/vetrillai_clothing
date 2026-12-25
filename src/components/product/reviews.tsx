@@ -37,7 +37,9 @@ export function Reviews({ product }: { product: Product }) {
   const [extra, setExtra] = useState<Review[]>([]);
   const [open, setOpen] = useState(false);
   const [showAll, setShowAll] = useState(false);
-  const reviews = useMemo(() => [...extra, ...sampleReviews(product.id)], [extra, product.id]);
+  const rated = product.reviewCount > 0;
+  // Sample reviews belong to the original catalogue only; products added in the admin start with none.
+  const reviews = useMemo(() => [...extra, ...(rated ? sampleReviews(product.id) : [])], [extra, product.id, rated]);
   const dist = [5, 4, 3, 2, 1].map((n) => ({ n, pct: n === 5 ? 82 : n === 4 ? 14 : n === 3 ? 3 : 1 }));
 
   const { register, handleSubmit, setValue, control, formState, reset } = useForm<Values>({ resolver: zodResolver(schema), defaultValues: { rating: 0, title: "", body: "", author: "" } });
@@ -59,6 +61,8 @@ export function Reviews({ product }: { product: Product }) {
           <h2 id="reviews-title" className="display-md mt-3">
             Worn &amp; loved
           </h2>
+          {rated && (
+          <>
           <div className="mt-8 flex items-end gap-4">
             <span className="font-display text-7xl leading-none">{product.rating.toFixed(1)}</span>
             <div className="pb-2">
@@ -77,12 +81,15 @@ export function Reviews({ product }: { product: Product }) {
               </li>
             ))}
           </ul>
+          </>
+          )}
           <LuxeButton variant="outline" className="mt-8" onClick={() => setOpen(true)}>
             Write a review
           </LuxeButton>
         </Reveal>
 
         <div className="lg:col-span-7 lg:col-start-6">
+          {reviews.length === 0 && <p className="text-sm text-taupe">No reviews yet. Be the first to share how it fits.</p>}
           <ul className="divide-y divide-ink/10">
             <AnimatePresence initial={false}>
               {(showAll ? reviews : reviews.slice(0, 3)).map((r, i) => (

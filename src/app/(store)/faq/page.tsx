@@ -2,7 +2,7 @@ import type { Metadata } from "next";
 import { FaqList } from "@/components/shared/faq-list";
 import { LuxeLink } from "@/components/shared/luxe-button";
 import { PageHeader } from "@/components/shared/page-header";
-import { faqs } from "@/data/content";
+import { getContent } from "@/cms/content";
 
 export const metadata: Metadata = {
   title: "FAQ",
@@ -10,7 +10,8 @@ export const metadata: Metadata = {
   alternates: { canonical: "/faq" },
 };
 
-export default function FaqPage() {
+export default async function FaqPage() {
+  const faqs = (await getContent()).library.faq.filter((g) => g.items.length > 0);
   const jsonLd = {
     "@context": "https://schema.org",
     "@type": "FAQPage",
@@ -18,10 +19,10 @@ export default function FaqPage() {
   };
   return (
     <div className="container-luxe pt-12 pb-24 lg:pt-20">
-      <script type="application/ld+json" dangerouslySetInnerHTML={{ __html: JSON.stringify(jsonLd) }} />
+      <script type="application/ld+json" dangerouslySetInnerHTML={{ __html: JSON.stringify(jsonLd).replace(/</g, "\\u003c") }} />
       <PageHeader eyebrow="Help centre" title="Frequently asked questions" intro="Everything you need to know about ordering, fit and caring for your Vetrillai pieces." />
       <div className="mt-16">
-        <FaqList groups={faqs} />
+        {faqs.length > 0 && <FaqList groups={faqs} />}
       </div>
       <div className="mt-20 flex flex-col items-start gap-5 bg-sand p-8 sm:flex-row sm:items-center sm:justify-between sm:p-12">
         <div>

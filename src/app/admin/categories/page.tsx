@@ -1,8 +1,0 @@
-import type { Metadata } from "next";
-import { CategoriesAdmin } from "@/components/admin/admin-views";
-
-export const metadata: Metadata = { title: "Categories" };
-
-export default function Page() {
-  return <CategoriesAdmin />;
-}

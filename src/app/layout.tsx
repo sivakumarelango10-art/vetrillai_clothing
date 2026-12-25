@@ -1,44 +1,33 @@
 import type { Metadata, Viewport } from "next";
-import { Cormorant_Garamond, Manrope } from "next/font/google";
+import { getContent } from "@/cms/content";
+import { fontVariables } from "@/cms/theme/fonts";
 import { IntroGate } from "@/components/motion/preloader";
 import { Providers } from "@/components/shared/providers";
-import { SITE } from "@/constants/site";
 import "./globals.css";
 
-const cormorant = Cormorant_Garamond({
-  variable: "--font-cormorant",
-  subsets: ["latin"],
-  weight: ["400", "500", "600"],
-  style: ["normal", "italic"],
-  display: "swap",
-});
+const SITE_URL = process.env.NEXT_PUBLIC_SITE_URL ?? "https://vetrillai-clothing.vercel.app";
 
-const manrope = Manrope({
-  variable: "--font-manrope",
-  subsets: ["latin"],
-  weight: ["400", "500", "600", "700"],
-  display: "swap",
-});
-
-export const metadata: Metadata = {
-  metadataBase: new URL(SITE.url),
-  title: {
-    default: `${SITE.name} — ${SITE.tagline}`,
-    template: `%s · ${SITE.shortName}`,
-  },
-  description: SITE.description,
-  keywords: ["Vetrillai", "kurtis", "maxi dresses", "co-ord sets", "three piece set", "kalamkari", "handloom cotton", "ethnic wear", "Tamil Nadu"],
-  applicationName: SITE.name,
-  openGraph: {
-    type: "website",
-    siteName: SITE.name,
-    title: `${SITE.name} — ${SITE.tagline}`,
-    description: SITE.description,
-    locale: "en_IN",
-    images: [{ url: "/assets/banners/banner-noir-kalamkari.webp", width: 1920, height: 1080, alt: "Vetrillai Clothing — The Kalamkari Edit" }],
-  },
-  twitter: { card: "summary_large_image", title: SITE.name, description: SITE.description, images: ["/assets/banners/banner-noir-kalamkari.webp"] },
-};
+/* Site-wide SEO defaults come from Settings › SEO in the admin. */
+export async function generateMetadata(): Promise<Metadata> {
+  const { settings } = await getContent();
+  const seo = settings.seo;
+  return {
+    metadataBase: new URL(SITE_URL),
+    title: { default: seo.defaultTitle, template: seo.titleTemplate.includes("%s") ? seo.titleTemplate : `%s · ${settings.store.shortName}` },
+    description: seo.description,
+    keywords: seo.keywords.split(",").map((k) => k.trim()).filter(Boolean),
+    applicationName: settings.store.name,
+    openGraph: {
+      type: "website",
+      siteName: settings.store.name,
+      title: seo.defaultTitle,
+      description: seo.description,
+      locale: "en_IN",
+      images: seo.ogImage ? [{ url: seo.ogImage, alt: settings.store.name }] : undefined,
+    },
+    twitter: { card: "summary_large_image", title: seo.defaultTitle, description: seo.description, images: seo.ogImage ? [seo.ogImage] : undefined },
+  };
+}
 
 export const viewport: Viewport = {
   themeColor: "#f7f3ec",
@@ -48,7 +37,7 @@ export const viewport: Viewport = {
 
 export default function RootLayout({ children }: { children: React.ReactNode }) {
   return (
-    <html lang="en-IN" className={`${cormorant.variable} ${manrope.variable} antialiased`} suppressHydrationWarning>
+    <html lang="en-IN" className={`${fontVariables} antialiased`} suppressHydrationWarning>
       <head>
         <IntroGate />
       </head>
