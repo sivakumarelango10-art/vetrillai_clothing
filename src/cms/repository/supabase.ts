@@ -7,13 +7,12 @@ import { RepositoryError, type AuditEntry, type ContentRepository, type MediaAss
 /*
  * Supabase repository (PostgREST + Storage REST APIs, server-side only).
  * Requires the tables, RPC and bucket from supabase/migrations/0001_cms.sql and:
- *   SUPABASE_URL, SUPABASE_SERVICE_ROLE_KEY   (server env only — never NEXT_PUBLIC_)
+ *   SUPABASE_URL, SUPABASE_SECRET_KEY         (server env only — never NEXT_PUBLIC_)
  *   SUPABASE_MEDIA_BUCKET                       (optional, default "media")
- * The service role key never reaches the browser: this module is server-only and
+ * The secret key never reaches the browser: this module is server-only and
  * every caller is an authorised server action / route handler.
  *
- * STATUS: implemented against the documented REST contract but NOT yet exercised
- * against a live project — run the migration and test before relying on it.
+ * STATUS: save, publish, discard, restore and media were tested against a live project (2026-12-25).
  */
 
 type Row<T> = T & Record<string, unknown>;
@@ -84,6 +83,7 @@ export class SupabaseRepository implements ContentRepository {
   }
 
   async discardDraft(actor: string) {
+    if (!(await this.getPublished())) throw new RepositoryError("There is no published version to revert to.", "not_found");
     await this.rest("rpc/cms_discard_draft", { method: "POST", body: JSON.stringify({ p_actor: actor }) });
     const d = await this.getDraft();
     if (!d) throw new RepositoryError("Nothing to revert to.", "not_found");
@@ -113,7 +113,7 @@ export class SupabaseRepository implements ContentRepository {
     const key = `${upload.category}/${id}.${ext}`;
     const res = await fetch(`${this.url}/storage/v1/object/${this.bucket}/${key}`, {
       method: "POST",
-      headers: { apikey: this.key, Authorization: `Bearer ${this.key}`, "Content-Type": upload.mime, "x-upsert": "false", "Cache-Control": "31536000" },
+      headers: { apikey: this.key, Authorization: `Bearer ${this.key}`, "Content-Type": upload.mime, "x-upsert": "false", "Cache-Control": "max-age=31536000" },
       body: new Uint8Array(upload.bytes),
     });
     if (!res.ok) throw new RepositoryError(`Upload failed: ${await res.text()}`, "storage");

@@ -22,6 +22,9 @@ const nextConfig: NextConfig = {
     formats: ["image/avif", "image/webp"],
     // Assets in /public change only on redeploy; cache optimized variants for 30 days.
     minimumCacheTTL: 2592000,
+    // Some networks (NAT64, common on mobile data) resolve Supabase to 64:ff9b::/96, which Next.js
+    // blocks as a private address. Development only, and still limited to the host below.
+    dangerouslyAllowLocalIP: process.env.NODE_ENV === "development",
     // CMS media uploaded to Supabase Storage (public bucket) when connected.
     remotePatterns: supabaseHost ? [{ protocol: "https", hostname: supabaseHost, pathname: "/storage/v1/object/public/**" }] : [],
   },

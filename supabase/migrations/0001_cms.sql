@@ -1,6 +1,6 @@
 -- Vetrillai CMS schema (Supabase / PostgreSQL)
 -- Run with: supabase db push   (or paste into the SQL editor)
--- STATUS: the functions and access rules pass on a local Postgres engine (PGlite); not yet run against a live Supabase project.
+-- STATUS: applied to the live Supabase project on 2026-12-25. Safe to run again.
 
 -- Admin users: link Supabase Auth users to a CMS role.
 create table if not exists public.admin_users (
@@ -13,6 +13,9 @@ create or replace function public.is_cms_admin() returns boolean
 language sql stable security definer set search_path = public as $$
   select exists (select 1 from public.admin_users where user_id = auth.uid());
 $$;
+
+revoke execute on function public.is_cms_admin() from public, anon;
+grant execute on function public.is_cms_admin() to authenticated, service_role;
 
 -- Draft + published site documents (versioned JSON validated by Zod in the app).
 create table if not exists public.cms_documents (
@@ -127,11 +130,22 @@ alter table public.cms_collections enable row level security;
 alter table public.cms_audit enable row level security;
 alter table public.admin_users enable row level security;
 
+-- Explicit grants: newer Supabase projects don't expose new tables to the API roles by default.
+revoke all on public.cms_documents, public.cms_versions, public.cms_media, public.cms_collections, public.cms_audit, public.admin_users from anon, authenticated;
+grant select on public.cms_documents, public.cms_versions, public.cms_media, public.cms_collections, public.cms_audit, public.admin_users to authenticated;
+grant select, insert, update, delete on public.cms_documents, public.cms_versions, public.cms_media, public.cms_collections, public.cms_audit, public.admin_users to service_role;
+
+drop policy if exists "admins read documents" on public.cms_documents;
 create policy "admins read documents" on public.cms_documents for select to authenticated using ((select public.is_cms_admin()));
+drop policy if exists "admins read versions" on public.cms_versions;
 create policy "admins read versions" on public.cms_versions for select to authenticated using ((select public.is_cms_admin()));
+drop policy if exists "admins read media" on public.cms_media;
 create policy "admins read media" on public.cms_media for select to authenticated using ((select public.is_cms_admin()));
+drop policy if exists "admins read collections" on public.cms_collections;
 create policy "admins read collections" on public.cms_collections for select to authenticated using ((select public.is_cms_admin()));
+drop policy if exists "admins read audit" on public.cms_audit;
 create policy "admins read audit" on public.cms_audit for select to authenticated using ((select public.is_cms_admin()));
+drop policy if exists "admins read admin_users" on public.admin_users;
 create policy "admins read admin_users" on public.admin_users for select to authenticated using ((select public.is_cms_admin()));
 
 -- Public bucket: files are readable by URL; only the server (service role) can write or list.

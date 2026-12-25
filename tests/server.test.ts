@@ -122,3 +122,15 @@ describe("file repository", () => {
     await expect(new FileRepository(false).saveDraft(named("X"), "a", 0)).rejects.toMatchObject({ code: "read_only" });
   });
 });
+
+describe("supabase repository", () => {
+  afterAll(() => vi.unstubAllGlobals());
+
+  it("explains why a draft can't be discarded before the first publish, without calling the database function", async () => {
+    const { SupabaseRepository } = await import("@/cms/repository/supabase");
+    const fetchMock = vi.fn<(url: string) => Promise<Response>>(async () => new Response("[]"));
+    vi.stubGlobal("fetch", fetchMock);
+    await expect(new SupabaseRepository("https://db.test", "key").discardDraft("owner")).rejects.toMatchObject({ message: "There is no published version to revert to." });
+    expect(fetchMock.mock.calls.some(([url]) => url.includes("cms_discard_draft"))).toBe(false);
+  });
+});

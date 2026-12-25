@@ -59,7 +59,7 @@ src/
 | --- | --- | --- |
 | Files | default | `content/*.json` and `public/uploads/`. For local work or a server with a permanent disk. Commit both folders to ship the content with a deploy. |
 | Read-only files | on Vercel without Supabase | The committed content is shown; saving is refused with a message. |
-| Supabase | `SUPABASE_URL` + `SUPABASE_SERVICE_ROLE_KEY` set | Run `supabase/migrations/0001_cms.sql` first. The key stays on the server. |
+| Supabase | `SUPABASE_URL` + `SUPABASE_SECRET_KEY` set | Run `supabase/migrations/0001_cms.sql` first. The key stays on the server. |
 
 Vercel limits a request body to about 4.5 MB, so larger uploads need direct-to-storage uploads there.
 
