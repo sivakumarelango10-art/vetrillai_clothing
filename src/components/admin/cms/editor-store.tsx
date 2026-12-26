@@ -3,7 +3,8 @@
 import { createContext, useContext, useEffect, useState } from "react";
 import { toast } from "sonner";
 import { createStore, useStore } from "zustand";
-import { discardDraftAction, publishAction, saveDraftAction, type EditorSnapshot } from "@/cms/actions";
+import { discardDraftAction, publishAction, saveDraftAction } from "@/cms/actions";
+import type { EditorSnapshot } from "@/cms/snapshot";
 import type { SiteContent } from "@/cms/schema";
 
 /*

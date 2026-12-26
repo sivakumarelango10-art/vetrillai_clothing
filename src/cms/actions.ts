@@ -9,8 +9,9 @@ import type { ActionResult } from "@/types";
 import { CMS_TAG, INVENTORY_TAG, parseStoredContent } from "./content";
 import { BUILT_IN_MEDIA, isCategory } from "./media";
 import { getRepository, RepositoryError, type MediaAsset } from "./repository";
-import type { DocumentMeta, SiteContent, VersionSummary } from "./schema";
+import type { VersionSummary } from "./schema";
 import { buildSeedContent } from "./seed";
+import { snapshot, type EditorSnapshot } from "./snapshot";
 import { validateContent } from "./validate";
 
 /* Website editor actions. Each one checks the administrator role itself. */
@@ -41,39 +42,6 @@ function goLive() {
 /* ------------------------------------------------------------------ */
 /* Drafts, publishing and versions                                     */
 /* ------------------------------------------------------------------ */
-
-export interface EditorSnapshot {
-  content: SiteContent;
-  draftMeta: DocumentMeta;
-  publishedMeta: DocumentMeta | null;
-  hasUnpublishedChanges: boolean;
-  storage: { kind: string; writable: boolean; description: string };
-}
-
-async function snapshot(): Promise<EditorSnapshot> {
-  const repo = getRepository();
-  const [draft, published] = await Promise.all([repo.getDraft(), repo.getPublished()]);
-  const base = draft ?? published;
-  // Never open the editor on defaults when a stored draft is unreadable: saving would overwrite it.
-  const content = base ? parseStoredContent(base.content) : buildSeedContent();
-  if (!content) throw new RepositoryError("The saved draft can't be read by this version of the CMS. Nothing was changed.", "invalid");
-  return {
-    content,
-    draftMeta: base?.meta ?? { revision: 0, updatedAt: "", updatedBy: "" },
-    publishedMeta: published?.meta ?? null,
-    hasUnpublishedChanges: !published || JSON.stringify(draft?.content ?? published.content) !== JSON.stringify(published.content),
-    storage: { kind: repo.kind, writable: repo.writable, description: repo.description },
-  };
-}
-
-export async function loadEditorAction(): Promise<ActionResult<EditorSnapshot>> {
-  try {
-    await admin();
-    return { ok: true, data: await snapshot() };
-  } catch (e) {
-    return fail(e);
-  }
-}
 
 export async function saveDraftAction(content: unknown, expectedRevision: number): Promise<ActionResult<EditorSnapshot>> {
   try {

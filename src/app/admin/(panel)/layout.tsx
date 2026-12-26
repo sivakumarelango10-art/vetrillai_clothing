@@ -1,16 +1,28 @@
 import { Suspense } from "react";
-import { loadEditorAction } from "@/cms/actions";
+import { RepositoryError } from "@/cms/repository";
+import { snapshot, type EditorSnapshot } from "@/cms/snapshot";
 import { AdminShell } from "@/components/admin/admin-shell";
 import { EditorProvider } from "@/components/admin/cms/editor-store";
 import { requireAdminPage } from "@/server/session";
+
+/** Not counted by the admin rate limit: opening pages must never lock the administrator out. */
+async function loadEditor(): Promise<{ data: EditorSnapshot; error?: undefined } | { error: string }> {
+  try {
+    return { data: await snapshot() };
+  } catch (e) {
+    if (e instanceof RepositoryError) return { error: e.message };
+    console.error("[cms] editor could not load", e);
+    return { error: "Something went wrong. Please try again." };
+  }
+}
 
 /* Every admin page is behind a server-side session check; the draft is loaded once
    here and shared by all modules through the editor store. */
 
 async function AdminData({ children }: { children: React.ReactNode }) {
   const user = await requireAdminPage();
-  const res = await loadEditorAction();
-  if (!res.ok) {
+  const res = await loadEditor();
+  if (res.error !== undefined) {
     return (
       <div className="grid min-h-dvh place-items-center p-6">
         <div className="max-w-md rounded-xl border border-[#EAEAEA] bg-white p-6 text-sm">
