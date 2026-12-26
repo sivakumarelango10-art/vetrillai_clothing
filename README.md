@@ -148,6 +148,8 @@ Database first, website second: with `SUPABASE_SECRET_KEY` set but the tables mi
    a separate Supabase project and Razorpay **test** keys. `DATABASE_URL` and `DIRECT_URL` aren't needed there.
 5. Deploy, then check: sign in as the administrator, publish a small change, place a cash order.
 
+`vercel.json` runs the server code in Dublin (`dub1`), next to the database in `eu-west-1`. If the database moves, change both.
+
 To undo a release, use Vercel → Deployments → Promote on the previous one. The new tables don't disturb it.
 
 ### Settings outside the code
