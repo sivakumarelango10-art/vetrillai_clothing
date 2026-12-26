@@ -21,7 +21,7 @@ npm run test:e2e   # Playwright, see Tests
 npm run db:seed    # publish the original site content into an empty database
 ```
 
-Copy `.env.example` to `.env.local` first. Every name is explained there.
+Copy `.env.example` to `.env` first. Every name is explained there. If a name is also in `.env.local`, that file wins.
 
 ## Project structure
 
@@ -137,7 +137,7 @@ Tokens live in `src/app/globals.css` (`@theme`), shared components in `src/compo
 
 ## Deploying
 
-Database first, website second. Both migrations can be run again safely and don't delete data.
+Database first, website second: with `SUPABASE_SECRET_KEY` set but the tables missing, the store shows its built-in content and nobody can order. Both migrations can be run again safely and don't delete data.
 
 1. Back up: Supabase → Database → Backups.
 2. Run `supabase/migrations/0001_cms.sql`, then `0002_commerce.sql`, in the Supabase SQL editor

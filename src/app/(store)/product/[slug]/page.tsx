@@ -11,6 +11,7 @@ import { categoryName } from "@/cms/catalog";
 import { getContent } from "@/cms/content";
 import { getReviews } from "@/server/live-data";
 import { getProductBySlug, getProductSlugs, getRelatedProducts } from "@/services/products";
+import type { ReviewSummary } from "@/types";
 
 const SITE_URL = process.env.NEXT_PUBLIC_SITE_URL ?? "https://vetrillai-clothing.vercel.app";
 
@@ -47,6 +48,11 @@ export default async function ProductPage({ params }: { params: Promise<{ slug: 
   if (!product) notFound();
   const related = await getRelatedProducts(product, 8);
   const { catalog, settings } = await getContent();
+  // Reviews are an extra: when they can't be read, the product must still open and sell.
+  const reviews = await getReviews(product.id).catch((e) => {
+    console.error("[store] reviews unavailable", e);
+    return { reviews: [], distribution: [0, 0, 0, 0, 0] } satisfies ReviewSummary;
+  });
 
   const jsonLd = {
     "@context": "https://schema.org",
@@ -88,7 +94,7 @@ export default async function ProductPage({ params }: { params: Promise<{ slug: 
           </div>
         </div>
       </div>
-      <Reviews product={product} summary={await getReviews(product.id)} />
+      <Reviews product={product} summary={reviews} />
       <div className="bg-paper">
         <ProductRail eyebrow="Complete the look" title={<>You may also <span className="italic text-olive">love</span></>} products={related} href={`/shop?category=${product.category}`} linkLabel="Shop the category" />
       </div>
