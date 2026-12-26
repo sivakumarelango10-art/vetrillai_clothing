@@ -2,7 +2,7 @@ import { mkdtempSync, readdirSync, rmSync } from "node:fs";
 import os from "node:os";
 import path from "node:path";
 import sharp from "sharp";
-import { afterAll, beforeAll, describe, expect, it, vi } from "vitest";
+import { afterAll, afterEach, beforeAll, describe, expect, it, vi } from "vitest";
 import { extensionFor, sniffType } from "@/cms/media";
 import type { ContentRepository } from "@/cms/repository/types";
 import { buildSeedContent } from "@/cms/seed";
@@ -105,5 +105,22 @@ describe("supabase repository", () => {
     vi.stubGlobal("fetch", fetchMock);
     await expect(new SupabaseRepository("https://db.test", "key").discardDraft("owner")).rejects.toMatchObject({ message: "There is no published version to revert to." });
     expect(fetchMock.mock.calls.some(([url]) => url.includes("cms_discard_draft"))).toBe(false);
+  });
+});
+
+describe("which storage the website editor uses", () => {
+  afterEach(() => {
+    vi.unstubAllEnvs();
+    vi.resetModules();
+  });
+
+  it("is Supabase with only the names from .env.example set, as on Vercel", async () => {
+    vi.resetModules();
+    vi.stubEnv("VERCEL", "1");
+    vi.stubEnv("SUPABASE_URL", undefined);
+    vi.stubEnv("NEXT_PUBLIC_SUPABASE_URL", "https://project.supabase.co");
+    vi.stubEnv("SUPABASE_SECRET_KEY", "test-key");
+    const repo = (await import("@/cms/repository")).getRepository();
+    expect([repo.kind, repo.writable]).toEqual(["supabase", true]);
   });
 });

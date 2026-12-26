@@ -7,7 +7,8 @@ import { RepositoryError, type AuditEntry, type ContentRepository, type MediaAss
 /*
  * Supabase repository (PostgREST + Storage REST APIs, server-side only).
  * Requires the tables, functions and bucket from supabase/migrations/ and:
- *   SUPABASE_URL, SUPABASE_SECRET_KEY         (server env only — never NEXT_PUBLIC_)
+ *   NEXT_PUBLIC_SUPABASE_URL                    (or SUPABASE_URL)
+ *   SUPABASE_SECRET_KEY                         (server env only — never NEXT_PUBLIC_)
  *   SUPABASE_MEDIA_BUCKET                       (optional, default "media")
  * The secret key never reaches the browser: this module is server-only and
  * every caller is an authorised server action / route handler.

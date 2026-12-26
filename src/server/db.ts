@@ -8,15 +8,16 @@ import { createClient, type SupabaseClient } from "@supabase/supabase-js";
 
 let client: SupabaseClient | null = null;
 
-const url = () => process.env.SUPABASE_URL || process.env.NEXT_PUBLIC_SUPABASE_URL;
-const secret = () => process.env.SUPABASE_SECRET_KEY || process.env.SUPABASE_SERVICE_ROLE_KEY;
+/** The one place these settings are read, so every part of the server agrees on whether Supabase is connected. */
+export const supabaseUrl = () => process.env.SUPABASE_URL || process.env.NEXT_PUBLIC_SUPABASE_URL;
+export const supabaseSecret = () => process.env.SUPABASE_SECRET_KEY || process.env.SUPABASE_SERVICE_ROLE_KEY;
 
-export const dbConfigured = () => Boolean(url() && secret());
+export const dbConfigured = () => Boolean(supabaseUrl() && supabaseSecret());
 
 export function serverDb(): SupabaseClient {
   if (client) return client;
-  const [u, k] = [url(), secret()];
-  if (!u || !k) throw new Error("SUPABASE_URL and SUPABASE_SECRET_KEY are not set on this server.");
+  const [u, k] = [supabaseUrl(), supabaseSecret()];
+  if (!u || !k) throw new Error("NEXT_PUBLIC_SUPABASE_URL and SUPABASE_SECRET_KEY are not set on this server.");
   client = createClient(u, k, {
     auth: { persistSession: false, autoRefreshToken: false },
     // Never let Next.js cache a database answer, and don't hang a request on a slow database.

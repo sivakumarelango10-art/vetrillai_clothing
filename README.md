@@ -100,7 +100,8 @@ TEST_DATABASE_URL=postgresql://postgres:postgres@127.0.0.1:57322/postgres npm te
 
 Put the local URL and keys in `.env.e2e` under the names from `.env.example`, plus
 `NEXT_PUBLIC_SITE_URL=http://localhost:3006`, `ADMIN_BOOTSTRAP_EMAIL=owner@example.com` and
-`RAZORPAY_WEBHOOK_SECRET=local-hook`. The CLI can't read an `.env.local` that starts with a byte order mark;
+`RAZORPAY_WEBHOOK_SECRET=local-hook`. Also add a blank `SUPABASE_URL=`, so a value in `.env.local` can't point the
+tests at the real database. The CLI can't read an `.env.local` that starts with a byte order mark;
 save it as plain UTF-8.
 
 ## Design system
