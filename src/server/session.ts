@@ -1,9 +1,10 @@
 import "server-only";
-import { redirect } from "next/navigation";
+import { forbidden, redirect } from "next/navigation";
 import { cache } from "react";
 import { isSupabaseConfigured } from "@/utils/supabase/config";
 import { createClient } from "@/utils/supabase/server";
 import type { CurrentUser } from "@/types";
+import { serviceError } from "./db";
 
 /** An error whose message is safe to show to the visitor. */
 export class UserError extends Error {}
@@ -27,7 +28,7 @@ export const getUser = cache(async (): Promise<CurrentUser | null> => {
   const id = data?.claims.sub;
   if (!id) return null;
   const { data: p, error } = await supabase.from("profiles").select("id, email, full_name, phone, avatar_url, role, account_status, created_at").eq("id", id).maybeSingle();
-  if (error) throw new Error(`profile: ${error.message}`);
+  if (error) throw serviceError("profile", error.message);
   if (!p || p.account_status !== "active") return null;
   return { id: p.id, email: p.email, fullName: p.full_name, phone: p.phone, avatarUrl: p.avatar_url, role: p.role === "admin" ? "admin" : "user", createdAt: p.created_at };
 });
@@ -39,7 +40,8 @@ export async function requireUserPage(next: string): Promise<CurrentUser> {
 
 export async function requireAdminPage(): Promise<CurrentUser> {
   const user = await requireUserPage("/admin");
-  if (user.role !== "admin") redirect("/account");
+  // The proxy already answered 403. This holds even if a request ever gets past it.
+  if (user.role !== "admin") forbidden();
   return user;
 }
 

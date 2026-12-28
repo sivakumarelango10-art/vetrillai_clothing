@@ -1,12 +1,10 @@
 import { SiteProvider, ThemeStyle } from "@/cms/client/site-context";
 import { getSiteContent } from "@/cms/content";
 import { toPublicContent } from "@/cms/public";
-import { CartDrawer } from "@/components/cart/cart-drawer";
 import { PreviewBar } from "@/components/cms/preview-bar";
 import { Footer } from "@/components/layout/footer";
 import { AnnouncementBar, Header } from "@/components/layout/header";
-import { MobileMenu } from "@/components/layout/mobile-menu";
-import { SearchOverlay } from "@/components/layout/overlays";
+import { LazyPanels } from "@/components/layout/lazy-panels";
 import { CustomCursor, ScrollProgress } from "@/components/motion/effects";
 import { Preloader } from "@/components/motion/preloader";
 import { LiveUpdates } from "@/components/shared/live-updates";
@@ -31,9 +29,7 @@ export default async function StoreLayout({ children }: { children: React.ReactN
           {children}
         </main>
         <Footer />
-        <CartDrawer />
-        <SearchOverlay />
-        <MobileMenu />
+        <LazyPanels />
         <PreviewBar />
         {!preview && <LiveUpdates />}
       </div>

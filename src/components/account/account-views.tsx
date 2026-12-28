@@ -11,6 +11,7 @@ import { toast } from "sonner";
 import { z } from "zod";
 import { Dialog, DialogContent, DialogDescription, DialogHeader, DialogTitle } from "@/components/ui/dialog";
 import { formatDate, formatPrice } from "@/lib/format";
+import { call, showError } from "@/lib/call";
 import { passwordField, profileSchema, savedAddressSchema } from "@/lib/schemas";
 import { cn } from "@/lib/utils";
 import { changePasswordAction } from "@/server/actions/auth";
@@ -26,10 +27,10 @@ import { OrderCard } from "./order-ui";
 type OrderCardData = OrderSummary & { items: OrderLine[] };
 
 /** Runs a server action from a button or form: shows the problem, or returns the data. */
-async function call<T>(p: Promise<ActionResult<T>>): Promise<{ data: T } | null> {
-  const r = await p.catch(() => ({ ok: false as const, error: "We couldn't reach the store. Check your connection and try again." }));
+async function run<T>(p: Promise<ActionResult<T>>): Promise<{ data: T } | null> {
+  const r = await call(p);
   if (r.ok) return { data: r.data };
-  toast.error(r.error);
+  showError(r);
   return null;
 }
 
@@ -42,7 +43,7 @@ export function AccountOverview({ user, orders }: { user: CurrentUser; orders: O
   const spent = orders.filter((o) => o.paymentStatus === "paid").reduce((s, o) => s + o.total, 0);
 
   const save = async (v: z.infer<typeof profileSchema>) => {
-    if (!(await call(saveProfileAction(v)))) return;
+    if (!(await run(saveProfileAction(v)))) return;
     setEdit(false);
     toast.success("Profile updated");
     router.refresh();
@@ -168,7 +169,7 @@ export function AddressBook({ initial }: { initial: Address[] }) {
     reset(a === "new" ? { label: "", fullName: "", phone: "", line1: "", line2: "", city: "", state: "", pincode: "" } : a);
   };
   const save = async (v: z.output<typeof savedAddressSchema>) => {
-    const done = await call(saveAddressAction(editing === "new" || !editing ? null : editing.id, v));
+    const done = await run(saveAddressAction(editing === "new" || !editing ? null : editing.id, v));
     if (!done) return;
     setList(done.data);
     setEditing(null);
@@ -176,7 +177,7 @@ export function AddressBook({ initial }: { initial: Address[] }) {
   };
   const change = (p: () => ReturnType<typeof deleteAddressAction>, message: string) =>
     start(async () => {
-      const done = await call(p());
+      const done = await run(p());
       if (!done) return;
       setList(done.data);
       toast(message);
@@ -269,17 +270,17 @@ export function AccountSettings({ user, preferences }: { user: CurrentUser; pref
     start(async () => {
       const next = { ...prefs, [key]: on };
       setPrefs(next);
-      if (await call(savePreferencesAction(next))) toast(`${label} ${on ? "on" : "off"}`);
+      if (await run(savePreferencesAction(next))) toast(`${label} ${on ? "on" : "off"}`);
       else setPrefs(prefs);
     });
   const changePw = async (v: z.infer<typeof pwSchema>) => {
-    if (!(await call(changePasswordAction(v.current, v.next)))) return;
+    if (!(await run(changePasswordAction(v.current, v.next)))) return;
     reset();
     toast.success("Password updated", { description: "Other devices have been signed out." });
   };
   const remove = () =>
     start(async () => {
-      if (await call(deleteAccountAction(typed))) window.location.assign("/");
+      if (await run(deleteAccountAction(typed))) window.location.assign("/");
     });
 
   return (

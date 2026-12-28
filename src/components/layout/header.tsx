@@ -28,7 +28,7 @@ export function AnnouncementBar() {
   const msg = messages[i % messages.length];
   const style = { background: bar.background || undefined, color: bar.textColor || undefined };
   return (
-    <div className="relative z-50 flex h-9 items-center justify-center overflow-hidden bg-olive px-4 text-ivory" style={style}>
+    <aside aria-label="Announcement" className="relative z-50 flex h-9 items-center justify-center overflow-hidden bg-olive px-4 text-ivory" style={style}>
       <AnimatePresence mode="wait" initial={false}>
         <motion.p key={msg.id} initial={{ y: 14, opacity: 0 }} animate={{ y: 0, opacity: 1 }} exit={{ y: -14, opacity: 0 }} transition={{ duration: 0.55, ease: EASE }} className="truncate text-center text-[11px] tracking-[0.22em] uppercase">
           {msg.href ? (
@@ -40,7 +40,7 @@ export function AnnouncementBar() {
           )}
         </motion.p>
       </AnimatePresence>
-    </div>
+    </aside>
   );
 }
 
@@ -64,7 +64,7 @@ function CountBadge({ count }: { count: number }) {
 }
 
 const iconBtn =
-  "relative inline-flex size-10 items-center justify-center rounded-full transition-colors duration-300 hover:bg-current/5 [&_svg]:size-[19px] [&_svg]:stroke-[1.4]";
+  "relative inline-flex h-11 w-11 max-[359px]:w-9 items-center justify-center rounded-full transition-colors duration-300 hover:bg-current/5 [&_svg]:size-[19px] [&_svg]:stroke-[1.4]";
 
 function NavLinkItem({ item, open, onOpen, onClose }: { item: NavItem; open: string | null; onOpen: (id: string) => void; onClose: () => void }) {
   const pathname = usePathname();

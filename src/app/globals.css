@@ -3,6 +3,12 @@
 @import "shadcn/tailwind.css";
 
 @custom-variant dark (&:is(.dark *));
+/* Phones, tablets and any touch screen: controls grow to at least 44px there. */
+@custom-variant touch {
+  @media (width < 64rem), (pointer: coarse) {
+    @slot;
+  }
+}
 
 /* ------------------------------------------------------------------
    VETRILLAI — design tokens
@@ -22,11 +28,11 @@
   --color-sand: #ede6da;
   --color-linen: #e4dacb;
   --color-beige: #c8b595;
-  --color-taupe: #8c8173;
+  --color-taupe: #6e675d;
   --color-ink: #161513;
   --color-olive: #3b4426;
   --color-olive-light: #5d6a3f;
-  --color-clay: #a4643f;
+  --color-clay: #945735;
 }
 
 @theme inline {
@@ -116,9 +122,9 @@
   --input: #d6cbb9;
   --ring: #3b4426;
   --chart-1: #3b4426;
-  --chart-2: #a4643f;
+  --chart-2: #945735;
   --chart-3: #c8b595;
-  --chart-4: #8c8173;
+  --chart-4: #6e675d;
   --chart-5: #161513;
   --radius: 0.25rem;
   --sidebar: #161513;
@@ -307,13 +313,44 @@
   html { scroll-behavior: auto; }
   *, *::before, *::after {
     animation-duration: 0.01ms !important;
+    animation-delay: 0s !important;
     animation-iteration-count: 1 !important;
     transition-duration: 0.01ms !important;
   }
   .grain { display: none; }
 }
 
+/* ------------------------------------------------------------------
+   Entrances above the fold. Plain CSS, so they start with the first paint
+   instead of keeping the page hidden until the scripts have loaded.
+   --d is the delay.
+------------------------------------------------------------------- */
+.page-enter { animation: page-enter 0.45s var(--ease-luxe); }
+.rise-in { animation: rise-in 0.7s var(--ease-luxe) var(--d, 0s) both; }
+.word-rise { animation: word-rise 0.95s var(--ease-luxe) var(--d, 0s) both; }
+.settle { animation: settle 2.2s var(--ease-luxe) both; }
+.curtain { transform-origin: top; animation: curtain 1.1s cubic-bezier(0.76, 0, 0.24, 1) both; }
+.error-leaf { animation: rise-in 0.8s var(--ease-luxe) both, float 9s ease-in-out 0.8s infinite; }
+@keyframes page-enter { from { transform: translateY(12px); } to { transform: none; } }
+@keyframes rise-in { from { opacity: 0; transform: translateY(14px); } to { opacity: 1; transform: none; } }
+@keyframes word-rise { from { transform: translateY(110%) rotate(4deg); } to { transform: none; } }
+@keyframes settle { from { transform: scale(1.12); } to { transform: none; } }
+@keyframes curtain { from { transform: none; } to { transform: scaleY(0); visibility: hidden; } }
+
+/* Brand intro, once per browser session. It runs and leaves by itself, also when scripts are late. */
+.vt-preloader { pointer-events: none; animation: intro-leave 0.65s cubic-bezier(0.76, 0, 0.24, 1) 1.15s both; }
+.vt-preloader .intro-line { transform-origin: left; animation: intro-line 1.1s var(--ease-silk) both; }
+@keyframes intro-leave { from { clip-path: inset(0); } to { clip-path: inset(0 0 100% 0); visibility: hidden; } }
+@keyframes intro-line { from { transform: scaleX(0); } to { transform: none; } }
 .intro-seen .vt-preloader { display: none; }
+
+@media (width < 64rem), (pointer: coarse) {
+  /* Below 16px, iPhones zoom the page when a field gets the focus. */
+  :is(select, textarea, input:not([type="checkbox"], [type="radio"], [type="range"], [type="color"], .font-display)) { font-size: 16px; }
+  /* The admin is dense on a desktop and finger-sized on a phone. */
+  .admin-theme :is(button, a.flex, a.inline-flex, select, input:not([type="checkbox"], [type="radio"])) { min-height: 44px; }
+  .admin-theme :is(button, a.size-8, a.size-9) { min-width: 44px; }
+}
 
 /* Art-directed images: switch focal point with the source breakpoint. */
 @media (min-width: 768px) {

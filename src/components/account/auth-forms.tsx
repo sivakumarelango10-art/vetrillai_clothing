@@ -11,6 +11,8 @@ import { toast } from "sonner";
 import { z } from "zod";
 import { emailField, loginSchema, passwordField, registerSchema as accountSchema } from "@/lib/schemas";
 import { cn } from "@/lib/utils";
+import { call } from "@/lib/call";
+import type { ActionResult } from "@/types";
 import { requestPasswordResetAction, resendConfirmationAction, resetPasswordAction, signInAction, signUpAction, startGoogleAction } from "@/server/actions/auth";
 import { Field } from "../forms/field";
 import { EASE } from "../motion/reveal";
@@ -19,9 +21,6 @@ import { LuxeButton } from "../shared/luxe-button";
 
 /* ------------------------------------------------------------------ */
 
-const OFFLINE = "We couldn't reach the store. Check your connection and try again.";
-/** A failed request must not leave the form hanging. */
-const attempt = <T,>(p: Promise<T>) => p.catch(() => ({ ok: false as const, error: OFFLINE }));
 
 function Notice({ error }: { error: string }) {
   return (
@@ -65,7 +64,7 @@ function GoogleButton({ next, onError }: { next: string; onError: (m: string) =>
   const start = async () => {
     setBusy(true);
     onError("");
-    const r = await attempt(startGoogleAction(next));
+    const r = await call(startGoogleAction(next));
     if (r.ok) return window.location.assign(r.data.url);
     setBusy(false);
     onError(r.error);
@@ -80,13 +79,13 @@ function GoogleButton({ next, onError }: { next: string; onError: (m: string) =>
   );
 }
 
-function CheckEmail({ email, title, children, resend }: { email: string; title: string; children: React.ReactNode; resend: () => Promise<{ ok: true } | { ok: false; error: string }> }) {
+function CheckEmail({ email, title, children, resend }: { email: string; title: string; children: React.ReactNode; resend: () => Promise<ActionResult<unknown>> }) {
   const [state, setState] = useState<"idle" | "busy" | "sent">("idle");
   const [error, setError] = useState("");
   const again = async () => {
     setState("busy");
     setError("");
-    const r = await attempt(resend());
+    const r = await call(resend());
     setState(r.ok ? "sent" : "idle");
     if (!r.ok) setError(r.error);
   };
@@ -104,7 +103,7 @@ function CheckEmail({ email, title, children, resend }: { email: string; title: 
         </LuxeButton>
       </div>
       <p className="mt-8 text-[14px] text-taupe">
-        <Link href="/login" className="font-semibold text-ink underline-offset-4 hover:underline">
+        <Link href="/login" className="inline-flex min-h-11 items-center font-semibold text-ink underline-offset-4 hover:underline">
           Back to sign in
         </Link>
       </p>
@@ -135,7 +134,7 @@ export function LoginForm() {
 
   const onSubmit = async (v: z.infer<typeof loginSchema>) => {
     setError("");
-    const r = await attempt(signInAction({ ...v, next }));
+    const r = await call(signInAction({ ...v, next }));
     if (!r.ok) return setError(r.error);
     if ("unconfirmed" in r.data) return setUnconfirmed(v.email);
     router.replace(r.data.redirectTo);
@@ -204,7 +203,7 @@ export function RegisterForm() {
 
   const onSubmit = async (v: RegisterValues) => {
     setError("");
-    const r = await attempt(signUpAction({ fullName: v.fullName, email: v.email, phone: v.phone, password: v.password, next }));
+    const r = await call(signUpAction({ fullName: v.fullName, email: v.email, phone: v.phone, password: v.password, next }));
     if (!r.ok) return setError(r.error);
     if ("checkEmail" in r.data) return setSentTo(v.email);
     router.replace(r.data.redirectTo);
@@ -241,7 +240,7 @@ export function RegisterForm() {
         </div>
         <Field label="Confirm password" type="password" autoComplete="new-password" enterKeyHint="done" error={e.confirm?.message} {...register("confirm")} />
         <div>
-          <label className="flex cursor-pointer items-start gap-3 text-[14px] leading-relaxed text-ink/80">
+          <label className="flex min-h-11 cursor-pointer items-start gap-3 text-[14px] leading-relaxed text-ink/80">
             <input type="checkbox" className="mt-1 size-[18px] shrink-0 accent-[var(--color-olive)]" aria-invalid={!!e.terms} {...register("terms")} />
             <span>
               I agree to the <Link href="/terms" className="font-medium text-ink underline underline-offset-4">Terms</Link> and <Link href="/privacy-policy" className="font-medium text-ink underline underline-offset-4">Privacy Policy</Link>.
@@ -271,7 +270,7 @@ export function ForgotPasswordForm() {
 
   const onSubmit = async (v: z.infer<typeof forgotSchema>) => {
     setError("");
-    const r = await attempt(requestPasswordResetAction(v.email));
+    const r = await call(requestPasswordResetAction(v.email));
     if (r.ok) setSentTo(v.email);
     else setError(r.error);
   };
@@ -294,7 +293,7 @@ export function ForgotPasswordForm() {
       </form>
       <p className="mt-8 text-center text-[14px] text-taupe">
         Remembered it?{" "}
-        <Link href="/login" className="font-semibold text-ink underline-offset-4 hover:underline">
+        <Link href="/login" className="inline-flex min-h-11 items-center font-semibold text-ink underline-offset-4 hover:underline">
           Back to sign in
         </Link>
       </p>
@@ -316,7 +315,7 @@ export function ResetPasswordForm() {
   const { register, handleSubmit, formState } = useForm<z.infer<typeof resetSchema>>({ resolver: zodResolver(resetSchema), defaultValues: { password: "", confirm: "" } });
   const onSubmit = async (v: z.infer<typeof resetSchema>) => {
     setError("");
-    const r = await attempt(resetPasswordAction(v.password));
+    const r = await call(resetPasswordAction(v.password));
     if (!r.ok) return setError(r.error);
     toast.success("Password updated");
     router.replace(r.data.redirectTo);
@@ -332,7 +331,7 @@ export function ResetPasswordForm() {
         <Submit loading={formState.isSubmitting} label="Update password" loadingLabel="Updating…" />
       </form>
       <p className="mt-8 text-center text-[14px] text-taupe">
-        <Link href="/login" className="font-semibold text-ink underline-offset-4 hover:underline">
+        <Link href="/login" className="inline-flex min-h-11 items-center font-semibold text-ink underline-offset-4 hover:underline">
           Back to sign in
         </Link>
       </p>

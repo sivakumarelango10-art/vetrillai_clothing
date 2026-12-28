@@ -3,6 +3,7 @@
 import { AnimatePresence, motion } from "motion/react";
 import { ArrowLeft, Lock, ShoppingBag } from "lucide-react";
 import Link from "next/link";
+import { toast } from "sonner";
 import { useCatalog } from "@/cms/client/site-context";
 import { formatPrice } from "@/lib/format";
 import { useCart } from "@/stores/cart";
@@ -83,13 +84,26 @@ export function CartPageView() {
   const hydrated = useUI((s) => s.hydrated);
   const items = useBag();
   const price = useQuote(items);
-  const clear = useCart((s) => s.clear);
+  const clear = () => {
+    const { items, coupon, clear, restore, applyCoupon } = useCart.getState();
+    clear();
+    toast("Your bag is empty", {
+      action: {
+        label: "Undo",
+        onClick: () => {
+          restore(items);
+          if (coupon) applyCoupon(coupon);
+        },
+      },
+    });
+  };
   const { products } = useCatalog();
   const suggestions = products.filter((p) => !items.some((i) => i.productId === p.id) && p.stockStatus !== "out_of_stock").slice(0, 8);
 
   if (!hydrated) {
     return (
-      <div className="container-luxe grid gap-10 py-16 lg:grid-cols-12">
+      // As tall as the window, so the footer doesn't jump when the bag appears.
+      <div className="container-luxe grid min-h-svh content-start gap-10 py-16 lg:grid-cols-12" role="status" aria-label="Loading your bag">
         <div className="space-y-4 lg:col-span-7">
           {[0, 1].map((i) => (
             <div key={i} className="flex gap-4">

@@ -1,13 +1,5 @@
-"use client";
-
-import { motion } from "motion/react";
-
-/* Route-level entrance. Only opacity + translate (no filter) so fixed-position
-   children such as drawers and sticky bars keep the viewport as their containing block. */
+/* Route-level entrance. It only moves (never hides) the page, so the content counts as visible from the first paint,
+   and the transform ends at "none": fixed children such as drawers keep the window as their frame. */
 export default function StoreTemplate({ children }: { children: React.ReactNode }) {
-  return (
-    <motion.div initial={{ opacity: 0, y: 12 }} animate={{ opacity: 1, y: 0 }} transition={{ duration: 0.45, ease: [0.22, 1, 0.36, 1] }}>
-      {children}
-    </motion.div>
-  );
+  return <div className="page-enter">{children}</div>;
 }

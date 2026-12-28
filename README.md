@@ -47,7 +47,7 @@ src/
   proxy.ts       refreshes sessions, sends signed-out visitors to /login
   server/        server-only: session and roles, orders, payments, rate limits, email, actions/*
   stores/        zustand: cart, wishlist, ui
-supabase/migrations/   0001 CMS storage, 0002 commerce
+supabase/migrations/   0001 CMS storage, 0002 commerce, 0003 error log, 0004 order search indexes
 tests/           unit tests, db/ (Postgres), e2e/ (Playwright)
 ```
 
@@ -68,6 +68,15 @@ select private.set_user_role('old-admin@example.com', 'user');
 ```
 
 The function refuses unverified emails and refuses to remove the last administrator.
+
+## Errors
+
+Every status and its wording is defined once, in `src/lib/errors.ts`. API routes answer with
+`{ success: false, error: { code, message, status, requestId } }` (`src/server/http.ts`), server actions with
+`{ ok: false, error, code, reference }` (`src/server/failure.ts`), and client code calls actions through `call()`
+(`src/lib/call.ts`), which also turns a lost connection or a timeout into a message. Unexpected errors go to the server
+output and to `error_log`, cleaned of personal data and secrets, one row per problem per day, kept for 30 days.
+Administrators see them at `/admin/settings/errors`. Without migration 0003 they appear in the server output only.
 
 ## Website editor
 
@@ -110,7 +119,7 @@ Tokens live in `src/app/globals.css` (`@theme`), shared components in `src/compo
 
 | Area | Standard |
 | --- | --- |
-| Colours | Ivory `#f7f3ec` (page), Paper `#fbf9f5` (cards), Sand `#ede6da`, Beige `#c8b595`, Ink `#161513` (text/primary), Olive `#3b4426` (brand accent from the logo), Clay `#a4643f` (sale/alerts), Taupe `#8c8173` (secondary text) |
+| Colours | Ivory `#f7f3ec` (page), Paper `#fbf9f5` (cards), Sand `#ede6da`, Beige `#c8b595`, Ink `#161513` (text/primary), Olive `#3b4426` (brand accent from the logo), Clay `#945735` (sale/alerts), Taupe `#6e675d` (secondary text) |
 | Display / headings | Cormorant Garamond 500 — `.display-xl`, `.display-lg`, `.display-md`, `.heading-sm`, `.product-name` (fluid `clamp()` sizes) |
 | Body / UI | Manrope — body 15px (`.body-md`), 16–17px (`.body-lg`), captions 12px; nav `.nav-link` 12px/600/0.14em; eyebrows `.eyebrow` 11px/600/0.18em; prices `.price` 600 tabular |
 | Minimum sizes | UI text ≥ 11px; form inputs 16px on phones (prevents iOS zoom); tap targets ≥ 40–44px |
@@ -138,10 +147,10 @@ Tokens live in `src/app/globals.css` (`@theme`), shared components in `src/compo
 
 ## Deploying
 
-Database first, website second: with `SUPABASE_SECRET_KEY` set but the tables missing, the store shows its built-in content and nobody can order. Both migrations can be run again safely and don't delete data.
+Database first, website second: with `SUPABASE_SECRET_KEY` set but the tables missing, the store shows its built-in content and nobody can order. All migrations can be run again safely and don't delete data.
 
 1. Back up: Supabase → Database → Backups.
-2. Run `supabase/migrations/0001_cms.sql`, then `0002_commerce.sql`, in the Supabase SQL editor
+2. Run `supabase/migrations/0001_cms.sql`, `0002_commerce.sql`, `0003_error_log.sql` and `0004_order_indexes.sql` in order, in the Supabase SQL editor
    (or `npx prisma db execute --file supabase/migrations/0002_commerce.sql --url "<DIRECT_URL>"`).
 3. `npm run db:seed` publishes the original content if the database has none.
 4. Vercel → Settings → Environment Variables: set the names from `.env.example` for Production. For Preview use

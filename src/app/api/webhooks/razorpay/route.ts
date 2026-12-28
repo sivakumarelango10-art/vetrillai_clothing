@@ -2,6 +2,9 @@ import { revalidateTag } from "next/cache";
 import { after } from "next/server";
 import { INVENTORY_TAG } from "@/cms/content";
 import { must, serverDb } from "@/server/db";
+import { toFailure } from "@/server/failure";
+import { apiError, notAllowed } from "@/server/http";
+import { logError } from "@/server/log";
 import { notifyOrder } from "@/server/notify";
 import { ensureCaptured, toPaise, webhookSignatureValid, type RazorpayPayment } from "@/server/razorpay";
 
@@ -17,16 +20,21 @@ interface Event {
 
 const HANDLED = ["payment.authorized", "payment.captured", "payment.failed", "order.paid", "refund.processed"];
 
+export const GET = notAllowed("POST");
+export const PUT = GET;
+export const PATCH = GET;
+export const DELETE = GET;
+
 export async function POST(request: Request) {
-  if (Number(request.headers.get("content-length") ?? 0) > 500_000) return new Response("Too large", { status: 413 });
+  if (Number(request.headers.get("content-length") ?? 0) > 500_000) return apiError(413, "The event is too large.");
   const raw = await request.text();
-  if (!webhookSignatureValid(raw, request.headers.get("x-razorpay-signature") ?? "")) return new Response("Invalid signature", { status: 401 });
+  if (!webhookSignatureValid(raw, request.headers.get("x-razorpay-signature") ?? "")) return apiError(401, "The signature is not valid.", { code: "INVALID_SIGNATURE" });
 
   let event: Event;
   try {
     event = JSON.parse(raw) as Event;
   } catch {
-    return new Response("Invalid body", { status: 400 });
+    return apiError(400, "The body is not valid JSON.");
   }
   let payment = event.payload?.payment?.entity;
   if (!HANDLED.includes(event.event) || !payment) return Response.json({ outcome: "ignored" });
@@ -63,13 +71,13 @@ export async function POST(request: Request) {
       revalidateTag(INVENTORY_TAG, { expire: 0 });
       const column = type === "refund.processed" ? "provider_payment_id" : "provider_order_id";
       const { data: row, error } = await db.from("payments").select("order_id, status").eq(column, type === "refund.processed" ? payment.id : payment.order_id).maybeSingle();
-      if (error) console.error("[payments] order for email", error.message);
+      if (error) after(() => logError({ source: "payment", route: "order for email", status: 502, code: "BAD_GATEWAY", error: error.message }));
       else if (row && outcome === "confirmed") after(() => Promise.all([notifyOrder(row.order_id, "payment_received"), notifyOrder(row.order_id, "admin_new_order")]));
       else if (row?.status === "refunded") after(() => notifyOrder(row.order_id, "refunded"));
     }
     return Response.json({ outcome });
   } catch (e) {
-    console.error(`[payments] webhook ${event.event} failed`, e);
-    return new Response("Try again", { status: 500 });
+    const { requestId } = toFailure("payment", `webhook ${event.event}`, e);
+    return apiError(500, undefined, { requestId });
   }
 }

@@ -1,5 +1,5 @@
 import { z } from "zod";
-import { hexColor, id, imageSrc, isoDate, linkHref, seo, text } from "./primitives";
+import { accentHex, hexColor, id, imageSrc, isoDate, linkHref, seo, text } from "./primitives";
 
 /** Product-specific badge shown before the automatic ones ("" = none). */
 const customBadge = z.object({ text: text(30).default(""), bg: hexColor.default("#161513"), fg: hexColor.default("#f7f3ec") });
@@ -81,8 +81,8 @@ export const collectionSchema = z.object({
 const badgeStyle = z.object({
   enabled: z.boolean().default(true),
   text: text(30),
-  bg: hexColor,
-  fg: hexColor,
+  bg: accentHex,
+  fg: accentHex,
 });
 
 export const badgesSchema = z.object({
@@ -94,13 +94,13 @@ export const badgesSchema = z.object({
   styles: z
     .object({
       sold_out: badgeStyle.prefault({ text: "Out of stock", bg: "#161513", fg: "#f7f3ec" }),
-      sale: badgeStyle.prefault({ text: "Sale −{percent}%", bg: "#a4643f", fg: "#f7f3ec" }),
+      sale: badgeStyle.prefault({ text: "Sale −{percent}%", bg: "#945735", fg: "#f7f3ec" }),
       limited: badgeStyle.prefault({ text: "Limited edition", bg: "#c8b595", fg: "#161513" }),
       exclusive: badgeStyle.prefault({ text: "Exclusive", bg: "#f7f3ec", fg: "#3b4426" }),
       new: badgeStyle.prefault({ text: "New arrival", bg: "#f7f3ec", fg: "#161513" }),
       trending: badgeStyle.prefault({ text: "Trending", bg: "#161513", fg: "#f7f3ec" }),
       bestseller: badgeStyle.prefault({ text: "Bestseller", bg: "#3b4426", fg: "#f7f3ec" }),
-      low_stock: badgeStyle.prefault({ text: "Only {stock} left", bg: "#f7f3ec", fg: "#a4643f" }),
+      low_stock: badgeStyle.prefault({ text: "Only {stock} left", bg: "#f7f3ec", fg: "#945735" }),
     })
     .prefault({}),
 });

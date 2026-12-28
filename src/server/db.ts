@@ -26,8 +26,25 @@ export function serverDb(): SupabaseClient {
   return client;
 }
 
+/**
+ * An error from the database. When the database is slow or away, the digest starts with the status,
+ * which is the only part of a server error that Next.js passes on to error pages.
+ */
+export function serviceError(what: string, message: string): Error {
+  const error = new Error(`${what}: ${message}`);
+  const status = outageStatus(message);
+  return status ? Object.assign(error, { digest: `${status}-${crypto.randomUUID().slice(0, 8)}` }) : error;
+}
+
+/** 504 when a service was too slow, 503 when it could not be reached, null for any other problem. */
+export function outageStatus(message: string): 503 | 504 | null {
+  if (/TimeoutError|due to timeout|ETIMEDOUT|statement timeout/i.test(message)) return 504;
+  if (/fetch failed|ECONNREFUSED|ECONNRESET|ENOTFOUND|EAI_AGAIN|connection (refused|closed)|\b50[23]\b/i.test(message)) return 503;
+  return null;
+}
+
 /** Unwraps a Supabase result. The database message goes to the log, never to the visitor. */
 export function must<T>(res: { data: T; error: { message: string } | null }, what: string): NonNullable<T> {
-  if (res.error) throw new Error(`${what}: ${res.error.message}`);
+  if (res.error) throw serviceError(what, res.error.message);
   return res.data as NonNullable<T>;
 }

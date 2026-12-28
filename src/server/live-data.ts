@@ -53,18 +53,20 @@ export async function withLiveData(content: SiteContent): Promise<SiteContent> {
 
 const toReview = (r: { id: string; author_name: string; rating: number; title: string; body: string; size: string; verified: boolean; created_at: string }): Review => ({ id: r.id, author: r.author_name, rating: r.rating, title: r.title, body: r.body, size: r.size, verified: r.verified, date: r.created_at });
 
-/** Approved reviews of one product. */
+const SHOWN = 50;
+
+/** Approved reviews of one product: one query, or two when it has more than a page of them. */
 export async function getReviews(productId: string): Promise<ReviewSummary> {
   "use cache";
   cacheTag(REVIEWS_TAG);
   cacheLife("hours");
   if (!dbConfigured()) return { reviews: [], distribution: [0, 0, 0, 0, 0] };
   const db = serverDb();
-  const approved = () => db.from("product_reviews").select("rating", { count: "exact", head: true }).eq("product_id", productId).eq("status", "approved");
-  const [list, ...counts] = await Promise.all([
-    db.from("product_reviews").select("id, author_name, rating, title, body, size, verified, created_at").eq("product_id", productId).eq("status", "approved").order("created_at", { ascending: false }).limit(50),
-    ...[1, 2, 3, 4, 5].map((n) => approved().eq("rating", n)),
-  ]);
-  for (const c of counts) if (c.error) throw new Error(`review counts: ${c.error.message}`);
-  return { reviews: must(list, "reviews").map(toReview), distribution: counts.map((c) => c.count ?? 0) as ReviewSummary["distribution"] };
+  const mine = () => db.from("product_reviews");
+  const list = must(await mine().select("id, author_name, rating, title, body, size, verified, created_at").eq("product_id", productId).eq("status", "approved").order("created_at", { ascending: false }).limit(SHOWN), "reviews");
+  // The stars of everything: already in hand unless there are more reviews than the page shows.
+  const stars = list.length < SHOWN ? list : await all<{ rating: number }>("review ratings", (a, b) => mine().select("rating").eq("product_id", productId).eq("status", "approved").order("id").range(a, b));
+  const distribution: ReviewSummary["distribution"] = [0, 0, 0, 0, 0];
+  for (const { rating } of stars) distribution[rating - 1]++;
+  return { reviews: list.map(toReview), distribution };
 }

@@ -4,6 +4,7 @@ import { AnimatePresence, motion } from "motion/react";
 import { Loader2, Tag, X } from "lucide-react";
 import { useState } from "react";
 import { toast } from "sonner";
+import { call } from "@/lib/call";
 import { checkCouponAction } from "@/server/actions/shop";
 import { useCart } from "@/stores/cart";
 import { basketOf } from "./use-bag";
@@ -23,7 +24,7 @@ export function CouponField() {
     e.preventDefault();
     if (!code.trim()) return setError("Enter a code");
     setLoading(true);
-    const res = await checkCouponAction(code, basketOf(useCart.getState().items)).catch(() => ({ ok: false as const, error: "We couldn't reach the store. Please try again." }));
+    const res = await call(checkCouponAction(code, basketOf(useCart.getState().items)));
     setLoading(false);
     if (!res.ok) return setError(res.error);
     apply({ code: res.data.code, description: res.data.description });

@@ -48,7 +48,8 @@ export function ProductCard({ product, priority = false, className, sizes = DEFA
             src={cover.src}
             alt={cover.alt}
             fill
-            priority={priority}
+            preload={priority}
+            fetchPriority={priority ? "high" : undefined}
             sizes={sizes}
             className={cn(
               "object-cover object-[50%_20%] transition-[transform,opacity] duration-700 ease-[var(--ease-luxe)] md:group-hover/card:scale-[1.03]",
@@ -83,7 +84,7 @@ export function ProductCard({ product, priority = false, className, sizes = DEFA
               aria-expanded={quick}
               aria-label={quick ? "Close size picker" : `Quick add ${product.name} to bag`}
               className={cn(
-                "absolute right-1.5 z-10 inline-flex size-10 items-center justify-center rounded-full bg-ivory/95 text-ink shadow-sm backdrop-blur transition-[opacity,background-color,color] duration-300 hover:bg-ink hover:text-ivory sm:right-2.5 md:opacity-0 md:group-hover/card:opacity-100 md:focus-visible:opacity-100",
+                "absolute right-1.5 z-10 inline-flex size-11 items-center justify-center rounded-full bg-ivory/95 text-ink shadow-sm backdrop-blur transition-[opacity,background-color,color] duration-300 hover:bg-ink hover:text-ivory sm:right-2.5 md:opacity-0 md:group-hover/card:opacity-100 md:focus-visible:opacity-100",
                 lowStock && !quick ? "bottom-9" : "bottom-1.5 sm:bottom-2.5",
                 quick && "bg-ink text-ivory md:opacity-100",
               )}
@@ -104,7 +105,7 @@ export function ProductCard({ product, priority = false, className, sizes = DEFA
                   <p className="mb-2 text-center text-[11px] font-semibold tracking-[0.12em] text-taupe uppercase">Select size</p>
                   <div className="grid grid-cols-3 gap-1.5">
                     {product.sizes.map((s) => (
-                      <button key={s} type="button" onClick={() => quickAdd(s)} disabled={!colorInStock(product, s)} className="h-10 border border-ink/15 text-[13px] font-medium transition-colors hover:border-ink hover:bg-ink hover:text-ivory disabled:pointer-events-none disabled:text-ink/30 disabled:line-through">
+                      <button key={s} type="button" onClick={() => quickAdd(s)} disabled={!colorInStock(product, s)} className="h-11 border border-ink/15 text-[13px] font-medium transition-colors hover:border-ink hover:bg-ink hover:text-ivory disabled:pointer-events-none disabled:text-ink/30 disabled:line-through">
                         {s}
                       </button>
                     ))}
@@ -120,19 +121,19 @@ export function ProductCard({ product, priority = false, className, sizes = DEFA
         <div className="flex items-center justify-between gap-2">
           <p className="truncate text-[11px] font-semibold tracking-[0.12em] text-taupe uppercase">{categoryName(catalog, product.category)}</p>
           {product.reviewCount > 0 && (
-            <span className="flex shrink-0 items-center gap-1 text-[12px] font-medium text-ink/70" aria-label={`Rated ${product.rating} out of 5`}>
+            <span className="flex shrink-0 items-center gap-1 text-[12px] font-medium text-ink/70" role="img" aria-label={`Rated ${product.rating} out of 5`}>
               <Star className="size-3 fill-clay stroke-clay" /> {product.rating.toFixed(1)}
             </span>
           )}
         </div>
-        <h3 className="product-name mt-1 line-clamp-2">
-          <Link href={href} className="transition-colors hover:text-olive">
+        <h3 className="product-name mt-1">
+          <Link href={href} className="line-clamp-2 transition-colors touch:min-h-11 hover:text-olive">
             {product.name}
           </Link>
         </h3>
         <Price price={product.price} salePrice={product.salePrice} className="mt-1.5" />
         {product.colors.length > 0 && (
-          <div className="mt-2 flex items-center gap-2" aria-label={`Colour: ${product.colors.map((c) => c.name).join(", ")}`}>
+          <div className="mt-2 flex items-center gap-2" role="img" aria-label={`Colour: ${product.colors.map((c) => c.name).join(", ")}`}>
             {product.colors.map((c) => (
               <span key={c.name} className="size-3 rounded-full ring-1 ring-ink/15 ring-offset-2 ring-offset-ivory" style={{ background: c.hex }} />
             ))}

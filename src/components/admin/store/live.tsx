@@ -4,6 +4,7 @@ import { useRouter } from "next/navigation";
 import { createContext, useCallback, useContext, useEffect, useRef, useState } from "react";
 import { toast } from "sonner";
 import { useRealtime, type LiveEvent } from "@/hooks/use-realtime";
+import { call, showError } from "@/lib/call";
 import { setStockAction, stockAction } from "@/server/actions/admin";
 import type { ActionResult } from "@/types";
 
@@ -13,16 +14,11 @@ type Topic = "order" | "inventory" | "customer" | "published" | "inbox";
 type Listener = { topics: Topic[]; run: () => void };
 
 const listeners = new Set<Listener>();
-const offline = (e: unknown): { ok: false; error: string } => {
-  console.error("[admin] request failed", e);
-  return { ok: false, error: "The server couldn't be reached. Check your connection and try again." };
-};
-
 /** Runs an admin action; a failure becomes a toast and returns null. */
 export async function attempt<T>(request: Promise<ActionResult<T>>): Promise<{ data: T } | null> {
-  const res = await request.catch(offline);
+  const res = await call(request);
   if (res.ok) return { data: res.data };
-  toast.error(res.error);
+  showError(res);
   return null;
 }
 
@@ -35,7 +31,7 @@ export function useRemote<T>(key: string, load: () => Promise<ActionResult<T>>, 
   });
   const reload = useCallback(async () => {
     const seq = ++latest.current.seq;
-    const res = await latest.current.load().catch(offline);
+    const res = await call(latest.current.load());
     if (seq !== latest.current.seq) return;
     setState((s) => (res.ok ? { key, data: res.data, error: "" } : { key, data: s.data, error: res.error }));
   }, [key]);

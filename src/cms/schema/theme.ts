@@ -1,5 +1,5 @@
 import { z } from "zod";
-import { hexColor } from "./primitives";
+import { accentHex, hexColor } from "./primitives";
 
 /* Storefront design tokens. The admin panel never reads these —
    it keeps its own fixed white/black palette. */
@@ -35,7 +35,7 @@ export const themeSchema = z.object({
       border: hexColor.default("#e2d9cb"),
       buttonBg: hexColor.default("#161513"),
       buttonText: hexColor.default("#f7f3ec"),
-      sale: hexColor.default("#a4643f"),
+      sale: accentHex.default("#945735"),
       footerBg: hexColor.default("#161513"),
       footerText: hexColor.default("#f7f3ec"),
     })

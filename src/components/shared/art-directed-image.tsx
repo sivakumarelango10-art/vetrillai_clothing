@@ -25,7 +25,7 @@ export function ArtDirectedImage({
   mobilePosition?: string;
   desktopPosition?: string;
 }) {
-  const common = { alt, sizes: "100vw", priority };
+  const common = { alt, sizes: "100vw", preload: priority, fetchPriority: priority ? ("high" as const) : undefined };
   const {
     props: { srcSet: desktopSet },
   } = getImageProps({ ...common, src: desktop, width: 1920, height: 1080, quality: 75 });

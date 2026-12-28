@@ -8,7 +8,7 @@ import type { Section } from "@/cms/schema";
 import { useMediaQuery } from "@/hooks/use-media-query";
 import { cn } from "@/lib/utils";
 import { Magnetic } from "../../motion/effects";
-import { EASE, SplitText } from "../../motion/reveal";
+import { EASE, SplitText, delay } from "../../motion/reveal";
 import { ArtDirectedImage } from "../../shared/art-directed-image";
 import { LuxeLink } from "../../shared/luxe-button";
 
@@ -22,7 +22,7 @@ const POS: Record<string, string> = { center: "50% 50%", top: "50% 15%", bottom:
 function SlideImage({ slide, priority, sizes, position }: { slide: Section<"hero">["settings"]["slides"][number]; priority: boolean; sizes: string; position: string }) {
   if (!slide.desktopImage) return <div className="absolute inset-0 bg-sand" />;
   if (slide.mobileImage) return <ArtDirectedImage mobile={slide.mobileImage} desktop={slide.desktopImage} alt={slide.alt} priority={priority} mobilePosition={position} desktopPosition={position} />;
-  return <Image src={slide.desktopImage} alt={slide.alt} fill priority={priority} sizes={sizes} className="object-cover" style={{ objectPosition: position }} />;
+  return <Image src={slide.desktopImage} alt={slide.alt} fill preload={priority} fetchPriority={priority ? "high" : undefined} sizes={sizes} className="object-cover" style={{ objectPosition: position }} />;
 }
 
 function RotatingSeal({ text }: { text: string }) {
@@ -59,19 +59,19 @@ function Copy({ s, onDark }: { s: Section<"hero">["settings"]; onDark: boolean }
   const fade = s.animation !== "none";
   const textStyle = s.textColor ? { color: s.textColor } : undefined;
   const headingStyle = { "--hs-m": HEADING[s.headingSizeMobile], "--hs-d": HEADING_D[s.headingSizeDesktop] } as React.CSSProperties;
-  const enter = (delay: number) => (fade ? { initial: { opacity: 0, y: 14 }, animate: { opacity: 1, y: 0 }, transition: { delay, duration: 0.8, ease: EASE } } : {});
+  const enter = fade ? "rise-in" : "";
   return (
     <div className={cn("flex flex-col", ALIGN[s.alignMobile], ALIGN_LG[s.alignDesktop])} style={textStyle}>
       {s.eyebrow && (
-        <motion.p {...enter(0.4)} className={cn("eyebrow flex items-center gap-3", onDark ? "text-ivory/85" : "text-olive")}>
+        <p style={delay(0.2)} className={cn(enter, "eyebrow flex items-center gap-3", onDark ? "text-ivory/85" : "text-olive")}>
           <span className={cn("h-px w-8 sm:w-10", onDark ? "bg-ivory/70" : "bg-olive")} /> {s.eyebrow}
-        </motion.p>
+        </p>
       )}
       <h1 className="sec-heading mt-6 font-display leading-[0.94] font-[number:var(--heading-weight)]" style={headingStyle}>
         {reveal ? (
           <>
-            {s.heading && <SplitText text={s.heading} animateOnMount delay={0.45} />}
-            {s.headingAccent && <SplitText text={s.headingAccent} animateOnMount delay={0.65} wordClassName={cn("italic", !s.textColor && (onDark ? "text-beige" : "text-olive"))} />}
+            {s.heading && <SplitText text={s.heading} animateOnMount delay={0.25} />}
+            {s.headingAccent && <SplitText text={s.headingAccent} animateOnMount delay={0.4} wordClassName={cn("italic", !s.textColor && (onDark ? "text-beige" : "text-olive"))} />}
           </>
         ) : (
           <>
@@ -81,12 +81,12 @@ function Copy({ s, onDark }: { s: Section<"hero">["settings"]; onDark: boolean }
         )}
       </h1>
       {s.description && (
-        <motion.p {...enter(0.9)} className={cn("body-lg mt-7 max-w-md", onDark ? "text-ivory/85" : "text-ink/70")}>
+        <p style={delay(0.5)} className={cn(enter, "body-lg mt-7 max-w-md", onDark ? "text-ivory/85" : "text-ink/70")}>
           {s.description}
-        </motion.p>
+        </p>
       )}
       {(s.primaryCta.label || s.secondaryCta.label) && (
-        <motion.div {...enter(1.1)} className="mt-10 flex flex-wrap items-center gap-4">
+        <div style={delay(0.6)} className={cn(enter, "mt-10 flex flex-wrap items-center gap-4")}>
           {s.primaryCta.label && (
             <Magnetic>
               <LuxeLink href={s.primaryCta.href || "/shop"} size="lg" variant={onDark ? "light" : "primary"}>
@@ -99,17 +99,17 @@ function Copy({ s, onDark }: { s: Section<"hero">["settings"]; onDark: boolean }
               {s.secondaryCta.label}
             </LuxeLink>
           )}
-        </motion.div>
+        </div>
       )}
       {s.stats.length > 0 && (
-        <motion.dl {...enter(1.4)} className={cn("mt-14 hidden max-w-md grid-cols-3 gap-6 border-t pt-6 sm:grid", onDark ? "border-ivory/20" : "border-ink/10")}>
+        <dl style={delay(0.75)} className={cn(enter, "mt-14 hidden max-w-md grid-cols-3 gap-6 border-t pt-6 sm:grid", onDark ? "border-ivory/20" : "border-ink/10")}>
           {s.stats.map((st) => (
             <div key={st.id}>
               <dt className="font-display text-3xl">{st.value}</dt>
               <dd className={cn("mt-1 text-xs", onDark ? "text-ivory/70" : "text-taupe")}>{st.label}</dd>
             </div>
           ))}
-        </motion.dl>
+        </dl>
       )}
     </div>
   );
@@ -121,7 +121,7 @@ function SlideDots({ slides, i, setI, seconds }: { slides: Section<"hero">["sett
   return (
     <div className="-mb-3 -ml-1.5 flex sm:ml-0" role="tablist" aria-label="Hero slides">
       {slides.map((s, k) => (
-        <button key={s.id} role="tab" aria-selected={k === i} aria-label={s.label || `Slide ${k + 1}`} onClick={() => setI(k)} className="flex h-11 items-center px-1.5">
+        <button key={s.id} role="tab" aria-selected={k === i} aria-label={s.label || `Slide ${k + 1}`} onClick={() => setI(k)} className="flex h-11 min-w-11 items-center px-1.5">
           <span className="relative block h-[2px] w-7 overflow-hidden bg-ivory/35 sm:w-10">
             {k === i && <motion.span className="absolute inset-0 origin-left bg-ivory" initial={{ scaleX: 0 }} animate={{ scaleX: 1 }} transition={{ duration: reduce || seconds <= 0 ? 0 : seconds, ease: "linear" }} />}
           </span>
@@ -150,7 +150,7 @@ export function HeroSection({ section }: { section: Section<"hero"> }) {
 
   const caption = slide && (slide.label || s.slides.length > 1) && (
     <div className="absolute inset-x-0 bottom-0 flex flex-col items-start gap-1 p-4 text-ivory min-[375px]:p-5 sm:flex-row sm:items-end sm:justify-between sm:gap-4 sm:p-7">
-      <AnimatePresence mode="wait">
+      <AnimatePresence mode="wait" initial={false}>
         {slide.label ? (
           <motion.div key={slide.id} initial={{ opacity: 0, y: 12 }} animate={{ opacity: 1, y: 0 }} exit={{ opacity: 0, y: -12 }} transition={{ duration: 0.6, ease: EASE }}>
             <Link href={slide.href || "#"} className="group block">
@@ -215,35 +215,29 @@ export function HeroSection({ section }: { section: Section<"hero"> }) {
       <div className="container-luxe relative grid grid-cols-1 items-center gap-10 pt-6 pb-16 [min-height:calc(var(--h-m)-var(--header-h)-2.25rem)] lg:grid-cols-12 lg:gap-6 lg:pt-10 lg:pb-20 lg:[min-height:calc(var(--h-d)-var(--header-h)-2.25rem)]">
         <div className={cn("relative order-1 lg:order-2 lg:col-span-6", s.alignDesktop === "right" ? "lg:order-1" : "lg:col-start-7")}>
           <motion.div style={reduce ? undefined : { y: yMain }} className="relative ml-auto w-full max-w-[560px]">
-            <motion.div
-              initial={s.animation === "reveal" ? { clipPath: "inset(100% 0 0 0)" } : s.animation === "fade" ? { opacity: 0 } : false}
-              animate={{ clipPath: "inset(0% 0 0 0)", opacity: 1 }}
-              transition={{ duration: 1.5, delay: 0.2, ease: [0.76, 0, 0.24, 1] }}
-              className="relative aspect-[4/5] overflow-hidden bg-sand sm:aspect-[3/4]"
-            >
+            <div className={cn("relative aspect-[4/5] overflow-hidden bg-sand sm:aspect-[3/4]", s.animation === "fade" && "rise-in")}>
               {slides("(min-width: 1024px) 45vw, 100vw")}
               <div aria-hidden className="absolute inset-0" style={{ background: `linear-gradient(to top, ${s.overlayColor || "#000"} 0%, transparent 55%)`, opacity: Math.max(0.15, overlay * 2) }} />
               {caption}
-            </motion.div>
+              {/* The picture is there from the first paint; a curtain in the page colour slides off it. */}
+              {s.animation === "reveal" && <div aria-hidden className="curtain absolute -inset-px bg-ivory" style={{ background: section.style.background || undefined }} />}
+            </div>
 
             {s.detailImage && (
               <motion.div
                 style={reduce ? undefined : { y: ySmall }}
-                initial={{ opacity: 0, y: 60 }}
-                animate={{ opacity: 1, y: 0 }}
-                transition={{ duration: 1.3, delay: 0.9, ease: EASE }}
                 className="absolute -bottom-10 -left-4 hidden w-[38%] border-[6px] border-ivory shadow-[0_30px_60px_-25px_rgba(22,21,19,0.45)] sm:block lg:-left-24"
               >
-                <div className="relative aspect-[3/4] overflow-hidden">
+                <div className="rise-in relative aspect-[3/4] overflow-hidden" style={delay(0.6)}>
                   <Image src={s.detailImage} alt="" fill sizes="240px" className="animate-ken-burns object-cover" />
                 </div>
               </motion.div>
             )}
 
             {s.showSeal && (
-              <motion.div initial={{ opacity: 0, scale: 0.6 }} animate={{ opacity: 1, scale: 1 }} transition={{ duration: 1, delay: 1.2, ease: EASE }} className="absolute -top-8 -right-2 sm:-right-8">
+              <div className="rise-in absolute -top-8 -right-2 sm:-right-8" style={delay(0.8)}>
                 <RotatingSeal text={s.sealText} />
-              </motion.div>
+              </div>
             )}
           </motion.div>
         </div>

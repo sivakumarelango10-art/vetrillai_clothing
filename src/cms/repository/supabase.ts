@@ -1,5 +1,6 @@
 import "server-only";
 import { randomUUID } from "node:crypto";
+import { redact } from "@/server/log";
 import { extensionFor } from "../media";
 import type { SiteContent, VersionSummary } from "../schema";
 import { RepositoryError, type AuditEntry, type ContentRepository, type MediaAsset, type MediaUpload, type StoredDocument } from "./types";
@@ -37,13 +38,14 @@ export class SupabaseRepository implements ContentRepository {
 
   private async rest<T>(pathAndQuery: string, init: RequestInit = {}): Promise<T> {
     const res = await fetch(`${this.url}/rest/v1/${pathAndQuery}`, {
+      signal: AbortSignal.timeout(15_000),
       ...init,
       cache: "no-store",
       headers: { apikey: this.key, Authorization: `Bearer ${this.key}`, "Content-Type": "application/json", Prefer: "return=representation", ...(init.headers ?? {}) },
     });
     if (res.status === 409) throw new RepositoryError("Someone else saved changes since you opened the editor. Reload to get the latest draft.", "conflict");
     if (!res.ok) {
-      console.error(`[cms] Supabase error ${res.status} on ${pathAndQuery.split("?")[0]}`, await res.text());
+      console.error(`[cms] Supabase error ${res.status} on ${pathAndQuery.split("?")[0]}`, redact(await res.text()));
       throw new RepositoryError(`The database rejected the request (${res.status}). Nothing was changed.`, "storage");
     }
     const body = await res.text();
@@ -102,8 +104,18 @@ export class SupabaseRepository implements ContentRepository {
   }
 
   async listMedia() {
-    const rows = await this.rest<MediaAsset[]>("cms_media?select=*&order=created_at.desc");
-    return rows.map(fromRow);
+    // The API returns at most 1000 rows at a time.
+    const rows: MediaAsset[] = [];
+    for (let from = 0; ; from += 1000) {
+      const got = await this.rest<MediaAsset[]>(`cms_media?select=*&order=created_at.desc,id&limit=1000&offset=${from}`);
+      rows.push(...got.map(fromRow));
+      if (got.length < 1000) return rows;
+    }
+  }
+
+  async getMedia(id: string) {
+    const rows = await this.rest<MediaAsset[]>(`cms_media?id=eq.${encodeURIComponent(id)}&select=*`);
+    return rows[0] ? fromRow(rows[0]) : null;
   }
 
   async uploadMedia(upload: MediaUpload, actor: string) {
@@ -115,7 +127,10 @@ export class SupabaseRepository implements ContentRepository {
       headers: { apikey: this.key, Authorization: `Bearer ${this.key}`, "Content-Type": upload.mime, "x-upsert": "false", "Cache-Control": "max-age=31536000" },
       body: new Uint8Array(upload.bytes),
     });
-    if (!res.ok) throw new RepositoryError(`Upload failed: ${await res.text()}`, "storage");
+    if (!res.ok) {
+      console.error(`[cms] storage refused an upload: ${res.status}`, redact(await res.text()));
+      throw new RepositoryError("The file store didn't accept this file. Please try again.", "storage");
+    }
     const url = `${this.url}/storage/v1/object/public/${this.bucket}/${key}`;
     const row = { id, url, path: key, name: upload.fileName.replace(/\.[^.]+$/, "").slice(0, 120), alt: upload.alt, category: upload.category, folder: upload.folder, mime: upload.mime, size: upload.bytes.length, width: upload.width, height: upload.height, created_by: actor };
     await this.rest("cms_media", { method: "POST", body: JSON.stringify(row) });
@@ -123,17 +138,17 @@ export class SupabaseRepository implements ContentRepository {
   }
 
   async updateMedia(id: string, patch: Partial<Pick<MediaAsset, "name" | "alt" | "category" | "folder">>) {
-    const rows = await this.rest<MediaAsset[]>(`cms_media?id=eq.${id}`, { method: "PATCH", body: JSON.stringify(patch) });
+    const rows = await this.rest<MediaAsset[]>(`cms_media?id=eq.${encodeURIComponent(id)}`, { method: "PATCH", body: JSON.stringify(patch) });
     if (!rows[0]) throw new RepositoryError("Asset not found.", "not_found");
     return fromRow(rows[0]);
   }
 
   async deleteMedia(id: string) {
-    const rows = await this.rest<MediaAsset[]>(`cms_media?id=eq.${id}&select=path`);
+    const rows = await this.rest<MediaAsset[]>(`cms_media?id=eq.${encodeURIComponent(id)}&select=path`);
     if (!rows[0]) throw new RepositoryError("Asset not found.", "not_found");
     const res = await fetch(`${this.url}/storage/v1/object/${this.bucket}/${rows[0].path}`, { method: "DELETE", headers: { apikey: this.key, Authorization: `Bearer ${this.key}` } });
     if (!res.ok && res.status !== 404) throw new RepositoryError("The file could not be removed from storage. Nothing was deleted.", "storage");
-    await this.rest(`cms_media?id=eq.${id}`, { method: "DELETE" });
+    await this.rest(`cms_media?id=eq.${encodeURIComponent(id)}`, { method: "DELETE" });
   }
 
   async audit({ actor, action, detail, actorId }: Omit<AuditEntry, "id" | "at"> & { actorId?: string }) {

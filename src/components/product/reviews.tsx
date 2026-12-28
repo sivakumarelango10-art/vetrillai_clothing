@@ -1,30 +1,24 @@
 "use client";
 
-import { zodResolver } from "@hookform/resolvers/zod";
 import { AnimatePresence, motion } from "motion/react";
 import { BadgeCheck, Star } from "lucide-react";
+import dynamic from "next/dynamic";
 import Link from "next/link";
 import { usePathname } from "next/navigation";
 import { useState } from "react";
-import { useForm, useWatch } from "react-hook-form";
-import { toast } from "sonner";
-import { z } from "zod";
 import { Dialog, DialogContent, DialogDescription, DialogHeader, DialogTitle } from "@/components/ui/dialog";
 import { formatDate } from "@/lib/format";
-import { reviewSchema } from "@/lib/schemas";
 import { cn } from "@/lib/utils";
-import { submitReviewAction } from "@/server/actions/shop";
 import { useSession } from "@/stores/ui";
 import type { Product, ReviewSummary } from "@/types";
 import { Reveal } from "../motion/reveal";
 import { LuxeButton } from "../shared/luxe-button";
 
-const schema = reviewSchema.omit({ productId: true, size: true });
-type Values = z.infer<typeof schema>;
+const ReviewForm = dynamic(() => import("./review-form"), { ssr: false });
 
 function Stars({ value, className }: { value: number; className?: string }) {
   return (
-    <span className={cn("flex", className)} aria-label={`${value} out of 5 stars`}>
+    <span className={cn("flex", className)} role="img" aria-label={`${value} out of 5 stars`}>
       {Array.from({ length: 5 }).map((_, i) => (
         <Star key={i} className={cn("size-3.5", i < Math.round(value) ? "fill-ink stroke-ink" : "stroke-ink/25")} />
       ))}
@@ -41,17 +35,6 @@ export function Reviews({ product, summary }: { product: Product; summary: Revie
   const { reviews, distribution } = summary;
   const count = distribution.reduce((a, b) => a + b, 0);
   const dist = [5, 4, 3, 2, 1].map((n) => ({ n, pct: count ? Math.round((distribution[n - 1] / count) * 100) : 0 }));
-
-  const { register, handleSubmit, setValue, control, formState, reset } = useForm<Values>({ resolver: zodResolver(schema), defaultValues: { rating: 0, title: "", body: "", author: "" } });
-  const rating = useWatch({ control, name: "rating" });
-
-  const onSubmit = async (v: Values) => {
-    const r = await submitReviewAction({ ...v, productId: product.id }).catch(() => ({ ok: false as const, error: "We couldn't reach the store. Please try again." }));
-    if (!r.ok) return void toast.error(r.error);
-    reset();
-    setOpen(false);
-    toast.success("Thank you for your review", { description: "It appears here once our team has checked it." });
-  };
 
   return (
     <section id="reviews" className="scroll-mt-28 border-t border-ink/10 py-20 lg:py-28" aria-labelledby="reviews-title">
@@ -120,7 +103,7 @@ export function Reviews({ product, summary }: { product: Product; summary: Revie
             </AnimatePresence>
           </ul>
           {reviews.length > 3 && (
-            <button onClick={() => setShowAll((v) => !v)} className="eyebrow link-underline mt-4 text-ink">
+            <button onClick={() => setShowAll((v) => !v)} className="eyebrow link-underline mt-4 min-h-11 text-ink">
               {showAll ? "Show fewer" : `Show all ${reviews.length} reviews`}
             </button>
           )}
@@ -133,41 +116,7 @@ export function Reviews({ product, summary }: { product: Product; summary: Revie
             <DialogTitle className="font-display text-3xl font-medium">Write a review</DialogTitle>
             <DialogDescription>{product.name}</DialogDescription>
           </DialogHeader>
-          <form method="post" onSubmit={handleSubmit(onSubmit)} className="space-y-5" noValidate>
-            <div>
-              <p className="eyebrow mb-2">Rating</p>
-              <div className="flex gap-1" role="radiogroup" aria-label="Rating">
-                {[1, 2, 3, 4, 5].map((n) => (
-                  <motion.button whileTap={{ scale: 0.8 }} type="button" key={n} role="radio" aria-checked={rating === n} aria-label={`${n} stars`} onClick={() => setValue("rating", n, { shouldValidate: true })}>
-                    <Star className={cn("size-7 transition-colors", n <= rating ? "fill-clay stroke-clay" : "stroke-ink/30")} />
-                  </motion.button>
-                ))}
-              </div>
-              {formState.errors.rating && <p className="mt-1 text-xs text-destructive">{formState.errors.rating.message}</p>}
-            </div>
-            {(
-              [
-                ["author", "Your name", "input"],
-                ["title", "Title", "input"],
-                ["body", "Your review", "textarea"],
-              ] as const
-            ).map(([k, label, el]) => (
-              <div key={k}>
-                <label htmlFor={`rv-${k}`} className="eyebrow mb-2 block">
-                  {label}
-                </label>
-                {el === "input" ? (
-                  <input id={`rv-${k}`} {...register(k)} className="h-11 w-full border border-ink/15 bg-paper px-3 text-sm outline-none focus:border-ink" />
-                ) : (
-                  <textarea id={`rv-${k}`} rows={4} {...register(k)} className="w-full border border-ink/15 bg-paper p-3 text-sm outline-none focus:border-ink" />
-                )}
-                {formState.errors[k] && <p className="mt-1 text-xs text-destructive">{formState.errors[k]?.message}</p>}
-              </div>
-            ))}
-            <LuxeButton type="submit" full disabled={formState.isSubmitting}>
-              {formState.isSubmitting ? "Submitting…" : "Submit review"}
-            </LuxeButton>
-          </form>
+          <ReviewForm productId={product.id} onDone={() => setOpen(false)} />
         </DialogContent>
       </Dialog>
     </section>

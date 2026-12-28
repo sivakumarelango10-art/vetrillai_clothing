@@ -7,13 +7,18 @@ vi.mock("@/server/db", () => {
   return {
     serverDb: () => ({ rpc: db.rpc, from: () => query }),
     dbConfigured: () => true,
+    outageStatus: () => null,
     must: (r: { data: unknown; error: { message: string } | null }) => {
       if (r.error) throw new Error(r.error.message);
       return r.data;
     },
   };
 });
-vi.mock("@/server/session", () => ({ UserError: class UserError extends Error {} }));
+vi.mock("@/server/session", () => {
+  class UserError extends Error {}
+  return { UserError, AuthError: class AuthError extends UserError {} };
+});
+vi.mock("@/cms/repository", () => ({ RepositoryError: class RepositoryError extends Error {} }));
 vi.mock("@/server/notify", () => ({ notifyOrder: vi.fn() }));
 vi.mock("@/cms/content", () => ({ INVENTORY_TAG: "inventory" }));
 vi.mock("next/cache", () => ({ revalidateTag: vi.fn() }));

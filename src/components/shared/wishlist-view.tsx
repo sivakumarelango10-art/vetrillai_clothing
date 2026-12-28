@@ -49,12 +49,12 @@ function WishlistItem({ product }: { product: Product }) {
             toast("Removed from wishlist", { description: product.name });
           }}
           aria-label={`Remove ${product.name} from wishlist`}
-          className="absolute top-3 right-3 inline-flex size-9 items-center justify-center rounded-full bg-ivory/90 backdrop-blur transition-transform hover:rotate-90"
+          className="absolute top-3 right-3 inline-flex size-11 items-center justify-center rounded-full bg-ivory/90 backdrop-blur transition-transform hover:rotate-90"
         >
           <X className="size-4" />
         </button>
       </div>
-      <Link href={`/product/${product.slug}`} className="mt-3 line-clamp-1 block font-display text-xl hover:text-olive">
+      <Link href={`/product/${product.slug}`} className="mt-3 line-clamp-1 block font-display text-xl hover:text-olive touch:mt-1 touch:leading-[2.75rem]">
         {product.name}
       </Link>
       <Price price={product.price} salePrice={product.salePrice} className="mt-1" />
@@ -64,7 +64,7 @@ function WishlistItem({ product }: { product: Product }) {
         <>
           <div className="mt-3 flex flex-wrap gap-1.5" role="group" aria-label="Size">
             {product.sizes.map((s) => (
-              <button key={s} onClick={() => setSize(s)} disabled={!colorInStock(product, s)} aria-pressed={size === s} className={cn("disabled:pointer-events-none disabled:text-ink/30 disabled:line-through h-8 min-w-9 border px-2 text-xs transition-colors", size === s ? "border-ink bg-ink text-ivory" : "border-ink/15 hover:border-ink")}>
+              <button key={s} onClick={() => setSize(s)} disabled={!colorInStock(product, s)} aria-pressed={size === s} className={cn("disabled:pointer-events-none disabled:text-ink/30 disabled:line-through h-8 min-w-9 touch:h-11 touch:min-w-11 border px-2 text-xs transition-colors", size === s ? "border-ink bg-ink text-ivory" : "border-ink/15 hover:border-ink")}>
                 {s}
               </button>
             ))}

@@ -16,7 +16,7 @@ const luxeButton = cva(
         link: "px-0! h-auto! min-h-11 text-ink",
       },
       size: {
-        sm: "h-10 px-5",
+        sm: "h-10 px-5 touch:h-11",
         md: "h-12 px-7",
         lg: "h-14 px-9 text-[12.5px]",
         icon: "size-11",

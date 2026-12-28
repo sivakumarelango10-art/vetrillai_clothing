@@ -3,6 +3,7 @@ import { getContent } from "@/cms/content";
 import { formatPrice } from "@/lib/format";
 import type { Order } from "@/types";
 import { serverDb } from "./db";
+import { logError } from "./log";
 import { orderForStaff } from "./orders";
 import { siteOrigin } from "./origin";
 
@@ -59,17 +60,25 @@ export async function notifyOrder(orderId: string, kind: OrderEmail) {
     const { subject, text } = COPY[kind](order);
     const href = `${await siteOrigin()}${staff ? `/admin/orders?open=${order.id}` : `/account/orders/${order.id}`}`;
     const res = await send(to, subject, render(order, text, href, settings.store.name), `${orderId}-${kind}`);
-    if (!res.ok) console.error(`[email] ${kind} refused by the provider: ${res.status}`);
+    if (!res.ok) await logError({ source: "email", route: kind, status: 502, code: "BAD_GATEWAY", error: `The email provider answered ${res.status}` });
     const saved = await db.from("notifications").update({ status: res.ok ? "sent" : "failed", updated_at: new Date().toISOString() }).eq("order_id", orderId).eq("kind", kind);
     if (saved.error) throw new Error(saved.error.message);
   } catch (e) {
-    console.error(`[email] ${kind} for order ${orderId} failed`, e);
+    await logError({ source: "email", route: kind, status: 500, code: "INTERNAL_ERROR", error: e });
   }
 }
 
 /** Tells customers who asked that a piece is back. Requests stay on the list until their email has gone out. */
 export async function notifyRestock(productId: string) {
   if (!emailReady()) return;
+  const sent: string[] = [];
+  let refused = 0;
+  /** Takes everybody who was told off the list. */
+  const settle = async () => {
+    if (!sent.length) return;
+    const done = await serverDb().from("restock_requests").delete().eq("product_id", productId).in("user_id", sent.splice(0));
+    if (done.error) await logError({ source: "email", route: "restock", status: 502, code: "BAD_GATEWAY", error: done.error.message });
+  };
   try {
     const db = serverDb();
     const { data, error } = await db.from("restock_requests").select("user_id, profiles!inner(email)").eq("product_id", productId).limit(200);
@@ -83,13 +92,17 @@ export async function notifyRestock(productId: string) {
       const { email } = r.profiles as unknown as { email: string };
       const res = await send(email, text, { text: `${text}\n\n${href}\n\n${settings.store.name}`, html: `<p>${esc(text)}</p><p><a href="${esc(href)}">See ${esc(product.name)}</a></p><p>${esc(settings.store.name)}</p>` }, `restock-${productId}-${r.user_id}-${new Date().toISOString().slice(0, 10)}`);
       if (!res.ok) {
-        console.error(`[email] restock message refused by the provider: ${res.status}`);
+        refused = res.status;
         continue;
       }
-      const done = await db.from("restock_requests").delete().eq("user_id", r.user_id).eq("product_id", productId);
-      if (done.error) throw new Error(done.error.message);
+      sent.push(r.user_id);
+      // As we go: if the host stops this part way, hardly anybody is told twice.
+      if (sent.length >= 10) await settle();
     }
+    if (refused) await logError({ source: "email", route: "restock", status: 502, code: "BAD_GATEWAY", error: `The email provider answered ${refused}` });
   } catch (e) {
-    console.error(`[email] restock messages for ${productId} failed`, e);
+    await logError({ source: "email", route: "restock", status: 500, code: "INTERNAL_ERROR", error: e });
   }
+  // Also when a later message failed.
+  await settle();
 }

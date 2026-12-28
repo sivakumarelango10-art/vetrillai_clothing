@@ -101,7 +101,7 @@ export function WishlistButton({ product, className, variant = "floating" }: { p
       aria-label={on ? `Remove ${product.name} from wishlist` : `Save ${product.name} to wishlist`}
       className={cn(
         "relative inline-flex items-center justify-center transition-colors",
-        variant === "floating" ? "size-10 rounded-full bg-ivory/90 text-ink backdrop-blur hover:bg-ivory" : "h-12 gap-2.5 border border-ink/15 px-5 text-ink hover:border-ink",
+        variant === "floating" ? "size-11 rounded-full bg-ivory/90 text-ink backdrop-blur hover:bg-ivory" : "h-12 gap-2.5 border border-ink/15 px-5 text-ink hover:border-ink",
         className,
       )}
     >

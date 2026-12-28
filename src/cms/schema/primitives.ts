@@ -26,6 +26,8 @@ export const videoSrc = z
   .refine((v) => v === "" || (IMG_RE.test(v) && /\.(mp4|webm)(\?.*)?$/i.test(v)), "Use an .mp4 or .webm video file");
 
 export const hexColor = z.string().trim().regex(/^#[0-9a-fA-F]{6}$/, "Use a 6-digit hex colour like #3b4426");
+/** The first terracotta was too light for small text (4.2:1). Content saved with it gets its readable successor (5.2:1). */
+export const accentHex = hexColor.transform((c) => (c.toLowerCase() === "#a4643f" ? "#945735" : c));
 export const optionalHex = z.union([hexColor, z.literal("")]);
 
 export const text = (max = 200) => z.string().max(max);

@@ -1,7 +1,7 @@
 "use client";
 
 import { createContext, useContext, useEffect, useMemo, useState } from "react";
-import { sectionSchema, siteContentSchema, type CmsPage, type SiteContent } from "../schema";
+import type { SiteContent } from "../schema";
 import { themeToCss } from "../theme/css";
 
 /*
@@ -21,18 +21,6 @@ const SiteContext = createContext<SiteState | null>(null);
 
 export const PREVIEW_MESSAGE = "vetrillai:cms-preview";
 
-/**
- * While an admin is typing, a section can be briefly invalid (half a link, say).
- * Keep showing its last valid version instead of making it vanish.
- */
-function keepValidSections(raw: unknown, previous: SiteContent | null): unknown {
-  const doc = raw as SiteContent;
-  if (!Array.isArray(doc?.pages)) return raw;
-  const known = new Map((previous?.pages ?? []).flatMap((p) => p.sections.map((s) => [s.id, s] as const)));
-  const pages = doc.pages.map((p: CmsPage) => ({ ...p, sections: (p.sections ?? []).map((s) => (sectionSchema.safeParse(s).success ? s : (known.get(s.id) ?? s))) }));
-  return { ...doc, pages };
-}
-
 /** A section can render separate desktop and mobile elements: use the one on screen. */
 function visibleSection(id: string) {
   const all = [...document.querySelectorAll<HTMLElement>(`[data-section-id="${CSS.escape(id)}"]`)];
@@ -50,6 +38,8 @@ export function SiteProvider({ content, preview, children }: { content: SiteCont
 
   useEffect(() => {
     if (!preview) return;
+    let read: typeof import("./live-content").readLiveContent | undefined;
+    let left = false;
     const onMessage = (e: MessageEvent) => {
       if (e.origin !== window.location.origin) return;
       if (e.data?.type === `${PREVIEW_MESSAGE}:scroll` && typeof e.data.id === "string") {
@@ -60,16 +50,21 @@ export function SiteProvider({ content, preview, children }: { content: SiteCont
         setSelectable(true);
         return;
       }
-      if (e.data?.type !== PREVIEW_MESSAGE) return;
-      setOverride((current) => {
-        const parsed = siteContentSchema.safeParse(keepValidSections(e.data.content, current));
-        return parsed.success ? (parsed.data as SiteContent) : current;
-      });
+      if (e.data?.type !== PREVIEW_MESSAGE || !read) return;
+      const next = read;
+      setOverride((current) => next(e.data.content, current));
     };
     window.addEventListener("message", onMessage);
-    // Tell the editor we're ready to receive live changes.
-    window.parent?.postMessage({ type: `${PREVIEW_MESSAGE}:ready` }, window.location.origin);
-    return () => window.removeEventListener("message", onMessage);
+    void import("./live-content").then((m) => {
+      if (left) return;
+      read = m.readLiveContent;
+      // Tell the editor we're ready to receive live changes.
+      window.parent?.postMessage({ type: `${PREVIEW_MESSAGE}:ready` }, window.location.origin);
+    });
+    return () => {
+      left = true;
+      window.removeEventListener("message", onMessage);
+    };
   }, [preview]);
 
   // Inside the page builder, clicking a section selects it for editing instead of following links.

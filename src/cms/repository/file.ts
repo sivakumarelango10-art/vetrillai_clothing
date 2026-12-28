@@ -155,6 +155,10 @@ export class FileRepository implements ContentRepository {
     return (await readJson<MediaAsset[]>(path.join(ROOT, "media.json"))) ?? [];
   }
 
+  async getMedia(id: string) {
+    return (await this.listMedia()).find((a) => a.id === id) ?? null;
+  }
+
   async uploadMedia(upload: MediaUpload, actor: string) {
     this.ensureWritable();
     const ext = `.${extensionFor(upload.mime)}`;

@@ -5,6 +5,7 @@ import Image from "next/image";
 import { useRef, useState } from "react";
 import { toast } from "sonner";
 import { deleteMediaAction, updateMediaAction } from "@/cms/actions";
+import { call, showError } from "@/lib/call";
 import { MEDIA_CATEGORIES, type MediaAsset, type MediaCategory } from "@/cms/repository/types";
 import type { SiteContent } from "@/cms/schema";
 import { Dialog, DialogDescription, DialogHeader, DialogTitle } from "@/components/ui/dialog";
@@ -35,9 +36,9 @@ function AssetDialog({ asset, used, onClose, onDelete }: { asset: MediaAsset; us
 
   const save = async () => {
     setBusy(true);
-    const res = await updateMediaAction(asset.id, form);
+    const res = await call(updateMediaAction(asset.id, form));
     setBusy(false);
-    if (!res.ok) return void toast.error(res.error);
+    if (!res.ok) return showError(res);
     patchMedia((list) => list.map((a) => (a.id === asset.id ? res.data : a)));
     toast.success("Details saved");
     onClose();
@@ -166,10 +167,10 @@ export function MediaLibrary() {
   const remove = async () => {
     if (!removing) return;
     setBusy(true);
-    const res = await deleteMediaAction(removing.id);
+    const res = await call(deleteMediaAction(removing.id));
     setBusy(false);
     setRemoving(null);
-    if (!res.ok) return void toast.error("Not deleted", { description: res.error });
+    if (!res.ok) return showError(res, "Not deleted");
     patchMedia((l) => l.filter((a) => a.id !== removing.id));
     toast.success("File deleted");
   };

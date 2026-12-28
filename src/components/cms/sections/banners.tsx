@@ -197,7 +197,7 @@ export function CountdownSection({ section }: { section: Section<"countdown"> })
             {(["d", "h", "m", "s"] as const).map((k) => (
               <div key={k} className="min-w-16 border border-current/15 px-3 py-4 sm:min-w-24 sm:px-5">
                 <p className="font-display text-4xl tabular-nums sm:text-6xl">{r ? String(r[k]).padStart(2, "0") : "--"}</p>
-                <p className="mt-1 text-[11px] font-semibold tracking-[0.16em] uppercase opacity-60">{{ d: "Days", h: "Hours", m: "Minutes", s: "Seconds" }[k]}</p>
+                <p className="mt-1 text-[11px] font-semibold tracking-[0.16em] uppercase opacity-75">{{ d: "Days", h: "Hours", m: "Minutes", s: "Seconds" }[k]}</p>
               </div>
             ))}
           </div>

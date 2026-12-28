@@ -55,11 +55,11 @@ export function Footer() {
           {f.columns.map((col) => (
             <div key={col.id}>
               <p className="eyebrow mb-5 text-beige">{col.title}</p>
-              <ul className="space-y-3">
+              <ul className="space-y-3 touch:space-y-0">
                 {col.links.map((l) => (
                   <li key={l.id}>
-                    <Link href={l.href} className="link-underline text-sm text-ivory/75 transition-colors hover:text-ivory">
-                      {l.label}
+                    <Link href={l.href} className="group inline-flex items-center text-sm text-ivory/75 transition-colors hover:text-ivory touch:min-h-11 touch:min-w-11">
+                      <span className="link-underline">{l.label}</span>
                     </Link>
                   </li>
                 ))}
@@ -77,16 +77,16 @@ export function Footer() {
               {f.contact.email && (
                 <li className="flex items-center gap-3">
                   <Mail className="size-4 shrink-0 text-beige" />
-                  <a className="link-underline" href={`mailto:${f.contact.email}`}>
-                    {f.contact.email}
+                  <a className="inline-flex items-center touch:min-h-11" href={`mailto:${f.contact.email}`}>
+                    <span className="link-underline">{f.contact.email}</span>
                   </a>
                 </li>
               )}
               {f.contact.phone && (
                 <li className="flex items-center gap-3">
                   <Phone className="size-4 shrink-0 text-beige" />
-                  <a className="link-underline" href={`tel:${f.contact.phone.replace(/\s+/g, "")}`}>
-                    {f.contact.phone}
+                  <a className="inline-flex items-center touch:min-h-11" href={`tel:${f.contact.phone.replace(/\s+/g, "")}`}>
+                    <span className="link-underline">{f.contact.phone}</span>
                   </a>
                 </li>
               )}
@@ -97,7 +97,7 @@ export function Footer() {
               )}
               {f.social.map((s) => (
                 <li key={s.id}>
-                  <a href={s.url} target="_blank" rel="noreferrer" className="group inline-flex min-h-10 items-center gap-3 capitalize hover:text-ivory">
+                  <a href={s.url} target="_blank" rel="noreferrer" className="group inline-flex min-h-11 items-center gap-3 capitalize hover:text-ivory">
                     <SocialIcon platform={s.platform} className="size-4 text-beige" /> {s.platform === "instagram" ? store.instagramHandle : s.platform}
                     <ArrowUpRight className="size-3.5 transition-transform group-hover:-translate-y-0.5 group-hover:translate-x-0.5" />
                   </a>
@@ -109,11 +109,11 @@ export function Footer() {
       </div>
 
       <div className="border-t border-ivory/10">
-        <div className="container-luxe flex flex-col gap-4 py-6 text-xs text-ivory/55 sm:flex-row sm:items-center sm:justify-between">
+        <div className="container-luxe flex flex-col gap-4 py-6 text-xs text-ivory/70 sm:flex-row sm:items-center sm:justify-between">
           <p>{f.copyright}</p>
           <div className="flex flex-wrap items-center gap-x-5 gap-y-2">
             {f.legalLinks.map((l) => (
-              <Link key={l.id} href={l.href} className="hover:text-ivory">
+              <Link key={l.id} href={l.href} className="inline-flex items-center hover:text-ivory touch:min-h-11 touch:min-w-11">
                 {l.label}
               </Link>
             ))}
@@ -122,7 +122,7 @@ export function Footer() {
             ))}
             {f.paymentNote && (
               <>
-                <span className="text-ivory/30">·</span>
+                <span aria-hidden>·</span>
                 <span>{f.paymentNote}</span>
               </>
             )}

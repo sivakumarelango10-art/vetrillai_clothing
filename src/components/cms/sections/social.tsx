@@ -41,7 +41,7 @@ export function TestimonialsSection({ section }: { section: Section<"testimonial
           {items.length > 1 && (
             <div className="mt-8 flex">
               {items.map((x, k) => (
-                <button key={x.id} onClick={() => setI(k)} aria-label={`Show testimonial ${k + 1}`} className="flex h-11 items-center px-1">
+                <button key={x.id} onClick={() => setI(k)} aria-label={`Show testimonial ${k + 1}`} className="flex h-11 min-w-11 items-center px-1">
                   <span className={cn("block h-[3px] transition-all duration-700", k === i % items.length ? "w-12 bg-olive" : "w-6 bg-current/20 hover:bg-current/40")} />
                 </button>
               ))}
@@ -55,7 +55,7 @@ export function TestimonialsSection({ section }: { section: Section<"testimonial
               <blockquote className="mt-4 font-display text-3xl leading-[1.2] sm:text-[2.6rem]">“{t.quote}”</blockquote>
               <figcaption className="mt-8 flex flex-wrap items-center gap-x-4 gap-y-1">
                 <span className="eyebrow">{t.author}</span>
-                {t.location && <span className="text-sm opacity-60">{t.location}</span>}
+                {t.location && <span className="text-sm opacity-75">{t.location}</span>}
                 {t.product && <span className={cn("text-sm italic", dark ? "text-beige" : "text-olive")}>on the {t.product}</span>}
               </figcaption>
             </motion.figure>
@@ -159,7 +159,7 @@ export function ContactSection({ section }: { section: Section<"contact"> }) {
                     <div>
                       <p className="eyebrow">{c.label}</p>
                       {c.href ? (
-                        <a href={c.href} target={c.href.startsWith("http") ? "_blank" : undefined} rel="noreferrer" className="link-underline mt-0.5 inline-flex min-h-10 items-center text-sm text-ink/80">
+                        <a href={c.href} target={c.href.startsWith("http") ? "_blank" : undefined} rel="noreferrer" className="link-underline mt-0.5 inline-flex min-h-11 items-center text-sm text-ink/80">
                           {c.value}
                         </a>
                       ) : (

@@ -1,8 +1,10 @@
 import sharp from "sharp";
 import { IMAGE_TYPES, MAX_IMAGE_BYTES, MAX_VIDEO_BYTES, VIDEO_TYPES, isCategory, sniffType } from "@/cms/media";
-import { getRepository, RepositoryError, type MediaAsset, type MediaUpload } from "@/cms/repository";
-import { RateLimitError, rateLimit } from "@/server/rate-limit";
-import { AuthError, requireAdmin } from "@/server/session";
+import { getRepository, type MediaAsset, type MediaUpload } from "@/cms/repository";
+import type { ErrorStatus } from "@/lib/errors";
+import { apiError, apiFailure, notAllowed } from "@/server/http";
+import { rateLimit } from "@/server/rate-limit";
+import { requireAdmin } from "@/server/session";
 
 /*
  * Media uploads (multipart/form-data: category, folder, files[]).
@@ -13,7 +15,12 @@ import { AuthError, requireAdmin } from "@/server/session";
 const MAX_REQUEST_BYTES = 100 * 1024 * 1024;
 const MAX_FILES = 20;
 
-const fail = (error: string, status: number) => Response.json({ error }, { status });
+const fail = (message: string, status: ErrorStatus | 411) => apiError(status, message);
+
+export const GET = notAllowed("POST");
+export const PUT = GET;
+export const PATCH = GET;
+export const DELETE = GET;
 
 export async function POST(request: Request) {
   try {
@@ -63,14 +70,11 @@ export async function POST(request: Request) {
     }
 
     const created: MediaAsset[] = [];
-    for (const u of uploads) created.push(await repo.uploadMedia(u, user.email));
+    // Three at a time: much faster than one by one, without flooding the file store.
+    for (let i = 0; i < uploads.length; i += 3) created.push(...(await Promise.all(uploads.slice(i, i + 3).map((u) => repo.uploadMedia(u, user.email)))));
     await repo.audit({ actor: user.email, actorId: user.id, action: "media.upload", detail: created.map((a) => a.url).join(", ").slice(0, 2000) });
     return Response.json({ assets: created });
   } catch (e) {
-    if (e instanceof AuthError) return fail(e.message, e.status);
-    if (e instanceof RateLimitError) return Response.json({ error: e.message }, { status: 429, headers: { "Retry-After": String(e.retryAfter) } });
-    if (e instanceof RepositoryError) return fail(e.message, 409);
-    console.error("[cms] upload failed", e);
-    return fail("The upload failed. Please try again.", 500);
+    return apiFailure("/api/cms/media", e);
   }
 }

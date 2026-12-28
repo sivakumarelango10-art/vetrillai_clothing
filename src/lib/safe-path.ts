@@ -11,9 +11,9 @@ export function safePath(next: string | null | undefined, fallback: string): str
   }
 }
 
-/** Where to go after signing in. Customers asking for the admin panel go to their account. */
+/** Where to go after signing in. Each role has its own start page: asking for the other one's leads to theirs. */
 export function landingPath(role: "admin" | "user", next?: string | null) {
   const home = role === "admin" ? "/admin" : "/account";
   const path = safePath(next, home);
-  return role !== "admin" && /^\/admin(\/|\?|$)/.test(path) ? home : path;
+  return (role === "admin" ? /^\/account\/?([?#]|$)/ : /^\/admin(\/|\?|$)/).test(path) ? home : path;
 }

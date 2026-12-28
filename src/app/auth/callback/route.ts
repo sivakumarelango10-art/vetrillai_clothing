@@ -1,7 +1,10 @@
 import type { EmailOtpType } from "@supabase/supabase-js";
 import { redirect } from "next/navigation";
+import { after } from "next/server";
 import { landingPath } from "@/lib/safe-path";
 import { completeSignIn } from "@/server/auth";
+import { toFailure } from "@/server/failure";
+import { logError } from "@/server/log";
 import { RateLimitError, rateLimit } from "@/server/rate-limit";
 import { UserError } from "@/server/session";
 import { createClient } from "@/utils/supabase/server";
@@ -23,7 +26,8 @@ export async function GET(request: Request) {
       : tokenHash && type && EMAIL_TYPES.includes(type)
         ? await auth.verifyOtp({ token_hash: tokenHash, type })
         : null;
-    if (result?.error) console.warn("[auth] callback refused", result.error.code);
+    const refused = result?.error;
+    if (refused) after(() => logError({ source: "auth", route: "callback", status: 401, code: "INVALID_LINK", error: refused.code }));
     const user = result?.data.user;
     if (user) target = landingPath(await completeSignIn(user), type === "recovery" ? "/reset-password" : params.get("next"));
     // The visitor pressed Cancel on Google's page.
@@ -32,7 +36,7 @@ export async function GET(request: Request) {
     if (e instanceof RateLimitError) target = "/login?error=busy";
     else if (e instanceof UserError) target = "/login?error=suspended";
     else {
-      console.error("[auth] callback failed", e);
+      toFailure("auth", "callback", e);
       target = "/login?error=server";
     }
   }

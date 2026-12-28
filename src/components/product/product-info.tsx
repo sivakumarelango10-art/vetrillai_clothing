@@ -8,6 +8,7 @@ import { toast } from "sonner";
 import { useCatalog, useSettings } from "@/cms/client/site-context";
 import { availableFor, categoryName } from "@/cms/catalog";
 import { cn } from "@/lib/utils";
+import { call, showError } from "@/lib/call";
 import { requestRestockAction } from "@/server/actions/shop";
 import { useCart } from "@/stores/cart";
 import { useSession, useUI } from "@/stores/ui";
@@ -64,7 +65,7 @@ function PincodeCheck({ dispatchText }: { dispatchText: string }) {
           aria-label="PIN code"
           className="h-11 w-full bg-transparent text-sm outline-none placeholder:text-taupe"
         />
-        <button type="submit" className="eyebrow shrink-0 text-ink">
+        <button type="submit" className="eyebrow min-h-11 shrink-0 px-2 text-ink">
           Check
         </button>
       </div>
@@ -166,10 +167,10 @@ export function ProductInfo({ product }: { product: Product }) {
   const notifyMe = async () => {
     if (!userId) return router.push(`/login?next=${encodeURIComponent(`/product/${product.slug}`)}`);
     setWaiting("busy");
-    const r = await requestRestockAction(product.id).catch(() => ({ ok: false as const, error: "We couldn't reach the store. Please try again." }));
+    const r = await call(requestRestockAction(product.id));
     setWaiting(r.ok ? "done" : "idle");
     if (r.ok) toast.success("You're on the waitlist", { description: "We'll get in touch when this piece is back." });
-    else toast.error(r.error);
+    else showError(r);
   };
 
   const share = async () => {
@@ -187,10 +188,10 @@ export function ProductInfo({ product }: { product: Product }) {
 
   return (
     <div>
-      <motion.div initial={{ opacity: 0, y: 20 }} animate={{ opacity: 1, y: 0 }} transition={{ duration: 0.8, ease: EASE }}>
+      <div>
         <div className="flex items-center justify-between gap-4">
           <p className="eyebrow text-olive">{categoryName(catalog, product.category)}</p>
-          <button onClick={share} aria-label="Share this product" className="inline-flex size-9 items-center justify-center rounded-full text-ink/70 hover:bg-ink/5">
+          <button onClick={share} aria-label="Share this product" className="-mr-2 inline-flex size-11 items-center justify-center rounded-full text-ink/70 hover:bg-ink/5">
             <Share2 className="size-4" />
           </button>
         </div>
@@ -209,17 +210,17 @@ export function ProductInfo({ product }: { product: Product }) {
         </a>
         <Price price={product.price} salePrice={product.salePrice} size="lg" className="mt-6" />
         <p className="mt-2 text-[12px] text-taupe">MRP inclusive of all taxes · Free shipping above ₹{commerce.freeShippingThreshold.toLocaleString("en-IN")}</p>
-      </motion.div>
+      </div>
 
       <div className="mt-8 space-y-7">
         {/* colour */}
         <div className={cn(!product.colors.length && "hidden")}>
           <p className="mb-3 text-[13px] font-semibold">
-            Colour: <span className="font-normal text-ink/65">{color}</span>
+            Colour: <span className="font-normal text-ink/75">{color}</span>
           </p>
           <div className="flex gap-3">
             {product.colors.map((c) => (
-              <button key={c.name} type="button" onClick={() => setColor(c.name)} aria-label={c.name} aria-pressed={color === c.name} className={cn("size-9 rounded-full ring-offset-[3px] ring-offset-ivory transition-all", color === c.name ? "ring-1 ring-ink" : "ring-1 ring-ink/15")} style={{ background: c.hex }} />
+              <button key={c.name} type="button" onClick={() => setColor(c.name)} aria-label={c.name} aria-pressed={color === c.name} className={cn("size-9 rounded-full ring-offset-[3px] touch:size-11 ring-offset-ivory transition-all", color === c.name ? "ring-1 ring-ink" : "ring-1 ring-ink/15")} style={{ background: c.hex }} />
             ))}
           </div>
         </div>
@@ -228,7 +229,7 @@ export function ProductInfo({ product }: { product: Product }) {
         <div>
           <div className="mb-3 flex items-center justify-between">
             <p className="text-[13px] font-semibold">
-              Size: <span className="font-normal text-ink/65">{size ?? "Select a size"}</span>
+              Size: <span className="font-normal text-ink/75">{size ?? "Select a size"}</span>
             </p>
             <SizeGuide highlight={size ?? undefined} />
           </div>
@@ -353,7 +354,7 @@ export function ProductInfo({ product }: { product: Product }) {
         </div>
 
         {product.instagramUrl && (
-          <a href={product.instagramUrl} target="_blank" rel="noreferrer" className="eyebrow link-underline inline-flex items-center gap-2 text-[11px] text-ink/70">
+          <a href={product.instagramUrl} target="_blank" rel="noreferrer" className="eyebrow link-underline inline-flex min-h-11 items-center gap-2 text-[11px] text-ink/70">
             <Instagram className="size-4" /> See this piece on Instagram
           </a>
         )}

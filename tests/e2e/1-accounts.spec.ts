@@ -34,14 +34,25 @@ test("a customer signs in, stays signed in, and never reaches the admin panel", 
   await expect(page).toHaveURL(/\/account$/);
   await page.reload();
   await expect(page).toHaveURL(/\/account$/);
-  await page.goto("/admin/customers");
-  await expect(page).toHaveURL(/\/account$/);
+  expect((await page.goto("/admin/customers"))?.status()).toBe(403);
+  await expect(page.getByRole("heading", { name: "Access restricted" })).toBeVisible();
   expect((await page.request.post("/api/cms/media", { multipart: { file: { name: "a.png", mimeType: "image/png", buffer: Buffer.from("x") } } })).status()).toBe(403);
   await page.goto("/account");
   await page.getByRole("button", { name: /sign out/i }).first().click();
   await expect(page).not.toHaveURL(/\/account/);
   await page.goto("/account");
   await expect(page).toHaveURL(/\/login/);
+});
+
+test("an administrator who uses the store's account icon gets the admin panel", async ({ page }) => {
+  await signIn(page, OWNER, "/account");
+  await expect(page).toHaveURL(/\/admin$/);
+  await page.goto("/login?next=/account");
+  await expect(page).toHaveURL(/\/admin$/);
+  await page.goto("/");
+  await page.locator("header").getByRole("link", { name: "Account" }).click();
+  await expect(page).toHaveURL(/\/admin$/);
+  await expect(page.getByRole("heading", { name: "Dashboard" })).toBeVisible();
 });
 
 test("a wrong password doesn't say whether the account exists, and links can't leave the site", async ({ page }) => {

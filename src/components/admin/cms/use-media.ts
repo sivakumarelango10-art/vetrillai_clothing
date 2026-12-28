@@ -2,6 +2,8 @@
 
 import { useCallback, useEffect, useSyncExternalStore } from "react";
 import { listMediaAction } from "@/cms/actions";
+import { call } from "@/lib/call";
+import { errorInfo, type ApiErrorBody } from "@/lib/errors";
 import type { MediaAsset, MediaCategory } from "@/cms/repository/types";
 
 /* Small shared cache for the media library (used by the picker and the library page). */
@@ -26,7 +28,7 @@ const update = () => {
 export async function refreshMedia() {
   loading = true;
   update();
-  const res = await listMediaAction();
+  const res = await call(listMediaAction());
   loading = false;
   if (res.ok) {
     assets = res.data;
@@ -41,6 +43,8 @@ export function patchMedia(change: (current: MediaAsset[]) => MediaAsset[]) {
   update();
 }
 
+const TOO_LARGE = "These files are too large to upload here. Use images under 4 MB, and upload them one at a time.";
+
 /** Upload files through the authenticated route handler. */
 export async function uploadFiles(files: File[], category: MediaCategory, folder = ""): Promise<{ ok: true; assets: MediaAsset[] } | { ok: false; error: string }> {
   const form = new FormData();
@@ -53,9 +57,9 @@ export async function uploadFiles(files: File[], category: MediaCategory, folder
   } catch {
     return { ok: false, error: "The connection dropped during the upload. Please try again." };
   }
-  // A host in front of the app can reject large bodies with a non-JSON page.
-  const body = (await res.json().catch(() => null)) as { assets?: MediaAsset[]; error?: string } | null;
-  if (!res.ok || !body?.assets) return { ok: false, error: body?.error ?? (res.status === 413 ? "The file is too large for this server." : `The upload failed (${res.status}).`) };
+  // A host in front of the app can reject a large file with a page of its own instead of our answer.
+  const body = (await res.json().catch(() => null)) as { assets?: MediaAsset[]; error?: ApiErrorBody["error"] } | null;
+  if (!res.ok || !body?.assets) return { ok: false, error: body?.error?.message ?? (res.status === 413 ? TOO_LARGE : errorInfo(res.ok ? 500 : res.status).message) };
   const created = body.assets;
   patchMedia((current) => [...created, ...current]);
   return { ok: true, assets: created };

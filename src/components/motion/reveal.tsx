@@ -64,12 +64,15 @@ export function StaggerItem({ children, className, ...rest }: HTMLMotionProps<"d
   );
 }
 
-/** Masked word-by-word headline reveal. */
+/** CSS entrance delay for the .rise-in and .word-rise classes. */
+export const delay = (seconds: number) => ({ "--d": `${seconds}s` }) as React.CSSProperties;
+
+/** Masked word-by-word headline reveal. With animateOnMount it is plain CSS, so it doesn't wait for the scripts. */
 export function SplitText({
   text,
   className,
   wordClassName,
-  delay = 0,
+  delay: start = 0,
   stagger = 0.06,
   as: Tag = "span",
   animateOnMount = false,
@@ -83,24 +86,37 @@ export function SplitText({
   animateOnMount?: boolean;
 }) {
   const words = text.split(" ");
+  const mask = "inline-block overflow-hidden pb-[0.12em] align-bottom -mb-[0.12em]";
+  const word = (w: string, i: number) => `${w}${i < words.length - 1 ? "\u00a0" : ""}`;
+  // Screen readers get the sentence once, instead of word by word.
+  const spoken = <span className="sr-only">{text}</span>;
+
+  if (animateOnMount) {
+    return (
+      <Tag className={cn("relative block", className)}>
+        {spoken}
+        {words.map((w, i) => (
+          <span key={`${w}-${i}`} aria-hidden className={mask}>
+            <span className={cn("word-rise inline-block", wordClassName)} style={delay(start + i * stagger)}>
+              {word(w, i)}
+            </span>
+          </span>
+        ))}
+      </Tag>
+    );
+  }
+
   const MotionTag = motion[Tag];
-  const trigger = animateOnMount ? { animate: "show" } : { whileInView: "show", viewport: { once: true, amount: 0.4 } };
   return (
-    <MotionTag
-      className={cn("block", className)}
-      initial="hidden"
-      {...trigger}
-      transition={{ staggerChildren: stagger, delayChildren: delay }}
-      aria-label={text}
-    >
+    <MotionTag className={cn("relative block", className)} initial="hidden" whileInView="show" viewport={{ once: true, amount: 0.4 }} transition={{ staggerChildren: stagger, delayChildren: start }}>
+      {spoken}
       {words.map((w, i) => (
-        <span key={`${w}-${i}`} aria-hidden className="inline-block overflow-hidden pb-[0.12em] align-bottom -mb-[0.12em]">
+        <span key={`${w}-${i}`} aria-hidden className={mask}>
           <motion.span
             className={cn("inline-block will-change-transform", wordClassName)}
             variants={{ hidden: { y: "110%", rotate: 4 }, show: { y: "0%", rotate: 0, transition: { duration: 1.05, ease: EASE } } }}
           >
-            {w}
-            {i < words.length - 1 ? " " : ""}
+            {word(w, i)}
           </motion.span>
         </span>
       ))}

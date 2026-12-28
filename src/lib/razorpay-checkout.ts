@@ -1,5 +1,6 @@
 "use client";
 
+import { call } from "@/lib/call";
 import { startPaymentAction, verifyPaymentAction } from "@/server/actions/shop";
 
 /* Razorpay's own payment window. Card details are typed into Razorpay's page and never reach this site. */
@@ -37,7 +38,7 @@ export type PaymentOutcome = { status: "paid" } | { status: "checking" } | { sta
 /** Opens payment for an order and returns once the server has checked the result. */
 export async function payForOrder(orderId: string, store: { name: string }): Promise<PaymentOutcome> {
   try {
-    const session = await startPaymentAction(orderId);
+    const session = await call(startPaymentAction(orderId));
     if (!session.ok) return { status: "error", message: session.error };
     await load();
     const { key, orderId: order_id, amount, currency, number, prefill } = session.data;
@@ -59,7 +60,7 @@ export async function payForOrder(orderId: string, store: { name: string }): Pro
       rzp.open();
     });
     if (!response) return { status: "closed", message: failure || "Payment wasn't completed." };
-    const checked = await verifyPaymentAction({ orderId: response.razorpay_order_id, paymentId: response.razorpay_payment_id, signature: response.razorpay_signature });
+    const checked = await call(verifyPaymentAction({ orderId: response.razorpay_order_id, paymentId: response.razorpay_payment_id, signature: response.razorpay_signature }));
     // The webhook settles a payment this check couldn't, so never tell someone who paid to pay again.
     if (!checked.ok) return { status: "error", message: checked.error };
     return { status: checked.data.confirmed ? "paid" : "checking" };

@@ -14,7 +14,7 @@ import type { ProductImage } from "@/types";
  * - Every slide stays mounted once requested: switching never remounts an <Image>,
  *   so an already-loaded photo appears instantly (opacity swap, 200ms).
  * - Only the active image and its neighbours are requested up front; the rest load
- *   when they become a neighbour. The first image uses `priority` (preload + high fetch priority).
+ *   when they become a neighbour. The first image is preloaded with a high fetch priority.
  * - Mobile uses native scroll-snap swiping (no JS animation on the main thread).
  * - Hover zoom loads a single 1200px variant on first hover instead of upscaling the 640px one.
  */
@@ -119,7 +119,7 @@ export function ProductGallery({ images, name }: { images: ProductImage[]; name:
                   aria-hidden={i !== index}
                   tabIndex={i === index ? 0 : -1}
                 >
-                  {wanted.has(i) && <Image src={img.src} alt={img.alt} fill priority={i === 0} sizes={STAGE_SIZES} className="object-cover" {...blurProps(img.src)} />}
+                  {wanted.has(i) && <Image src={img.src} alt={img.alt} fill preload={i === 0} fetchPriority={i === 0 ? "high" : undefined} sizes={STAGE_SIZES} className="object-cover" {...blurProps(img.src)} />}
                 </button>
               );
             })}
@@ -157,7 +157,7 @@ export function ProductGallery({ images, name }: { images: ProductImage[]; name:
         <div className="mt-3 flex items-center justify-between lg:hidden">
           <div className="flex" role="tablist" aria-label="Choose image">
             {images.map((img, i) => (
-              <button key={img.src} role="tab" aria-selected={i === index} onClick={() => go(i, "smooth")} aria-label={`Image ${i + 1}`} className="flex h-11 min-w-9 items-center justify-center">
+              <button key={img.src} role="tab" aria-selected={i === index} onClick={() => go(i, "smooth")} aria-label={`Image ${i + 1}`} className="flex h-11 min-w-11 items-center justify-center">
                 <span className={cn("block h-[3px] rounded-full transition-all duration-300", i === index ? "w-7 bg-ink" : "w-3.5 bg-ink/20")} />
               </button>
             ))}

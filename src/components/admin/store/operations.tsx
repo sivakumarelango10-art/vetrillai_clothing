@@ -66,7 +66,7 @@ export function InventoryScreen() {
               <tbody>
                 {table.rows.map((r) => (
                   <tr key={r.id}>
-                    <td><Link href={`/admin/products/${r.product.id}`} className="font-medium hover:underline">{r.product.name}</Link></td>
+                    <td><Link href={`/admin/products/${r.product.id}`} className="inline-flex items-center font-medium hover:underline">{r.product.name}</Link></td>
                     <td>{r.option}</td>
                     <td className="font-mono text-xs">{r.sku || "—"}</td>
                     <td>{r.id in stock ? <StockInput id={r.id} label={`Stock for ${r.product.name}, ${r.option}`} /> : <span className="text-[#666]">{r.stock} once published</span>}</td>

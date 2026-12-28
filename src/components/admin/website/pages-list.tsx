@@ -93,7 +93,7 @@ export function PagesList() {
                   return (
                     <tr key={p.id}>
                       <td>
-                        <Link href={href} className="font-medium hover:underline">
+                        <Link href={href} className="inline-flex items-center font-medium hover:underline">
                           {p.title}
                         </Link>
                         <span className="block text-xs text-[#666]">{pagePath(p)}</span>

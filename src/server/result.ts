@@ -1,19 +1,21 @@
 import "server-only";
 import { unstable_rethrow } from "next/navigation";
-import { z } from "zod";
-import { RepositoryError } from "@/cms/repository";
 import type { ActionResult } from "@/types";
-import { UserError } from "./session";
+import { toFailure } from "./failure";
+import type { LogSource } from "./log";
 
 /** Runs a server action: expected problems become a message, anything else is logged and stays private. */
-export async function action<T>(name: string, run: () => Promise<T>): Promise<ActionResult<T>> {
+export async function action<T>(name: string, run: () => Promise<T>, source: LogSource = "action"): Promise<ActionResult<T>> {
   try {
     return { ok: true, data: await run() };
   } catch (e) {
     unstable_rethrow(e);
-    if (e instanceof UserError || e instanceof RepositoryError) return { ok: false, error: e.message };
-    if (e instanceof z.ZodError) return { ok: false, error: e.issues[0]?.message ?? "Please check the form and try again." };
-    console.error(`[${name}] failed`, e);
-    return { ok: false, error: "Something went wrong on our side. Please try again." };
+    return failed(name, e, source);
   }
+}
+
+/** What a failed action sends back. Only unexpected problems carry a reference to look up in the error log. */
+export function failed(name: string, e: unknown, source: LogSource = "action"): Extract<ActionResult<never>, { ok: false }> {
+  const f = toFailure(source, name, e);
+  return { ok: false, error: f.message, code: f.code, ...(f.status >= 500 ? { reference: f.requestId } : {}) };
 }

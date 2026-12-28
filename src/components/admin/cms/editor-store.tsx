@@ -4,6 +4,7 @@ import { createContext, useContext, useEffect, useState } from "react";
 import { toast } from "sonner";
 import { createStore, useStore } from "zustand";
 import { discardDraftAction, publishAction, saveDraftAction } from "@/cms/actions";
+import { call, showError } from "@/lib/call";
 import type { EditorSnapshot } from "@/cms/snapshot";
 import type { SiteContent } from "@/cms/schema";
 
@@ -31,12 +32,6 @@ export interface EditorState {
 
 type EditorStore = ReturnType<typeof makeStore>;
 
-/** A dropped connection or restarted server must not leave the buttons spinning. */
-const offline = (e: unknown): { ok: false; error: string; issues?: string[] } => {
-  console.error("[cms] request failed", e);
-  return { ok: false, error: "The server couldn't be reached. Your changes are still here — try again." };
-};
-
 function makeStore(initial: EditorSnapshot, session: EditorState["session"]) {
   return createStore<EditorState>()((set, get) => ({
     content: initial.content,
@@ -56,11 +51,11 @@ function makeStore(initial: EditorSnapshot, session: EditorState["session"]) {
       }
       if (get().saving) return false;
       set({ saving: true });
-      const res = await saveDraftAction(content, snapshot.draftMeta.revision).catch(offline);
+      const res = await call(saveDraftAction(content, snapshot.draftMeta.revision));
       set({ saving: false });
       if (!res.ok) {
         set({ issues: res.issues ?? [] });
-        toast.error(res.error, { description: res.issues?.slice(0, 3).join(" · ") });
+        showError(res);
         return false;
       }
       // Edits made while the request was running stay in the editor, still marked unsaved.
@@ -73,11 +68,11 @@ function makeStore(initial: EditorSnapshot, session: EditorState["session"]) {
       if (get().dirty && !(await get().save())) return false;
       const published = get().content;
       set({ publishing: true });
-      const res = await publishAction(note).catch(offline);
+      const res = await call(publishAction(note));
       set({ publishing: false });
       if (!res.ok) {
         set({ issues: res.issues ?? [] });
-        toast.error(res.error, { description: res.issues?.slice(0, 3).join(" · ") });
+        showError(res);
         return false;
       }
       if (get().content === published) set({ snapshot: res.data.snapshot, content: res.data.snapshot.content, dirty: false, issues: [] });
@@ -86,9 +81,9 @@ function makeStore(initial: EditorSnapshot, session: EditorState["session"]) {
       return true;
     },
     discard: async () => {
-      const res = await discardDraftAction().catch(offline);
+      const res = await call(discardDraftAction());
       if (!res.ok) {
-        toast.error(res.error);
+        showError(res);
         return false;
       }
       set({ snapshot: res.data, content: res.data.content, dirty: false, issues: [] });

@@ -67,6 +67,7 @@ export const SelectField = forwardRef<HTMLSelectElement, React.SelectHTMLAttribu
           ref={ref}
           id={fid}
           aria-invalid={!!error}
+          aria-describedby={error ? `${fid}-err` : undefined}
           className={cn("h-[52px] w-full appearance-none rounded-[2px] border bg-paper text-base sm:text-[15px] bg-[url(\"data:image/svg+xml;utf8,<svg xmlns='http://www.w3.org/2000/svg' width='12' height='12' viewBox='0 0 24 24' fill='none' stroke='%23161513' stroke-width='1.5'><path d='m6 9 6 6 6-6'/></svg>\")] bg-[position:right_1rem_center] bg-no-repeat px-4 pr-10 outline-none focus:border-ink", error ? "border-destructive/60" : "border-ink/15", className)}
           {...props}
         >
@@ -78,7 +79,7 @@ export const SelectField = forwardRef<HTMLSelectElement, React.SelectHTMLAttribu
           ))}
         </select>
         {error && (
-          <p role="alert" className="mt-1.5 text-xs text-destructive">
+          <p id={`${fid}-err`} role="alert" className="mt-1.5 text-xs text-destructive">
             {error}
           </p>
         )}

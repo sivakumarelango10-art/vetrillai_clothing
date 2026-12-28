@@ -11,6 +11,7 @@ import { Dialog, DialogContent, DialogDescription, DialogHeader, DialogTitle } f
 import { formatDate, formatPrice } from "@/lib/format";
 import { METHOD_LABEL, PAYMENT_LABEL } from "@/lib/order-status";
 import { payForOrder } from "@/lib/razorpay-checkout";
+import { call, showError } from "@/lib/call";
 import { cancelOrderAction } from "@/server/actions/shop";
 import type { Order } from "@/types";
 import { LuxeButton, LuxeLink } from "../shared/luxe-button";
@@ -41,10 +42,10 @@ export function OrderDetail({ order, canPay }: { order: Order; canPay: boolean }
     });
   const cancel = () =>
     start(async () => {
-      const r = await cancelOrderAction(order.id).catch(() => ({ ok: false as const, error: "We couldn't reach the store. Please try again." }));
+      const r = await call(cancelOrderAction(order.id));
       setConfirm(false);
       if (r.ok) toast("Order cancelled");
-      else toast.error(r.error);
+      else showError(r);
       router.refresh();
     });
 

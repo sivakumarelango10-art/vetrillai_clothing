@@ -54,7 +54,8 @@ function Row({ item, count, handle, onEdit, onToggle, onDelete }: { item: { name
         </span>
       </button>
       {!item.visible && <Pill>Hidden</Pill>}
-      <IconBtn label={`Edit ${item.name}`} onClick={onEdit}>
+      {/* On the narrowest phones the name itself opens the editor. */}
+      <IconBtn className="max-[419px]:hidden" label={`Edit ${item.name}`} onClick={onEdit}>
         <Pencil />
       </IconBtn>
       <IconBtn label={item.visible ? `Hide ${item.name}` : `Show ${item.name}`} onClick={onToggle}>

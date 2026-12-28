@@ -27,7 +27,7 @@ function CollectionCard({ c, i }: { c: Collection; i: number }) {
         <span className="absolute top-5 left-5 font-display text-lg text-white/80 italic">{String(i + 1).padStart(2, "0")}</span>
         <div className="absolute inset-x-0 bottom-0 p-6 text-white">
           <h3 className="font-display text-3xl sm:text-4xl">{c.name}</h3>
-          <p className="mt-2 max-h-0 overflow-hidden text-sm text-white/80 opacity-0 transition-all duration-700 ease-[var(--ease-luxe)] group-hover:max-h-24 group-hover:opacity-100">{c.description}</p>
+          <p className="mt-2 max-h-0 overflow-hidden text-sm text-white/80 opacity-0 transition-all duration-700 ease-[var(--ease-luxe)] group-hover:max-h-24 group-hover:opacity-100 group-focus-visible:max-h-24 group-focus-visible:opacity-100 touch:max-h-none touch:opacity-100">{c.description}</p>
           <span className="eyebrow mt-4 inline-flex items-center gap-2">
             Discover <ArrowUpRight className="size-3.5 transition-transform duration-500 group-hover:translate-x-1 group-hover:-translate-y-1" />
           </span>

@@ -19,6 +19,8 @@ interface CartState {
   removeItem: (key: string) => void;
   updateQuantity: (key: string, quantity: number) => void;
   clear: () => void;
+  /** Puts removed lines back (undo), unless the piece was added again meanwhile. */
+  restore: (removed: CartItem[]) => void;
   applyCoupon: (coupon: { code: string; description: string }) => void;
   removeCoupon: (note?: string) => void;
 }
@@ -62,6 +64,7 @@ export const useCart = create<CartState>()(
             .filter((i) => i.quantity > 0),
         }),
       clear: () => set({ items: [], coupon: null, couponNote: "" }),
+      restore: (removed) => set({ items: [...get().items, ...removed.filter((r) => !get().items.some((i) => i.key === r.key))] }),
       applyCoupon: (coupon) => set({ coupon, couponNote: "" }),
       removeCoupon: (couponNote = "") => set({ coupon: null, couponNote }),
     }),

@@ -7,6 +7,7 @@ import { INVENTORY_TAG, REVIEWS_TAG } from "@/cms/content";
 import type { ActionResult, CurrentUser, CustomerRow, Order, OrderStatus, OrderSummary, PaymentStatus } from "@/types";
 import { dbConfigured, must, serverDb } from "../db";
 import { readStock } from "../live-data";
+import { logError, type LogSource } from "../log";
 import { emailReady, notifyOrder, notifyRestock, type OrderEmail } from "../notify";
 import { listOrders, orderForStaff } from "../orders";
 import { rateLimit } from "../rate-limit";
@@ -116,7 +117,7 @@ export async function refundOrderAction(id: string) {
     } else {
       if (!razorpayStatus().ready) throw new UserError("Razorpay isn't configured on this server.");
       const refund = await refundPayment(order.payment.providerId, order.total).catch((e) => {
-        console.error("[payments] refund failed", e);
+        after(() => logError({ source: "payment", route: "refund", status: 502, code: "BAD_GATEWAY", error: e }));
         throw new UserError("Razorpay didn't accept the refund. Check the payment in your Razorpay dashboard.");
       });
       must(await db.from("audit_logs").insert({ actor_id: user.id, actor: user.email, action: "order.refund", resource_type: "order", resource_id: order.id, detail: `${order.number}: ${refund.id} ${refund.status}` }).select("id"), "audit refund");
@@ -260,18 +261,18 @@ export async function inboxAction(status: "new" | "handled", page: number) {
     const [list, subs, restock] = await Promise.all([
       db.from("contact_messages").select("id, name, email, phone, topic, order_number, message, status, created_at", { count: "exact" }).eq("status", s).order("created_at", { ascending: false }).range((n - 1) * PAGE, n * PAGE - 1),
       db.from("newsletter_subscribers").select("email", { count: "exact", head: true }),
-      db.from("restock_requests").select("product_id").limit(1000),
+      // Counted by the database, one row per product that somebody is waiting for.
+      db.from("products").select("id, restock_requests!inner(count)"),
     ]);
     if (list.error && list.error.code !== "PGRST103") throw new Error(`messages: ${list.error.message}`);
     if (subs.error) throw new Error(`subscribers: ${subs.error.message}`);
-    const waiting = new Map<string, number>();
-    for (const r of must(restock, "restock requests")) waiting.set(r.product_id, (waiting.get(r.product_id) ?? 0) + 1);
+    const waiting = must(restock, "restock requests").map((p) => ({ productId: p.id as string, count: p.restock_requests[0]?.count ?? 0 }));
     return {
       messages: (list.data ?? []).map((m) => ({ id: m.id, name: m.name, email: m.email, phone: m.phone, topic: m.topic, orderNumber: m.order_number, message: m.message, status: m.status, date: m.created_at })),
       total: list.count ?? 0,
       pageSize: PAGE,
       subscribers: subs.count ?? 0,
-      waiting: [...waiting].map(([productId, count]) => ({ productId, count })).sort((a, b) => b.count - a.count),
+      waiting: waiting.sort((a, b) => b.count - a.count),
     };
   });
 }
@@ -293,6 +294,40 @@ export async function exportSubscribersAction() {
     }
     must(await db.from("audit_logs").insert({ actor_id: user.id, actor: user.email, action: "newsletter.export", detail: `${rows.length} addresses` }).select("id"), "audit export");
     return rows.map((r) => ({ email: r.email, date: r.created_at }));
+  });
+}
+
+/* ------------------------------ Error log ------------------------------ */
+
+export interface LoggedError {
+  id: number;
+  source: LogSource;
+  status: number;
+  code: string;
+  route: string;
+  message: string;
+  reference: string;
+  hits: number;
+  firstSeen: string;
+  lastSeen: string;
+}
+
+const errorFilter = z.object({ kind: z.enum(["all", "failures", "access"]), search, page: z.number().int().min(1).max(1000) });
+
+/** `ready` is false until migration 0003 has been applied to the database. */
+export async function errorLogAction(filter: z.input<typeof errorFilter>) {
+  return admin<{ ready: boolean; rows: LoggedError[]; total: number; pageSize: number }>("errorLog", async () => {
+    const f = errorFilter.parse(filter);
+    let q = serverDb().from("error_log").select("id, source, status, code, route, message, request_id, hits, first_seen, last_seen", { count: "exact" });
+    if (f.kind === "failures") q = q.gte("status", 500);
+    if (f.kind === "access") q = q.in("status", [401, 403, 429]);
+    // Only what a reference, route or code can hold, so the search can't change the query.
+    const term = f.search.replace(/[^\w/ -]/g, "").trim();
+    if (term) q = q.or(`request_id.ilike.%${term}%,route.ilike.%${term}%,code.ilike.%${term}%`);
+    const { data, count, error } = await q.order("last_seen", { ascending: false }).range((f.page - 1) * PAGE, f.page * PAGE - 1);
+    if (error?.code === "PGRST205" || error?.code === "42P01") return { ready: false, rows: [], total: 0, pageSize: PAGE };
+    if (error && error.code !== "PGRST103") throw new Error(`error log: ${error.message}`);
+    return { ready: true, total: count ?? 0, pageSize: PAGE, rows: (data ?? []).map((r) => ({ id: r.id, source: r.source, status: r.status, code: r.code, route: r.route, message: r.message, reference: r.request_id, hits: r.hits, firstSeen: r.first_seen, lastSeen: r.last_seen })) };
   });
 }
 

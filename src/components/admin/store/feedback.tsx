@@ -102,8 +102,8 @@ export function MessagesScreen() {
                 <li key={m.id} className="py-4 text-sm">
                   <div className="flex flex-wrap items-center gap-x-3 gap-y-1">
                     <span className="font-medium">{m.name}</span>
-                    <a href={`mailto:${m.email}`} className="break-all underline underline-offset-2">{m.email}</a>
-                    {m.phone && <a href={`tel:${m.phone}`} className="underline underline-offset-2">{m.phone}</a>}
+                    <a href={`mailto:${m.email}`} className="inline-flex items-center break-all underline underline-offset-2">{m.email}</a>
+                    {m.phone && <a href={`tel:${m.phone}`} className="inline-flex items-center underline underline-offset-2">{m.phone}</a>}
                     <span className="ml-auto text-xs text-[#666]">{formatDateTime(m.date)}</span>
                   </div>
                   <p className="mt-1 text-xs text-[#666]">{[m.topic, m.orderNumber && `Order ${m.orderNumber}`].filter(Boolean).join(" · ")}</p>
@@ -125,7 +125,7 @@ export function MessagesScreen() {
             <ul className="space-y-2 text-sm">
               {data?.waiting.map((w) => (
                 <li key={w.productId} className="flex justify-between gap-3">
-                  <Link href={`/admin/products/${w.productId}`} className="truncate hover:underline">{name(w.productId)}</Link>
+                  <Link href={`/admin/products/${w.productId}`} className="truncate hover:underline touch:leading-[2.75rem]">{name(w.productId)}</Link>
                   <span className="tabular-nums">{w.count}</span>
                 </li>
               ))}

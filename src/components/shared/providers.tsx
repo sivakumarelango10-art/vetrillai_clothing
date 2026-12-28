@@ -3,9 +3,9 @@
 import { MotionConfig } from "motion/react";
 import { useEffect } from "react";
 import { Toaster } from "sonner";
-import { TooltipProvider } from "@/components/ui/tooltip";
 import { useCart } from "@/stores/cart";
 import { useUI } from "@/stores/ui";
+import { OfflineNotice } from "./offline-notice";
 import { useRecentlyViewed, useWishlist } from "@/stores/wishlist";
 
 function StoreHydrator() {
@@ -23,21 +23,20 @@ function StoreHydrator() {
 export function Providers({ children }: { children: React.ReactNode }) {
   return (
     <MotionConfig reducedMotion="user" transition={{ ease: [0.22, 1, 0.36, 1], duration: 0.7 }}>
-      <TooltipProvider>
-        <StoreHydrator />
-        {children}
-        <Toaster
-          position="bottom-center"
-          offset={24}
-          toastOptions={{
-            classNames: {
-              toast: "!rounded-none !border-ink/10 !bg-ink !text-ivory !font-sans !shadow-2xl",
-              description: "!text-ivory/70",
-              actionButton: "!bg-ivory !text-ink !rounded-none",
-            },
-          }}
-        />
-      </TooltipProvider>
+      <StoreHydrator />
+      <OfflineNotice />
+      {children}
+      <Toaster
+        position="bottom-center"
+        offset={24}
+        toastOptions={{
+          classNames: {
+            toast: "!rounded-none !border-ink/10 !bg-ink !text-ivory !font-sans !shadow-2xl",
+            description: "!text-ivory/70",
+            actionButton: "!bg-ivory !text-ink !rounded-none",
+          },
+        }}
+      />
     </MotionConfig>
   );
 }

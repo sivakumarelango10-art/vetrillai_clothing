@@ -4,8 +4,6 @@ import { AnimatePresence, motion } from "motion/react";
 import { ShoppingBag, X } from "lucide-react";
 import Image from "next/image";
 import Link from "next/link";
-import { usePathname } from "next/navigation";
-import { useEffect } from "react";
 import { formatPrice } from "@/lib/format";
 import { computeTotals } from "@/lib/pricing";
 import { useCatalog, useSettings } from "@/cms/client/site-context";
@@ -19,13 +17,11 @@ export function CartDrawer() {
   const open = useUI((s) => s.cartOpen);
   const setOpen = useUI((s) => s.setCartOpen);
   const items = useBag();
-  const pathname = usePathname();
   const { products } = useCatalog();
   const commerce = useSettings().commerce;
   const totals = computeTotals(items, commerce);
   const close = () => setOpen(false);
 
-  useEffect(() => setOpen(false), [pathname, setOpen]);
   useLockScroll(open);
   useEscape(open, () => setOpen(false));
   const trapRef = useFocusTrap<HTMLElement>(open);
@@ -53,7 +49,7 @@ export function CartDrawer() {
                 <h2 className="font-display text-2xl">Your Bag</h2>
                 <span className="eyebrow text-taupe">{totals.itemCount} {totals.itemCount === 1 ? "item" : "items"}</span>
               </div>
-              <button onClick={close} aria-label="Close bag" className="inline-flex size-10 items-center justify-center rounded-full transition-transform duration-500 hover:rotate-90 hover:bg-ink/5">
+              <button onClick={close} aria-label="Close bag" className="inline-flex size-11 items-center justify-center rounded-full transition-transform duration-500 hover:rotate-90 hover:bg-ink/5">
                 <X className="size-5 stroke-[1.4]" />
               </button>
             </div>

@@ -300,7 +300,7 @@ export function ProductEditor({ productId }: { productId: string }) {
   const { stock } = useStock();
   const [removing, setRemoving] = useState(false);
   const [now] = useState(() => Date.now());
-  if (!product) return <EmptyState title="This product doesn't exist" action={<Link href="/admin/products" className="text-sm underline">Back to products</Link>} />;
+  if (!product) return <EmptyState title="This product doesn't exist" action={<Link href="/admin/products" className="inline-flex items-center text-sm underline">Back to products</Link>} />;
 
   const patch: Patch = (p) => update((c) => ({ ...c, catalog: { ...c.catalog, products: c.catalog.products.map((x) => (x.id === productId ? { ...x, ...p } : x)) } }));
   const bound = (v: Record<string, unknown>) => patch({ ...v, instagramUrl: (v.instagramUrl as string) || undefined } as Partial<CmsProduct>);
@@ -363,7 +363,7 @@ export function ProductEditor({ productId }: { productId: string }) {
             <fieldset className="mt-4">
               <legend className={alabel}>Collections</legend>
               {collections.map((c) => (
-                <label key={c.slug} className="flex min-h-9 items-center gap-2.5 text-sm">
+                <label key={c.slug} className="flex min-h-9 items-center gap-2.5 text-sm touch:min-h-11">
                   <input type="checkbox" className="size-4 accent-black" checked={c.productIds.includes(productId)} onChange={(e) => toggleCollection(c.slug, e.target.checked)} /> {c.name}
                 </label>
               ))}
@@ -388,7 +388,7 @@ export function ProductEditor({ productId }: { productId: string }) {
                     </span>
                   ))}
                 </div>
-                <Link href="/admin/badges" className="mt-3 inline-block text-xs underline underline-offset-2">
+                <Link href="/admin/badges" className="mt-3 inline-flex items-center text-xs underline underline-offset-2">
                   Badge settings
                 </Link>
               </div>

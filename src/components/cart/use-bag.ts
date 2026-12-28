@@ -5,6 +5,7 @@ import { availableFor, effectivePrice } from "@/cms/catalog";
 import { useCatalog, useSettings } from "@/cms/client/site-context";
 import type { Quote } from "@/lib/checkout-messages";
 import { computeTotals, quoteTotals, type Totals } from "@/lib/pricing";
+import { call } from "@/lib/call";
 import { quoteAction } from "@/server/actions/shop";
 import { useCart } from "@/stores/cart";
 import { useSession } from "@/stores/ui";
@@ -55,7 +56,7 @@ export function useQuote(items: BagItem[], delivery: "standard" | "priority" = "
     if (!input.items.length) return;
     let live = true;
     const timer = setTimeout(async () => {
-      const r = await quoteAction(input).catch(() => ({ ok: false as const, error: "We couldn't reach the store. Check your connection and try again." }));
+      const r = await call(quoteAction(input));
       if (!live) return;
       if (r.ok && r.data.couponProblem) {
         useCart.getState().removeCoupon(`${input.coupon}: ${r.data.problem}`);

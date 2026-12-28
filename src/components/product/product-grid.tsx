@@ -7,7 +7,7 @@ import type { Product } from "@/types";
 import { ProductCard } from "./product-card";
 
 /** Column counts default to Design settings › Layout. */
-export function ProductGrid({ products, className, columns: columnsProp, priorityCount = 0 }: { products: Product[]; className?: string; columns?: 3 | 4; priorityCount?: number }) {
+export function ProductGrid({ products, className, columns: columnsProp }: { products: Product[]; className?: string; columns?: 3 | 4 }) {
   const layout = useTheme().layout;
   const columns = columnsProp ?? layout.gridColumnsDesktop;
   return (
@@ -21,7 +21,7 @@ export function ProductGrid({ products, className, columns: columnsProp, priorit
           viewport={{ once: true, amount: 0.15 }}
           transition={{ duration: 0.85, delay: (i % columns) * 0.08, ease: [0.22, 1, 0.36, 1] }}
         >
-          <ProductCard product={p} priority={i < priorityCount} />
+          <ProductCard product={p} />
         </motion.div>
       ))}
     </div>

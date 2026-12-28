@@ -72,6 +72,7 @@ export interface ContentRepository {
   getVersion(id: string): Promise<StoredDocument | null>;
 
   listMedia(): Promise<MediaAsset[]>;
+  getMedia(id: string): Promise<MediaAsset | null>;
   uploadMedia(upload: MediaUpload, actor: string): Promise<MediaAsset>;
   updateMedia(id: string, patch: Partial<Pick<MediaAsset, "name" | "alt" | "category" | "folder">>): Promise<MediaAsset>;
   deleteMedia(id: string): Promise<void>;

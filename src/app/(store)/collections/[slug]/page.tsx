@@ -37,7 +37,8 @@ export default async function CollectionPage({ params }: { params: Promise<{ slu
     <>
       <CollectionHero collection={collection} count={products.length} />
       <div className="container-luxe py-16 lg:py-24">
-        <ProductGrid products={products} priorityCount={4} columns={collection.layout === "auto" ? undefined : collection.layout === "grid3" ? 3 : 4} />
+        <h2 className="sr-only">Pieces in this collection</h2>
+        <ProductGrid products={products} columns={collection.layout === "auto" ? undefined : collection.layout === "grid3" ? 3 : 4} />
         <Reveal className="mt-24 border-t border-ink/10 pt-12">
           <p className="eyebrow mb-6 text-taupe">More collections</p>
           <ul className="flex flex-wrap gap-x-10 gap-y-4">
@@ -45,7 +46,7 @@ export default async function CollectionPage({ params }: { params: Promise<{ slu
               .filter((c) => c.slug !== slug)
               .map((c) => (
                 <li key={c.slug}>
-                  <Link href={`/collections/${c.slug}`} className="font-display text-3xl transition-colors hover:text-olive sm:text-4xl">
+                  <Link href={`/collections/${c.slug}`} className="inline-flex min-h-11 items-center gap-2 font-display text-3xl transition-colors hover:text-olive sm:text-4xl">
                     {c.name} <span className="text-taupe">→</span>
                   </Link>
                 </li>

@@ -15,6 +15,7 @@ import { formatPrice } from "@/lib/format";
 import { payForOrder } from "@/lib/razorpay-checkout";
 import { addressSchema, emailField } from "@/lib/schemas";
 import { cn } from "@/lib/utils";
+import { call, showError } from "@/lib/call";
 import { placeOrderAction } from "@/server/actions/shop";
 import { useCart } from "@/stores/cart";
 import { useUI } from "@/stores/ui";
@@ -93,9 +94,10 @@ export function CheckoutView({ user, addresses, onlinePayment }: { user: Current
     const request = { items: basketOf(items), coupon: useCart.getState().coupon?.code ?? "", delivery, payment };
     const basket = JSON.stringify(request);
     if (attempt.current.basket !== basket) attempt.current = { key: crypto.randomUUID(), basket };
-    const res = await placeOrderAction({ ...request, key: attempt.current.key, email, address, saveAddress, expectedTotal: price.quote.total }).catch(() => ({ ok: false as const, error: "We couldn't reach the store. Check your connection and press the button again: you won't be charged twice." }));
+    const res = await call(placeOrderAction({ ...request, key: attempt.current.key, email, address, saveAddress, expectedTotal: price.quote.total }));
     if (!res.ok) {
-      toast.error(res.error);
+      // The order carries a key, so sending it again after a dropped connection can't create a second one.
+      showError(res, res.code === "NETWORK_ERROR" || res.code === "REQUEST_TIMEOUT" ? "Press the button again. You won't be charged twice." : undefined);
       router.refresh();
       return;
     }
@@ -144,7 +146,7 @@ export function CheckoutView({ user, addresses, onlinePayment }: { user: Current
         </div>
         <ol className="flex items-center gap-3 text-xs text-taupe" aria-label="Checkout progress">
           {["Bag", "Details", "Payment"].map((s, i) => (
-            <li key={s} className="flex items-center gap-3">
+            <li key={s} aria-current={i === 1 ? "step" : undefined} className="flex items-center gap-3">
               <span className={cn("flex items-center gap-2", i <= 1 && "text-ink")}>
                 <span className={cn("flex size-5 items-center justify-center rounded-full text-[11px]", i === 0 ? "bg-olive text-ivory" : i === 1 ? "border border-ink" : "border border-ink/20")}>{i === 0 ? <Check className="size-3" /> : i + 1}</span>
                 {s}
@@ -185,8 +187,8 @@ export function CheckoutView({ user, addresses, onlinePayment }: { user: Current
               <Field label="City" autoComplete="address-level2" error={e.city?.message} {...register("city")} />
               <SelectField label="State" options={INDIAN_STATES} error={e.state?.message} {...register("state")} />
               <Field label="PIN code" inputMode="numeric" autoComplete="postal-code" maxLength={6} error={e.pincode?.message} {...register("pincode")} />
-              <label className="flex items-center gap-3 self-end pb-3 text-sm text-ink/80">
-                <input type="checkbox" className="size-4 accent-[var(--color-olive)]" {...register("saveAddress")} /> Save for next time
+              <label className="flex min-h-11 items-center gap-3 self-end text-sm text-ink/80">
+                <input type="checkbox" className="size-5 accent-[var(--color-olive)]" {...register("saveAddress")} /> Save for next time
               </label>
             </div>
           </Step>

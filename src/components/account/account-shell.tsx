@@ -19,7 +19,7 @@ const NAV = [
 
 export function AccountShell({ user, children }: { user: CurrentUser; children: React.ReactNode }) {
   const pathname = usePathname();
-  const nav = user.role === "admin" ? [...NAV, { href: "/admin", label: "Admin panel", icon: LayoutDashboard }] : NAV;
+  const nav = user.role === "admin" ? [{ href: "/admin", label: "Admin panel", icon: LayoutDashboard }, ...NAV.slice(1)] : NAV;
   return (
     <div className="container-luxe pt-8 pb-24 lg:pt-14">
       <div className="mb-10 flex flex-wrap items-end justify-between gap-4">
@@ -53,9 +53,9 @@ export function AccountShell({ user, children }: { user: CurrentUser; children: 
             </button>
           </form>
         </nav>
-        <motion.div key={pathname} initial={{ opacity: 0, y: 16 }} animate={{ opacity: 1, y: 0 }} transition={{ duration: 0.6, ease: [0.22, 1, 0.36, 1] }} className="min-w-0">
+        <div key={pathname} className="page-enter min-w-0">
           {children}
-        </motion.div>
+        </div>
       </div>
     </div>
   );

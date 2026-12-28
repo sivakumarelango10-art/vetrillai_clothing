@@ -101,7 +101,7 @@ export function SearchInput({ value, onChange, placeholder }: { value: string; o
 
 export function FilterSelect<T extends string>({ value, onChange, options, label }: { value: T; onChange: (v: T) => void; options: { value: T; label: string }[]; label: string }) {
   return (
-    <select value={value} onChange={(e) => onChange(e.target.value as T)} aria-label={label} className="h-10 rounded-lg border border-[#EAEAEA] bg-white px-3 text-sm outline-none focus:border-[#111]">
+    <select value={value} onChange={(e) => onChange(e.target.value as T)} aria-label={label} className="h-10 max-w-full rounded-lg border border-[#EAEAEA] bg-white px-3 text-sm outline-none focus:border-[#111]">
       {options.map((o) => (
         <option key={o.value} value={o.value}>
           {o.label}
@@ -157,13 +157,13 @@ export function Th<T>({ table, sort, children, className }: { table?: TableState
   const active = table && sort && table.sortKey === sort;
   const Icon = active ? (table.desc ? ArrowDown : ArrowUp) : ChevronsUpDown;
   return (
-    <th scope="col" aria-sort={active ? (table.desc ? "descending" : "ascending") : undefined} className={cn("px-3 py-2.5 text-left text-xs font-medium text-[#666]", className)}>
+    <th scope="col" aria-sort={active ? (table.desc ? "descending" : "ascending") : undefined} className={cn("relative px-3 py-2.5 text-left text-xs font-medium text-[#666]", className)}>
       {table && sort ? (
         <button type="button" onClick={() => table.sortBy(sort)} className="inline-flex min-h-8 items-center gap-1 hover:text-[#111]">
           {children} <Icon className={cn("size-3", !active && "opacity-40")} />
         </button>
       ) : (
-        children
+        (children ?? <span className="sr-only">Actions</span>)
       )}
     </th>
   );

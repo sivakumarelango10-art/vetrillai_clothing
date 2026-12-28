@@ -223,4 +223,14 @@ export interface NotificationPreferences {
   restockAlerts: boolean;
 }
 
-export type ActionResult<T = undefined> = { ok: true; data: T } | { ok: false; error: string; issues?: string[] };
+export type ActionResult<T = undefined> =
+  | { ok: true; data: T }
+  | {
+      ok: false;
+      error: string;
+      issues?: string[];
+      /** From src/lib/errors.ts. */
+      code?: string;
+      /** Finds the entry in the error log. */
+      reference?: string;
+    };

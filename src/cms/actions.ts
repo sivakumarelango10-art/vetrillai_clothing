@@ -3,24 +3,20 @@
 import { updateTag } from "next/cache";
 import { after } from "next/server";
 import { dbConfigured, serverDb } from "@/server/db";
+import { logError } from "@/server/log";
 import { rateLimit } from "@/server/rate-limit";
-import { requireAdmin, UserError } from "@/server/session";
+import { failed } from "@/server/result";
+import { requireAdmin } from "@/server/session";
 import type { ActionResult } from "@/types";
 import { CMS_TAG, INVENTORY_TAG, parseStoredContent } from "./content";
 import { BUILT_IN_MEDIA, isCategory } from "./media";
-import { getRepository, RepositoryError, type MediaAsset } from "./repository";
+import { getRepository, type MediaAsset } from "./repository";
 import type { VersionSummary } from "./schema";
 import { buildSeedContent } from "./seed";
 import { snapshot, type EditorSnapshot } from "./snapshot";
 import { validateContent } from "./validate";
 
 /* Website editor actions. Each one checks the administrator role itself. */
-
-function fail(e: unknown): { ok: false; error: string } {
-  if (e instanceof UserError || e instanceof RepositoryError) return { ok: false, error: e.message };
-  console.error("[cms] action failed", e);
-  return { ok: false, error: "Something went wrong. Please try again." };
-}
 
 async function admin() {
   const user = await requireAdmin();
@@ -35,7 +31,7 @@ function goLive() {
   if (!dbConfigured()) return;
   after(async () => {
     const { error } = await serverDb().rpc("announce_content");
-    if (error) console.error("[cms] live refresh failed", error.message);
+    if (error) await logError({ source: "cms", route: "announce_content", status: 502, code: "BAD_GATEWAY", error: error.message });
   });
 }
 
@@ -53,7 +49,7 @@ export async function saveDraftAction(content: unknown, expectedRevision: number
     await repo.audit({ actor: user.email, actorId: user.id, action: "draft.save", detail: `revision ${expectedRevision + 1}` });
     return { ok: true, data: await snapshot() };
   } catch (e) {
-    return fail(e);
+    return failed("saveDraft", e, "cms");
   }
 }
 
@@ -71,7 +67,7 @@ export async function publishAction(note: string): Promise<ActionResult<{ versio
     goLive();
     return { ok: true, data: { version, snapshot: await snapshot() } };
   } catch (e) {
-    return fail(e);
+    return failed("publish", e, "cms");
   }
 }
 
@@ -82,7 +78,7 @@ export async function discardDraftAction(): Promise<ActionResult<EditorSnapshot>
     await getRepository().audit({ actor: user.email, actorId: user.id, action: "draft.discard", detail: "" });
     return { ok: true, data: await snapshot() };
   } catch (e) {
-    return fail(e);
+    return failed("discardDraft", e, "cms");
   }
 }
 
@@ -91,7 +87,7 @@ export async function listVersionsAction(): Promise<ActionResult<VersionSummary[
     await admin();
     return { ok: true, data: await getRepository().listVersions() };
   } catch (e) {
-    return fail(e);
+    return failed("listVersions", e, "cms");
   }
 }
 
@@ -112,7 +108,7 @@ export async function restoreVersionAction(id: string, expectedRevision: number,
     }
     return { ok: true, data: await snapshot() };
   } catch (e) {
-    return fail(e);
+    return failed("restoreVersion", e, "cms");
   }
 }
 
@@ -121,7 +117,7 @@ export async function listAuditAction(): Promise<ActionResult<Awaited<ReturnType
     await admin();
     return { ok: true, data: await getRepository().listAudit(200) };
   } catch (e) {
-    return fail(e);
+    return failed("listAudit", e, "cms");
   }
 }
 
@@ -135,7 +131,7 @@ export async function listMediaAction(): Promise<ActionResult<MediaAsset[]>> {
     const uploaded = await getRepository().listMedia();
     return { ok: true, data: [...uploaded, ...BUILT_IN_MEDIA] };
   } catch (e) {
-    return fail(e);
+    return failed("listMedia", e, "cms");
   }
 }
 
@@ -153,7 +149,7 @@ export async function updateMediaAction(id: string, patch: { name?: string; alt?
     }
     return { ok: true, data: await getRepository().updateMedia(id, clean) };
   } catch (e) {
-    return fail(e);
+    return failed("updateMedia", e, "cms");
   }
 }
 
@@ -168,11 +164,11 @@ async function findUsage(url: string) {
 export async function mediaUsageAction(id: string): Promise<ActionResult<{ published: boolean; draft: boolean }>> {
   try {
     await admin();
-    const asset = (await getRepository().listMedia()).find((a) => a.id === id) ?? BUILT_IN_MEDIA.find((a) => a.id === id);
+    const asset = BUILT_IN_MEDIA.find((a) => a.id === id) ?? (await getRepository().getMedia(id));
     if (!asset) return { ok: false, error: "Asset not found." };
     return { ok: true, data: await findUsage(asset.url) };
   } catch (e) {
-    return fail(e);
+    return failed("mediaUsage", e, "cms");
   }
 }
 
@@ -181,7 +177,7 @@ export async function deleteMediaAction(id: string): Promise<ActionResult> {
     const user = await admin();
     if (id.startsWith("builtin:")) return { ok: false, error: "Built-in brand and product assets can't be deleted." };
     const repo = getRepository();
-    const asset = (await repo.listMedia()).find((a) => a.id === id);
+    const asset = await repo.getMedia(id);
     if (!asset) return { ok: false, error: "Asset not found." };
     const usage = await findUsage(asset.url);
     if (usage.published || usage.draft) {
@@ -191,6 +187,6 @@ export async function deleteMediaAction(id: string): Promise<ActionResult> {
     await repo.audit({ actor: user.email, actorId: user.id, action: "media.delete", detail: asset.url });
     return { ok: true, data: undefined };
   } catch (e) {
-    return fail(e);
+    return failed("deleteMedia", e, "cms");
   }
 }

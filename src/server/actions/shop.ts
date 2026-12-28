@@ -10,6 +10,7 @@ import type { Address, NotificationPreferences } from "@/types";
 import { createClient } from "@/utils/supabase/server";
 import { myAddresses } from "../account";
 import { dbConfigured, must, serverDb } from "../db";
+import { logError } from "../log";
 import { notifyOrder } from "../notify";
 import { startPayment, verifyPayment } from "../payments";
 import { rateLimit } from "../rate-limit";
@@ -39,8 +40,7 @@ export async function quoteAction(input: z.input<typeof quoteSchema>) {
   return action<{ quote: Quote | null; problem: string; couponProblem: boolean }>("quote", async () => {
     needDb();
     const v = quoteSchema.parse(input);
-    await rateLimit("quote");
-    const user = await getUser();
+    const [user] = await Promise.all([getUser(), rateLimit("quote")]);
     const q = must(await serverDb().rpc("quote_order", { p_user: user?.id ?? null, p_items: v.items, p_coupon: v.coupon, p_delivery: v.delivery, p_payment: v.payment }), "quote") as Quote | QuoteProblem;
     if (q.ok) return { quote: q, problem: "", couponProblem: false };
     return { quote: null, problem: quoteMessage(q, await nameOf()), couponProblem: q.error === "coupon" };
@@ -52,8 +52,7 @@ export async function checkCouponAction(code: string, items: unknown) {
     needDb();
     const v = quoteSchema.parse({ items, coupon: code, delivery: "standard", payment: "razorpay" });
     if (!v.coupon) throw new UserError("Enter a code");
-    await rateLimit("coupon");
-    const user = await getUser();
+    const [user] = await Promise.all([getUser(), rateLimit("coupon")]);
     const q = must(await serverDb().rpc("quote_order", { p_user: user?.id ?? null, p_items: v.items, p_coupon: v.coupon, p_delivery: v.delivery, p_payment: v.payment }), "coupon") as Quote | QuoteProblem;
     if (!q.ok) throw new UserError(q.error === "coupon" ? couponMessage(q) : quoteMessage(q, await nameOf()));
     return { ...q.coupon!, discount: q.discount };
@@ -70,7 +69,7 @@ export async function placeOrderAction(input: z.input<typeof checkoutSchema>) {
     const db = serverDb();
     // Give back stock from unpaid orders first, in its own transaction.
     const released = await db.rpc("release_expired_orders");
-    if (released.error) console.error("[orders] releasing expired orders failed", released.error.message);
+    if (released.error) after(() => logError({ source: "action", route: "release_expired_orders", status: 502, code: "BAD_GATEWAY", error: released.error.message }));
 
     const result = must(
       await db.rpc("create_order", {
@@ -107,12 +106,16 @@ async function rememberAddress(userId: string, a: z.infer<typeof addressSchema>)
 }
 
 export async function startPaymentAction(orderId: string) {
-  return action("startPayment", async () => {
+  return action(
+    "startPayment",
+    async () => {
     needDb();
     const user = await requireUser();
     await rateLimit("payment", user.id);
     return startPayment(user.id, uuid.parse(orderId));
-  });
+    },
+    "payment",
+  );
 }
 
 const paymentInput = z.object({ orderId: z.string().regex(/^order_\w{1,60}$/), paymentId: z.string().regex(/^pay_\w{1,60}$/), signature: z.string().max(200) });

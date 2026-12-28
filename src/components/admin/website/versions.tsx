@@ -4,6 +4,7 @@ import { RotateCcw } from "lucide-react";
 import { useCallback, useEffect, useState } from "react";
 import { toast } from "sonner";
 import { listAuditAction, listVersionsAction, restoreVersionAction } from "@/cms/actions";
+import { call, showError } from "@/lib/call";
 import type { AuditEntry } from "@/cms/repository/types";
 import type { VersionSummary } from "@/cms/schema";
 import { AdminButton, AdminPageHeader, Panel } from "../admin-ui";
@@ -38,7 +39,7 @@ export function VersionHistory() {
   const [busy, setBusy] = useState(false);
 
   const load = useCallback(async () => {
-    const [v, a] = await Promise.all([listVersionsAction(), listAuditAction()]);
+    const [v, a] = await Promise.all([call(listVersionsAction()), call(listAuditAction())]);
     if (v.ok) setVersions(v.data);
     else setError(v.error);
     if (a.ok) setAudit(a.data);
@@ -53,10 +54,10 @@ export function VersionHistory() {
   const restore = async () => {
     if (!target) return;
     setBusy(true);
-    const res = await restoreVersionAction(target.version.id, revision, target.publish);
+    const res = await call(restoreVersionAction(target.version.id, revision, target.publish));
     setBusy(false);
     setTarget(null);
-    if (!res.ok) return void toast.error(res.error);
+    if (!res.ok) return showError(res);
     apply(res.data);
     toast.success(target.publish ? "Version restored and live" : "Version loaded into the draft");
     void load();
@@ -97,7 +98,7 @@ export function VersionHistory() {
         <Panel title="Activity log" className="mt-6">
           {audit === null && <div className="h-24 animate-pulse rounded-lg bg-[#F2F2F2]" />}
           {audit?.length === 0 && <p className="text-sm text-[#666]">No activity yet.</p>}
-          <ul className="max-h-96 divide-y divide-[#EAEAEA] overflow-y-auto text-sm">
+          <ul tabIndex={0} aria-label="Activity log" className="max-h-96 divide-y divide-[#EAEAEA] overflow-y-auto text-sm">
             {audit?.map((a) => (
               <li key={a.id} className="grid gap-x-4 py-2 sm:grid-cols-[190px_1fr]">
                 <span className="text-[#666]">{formatDateTime(a.at)}</span>

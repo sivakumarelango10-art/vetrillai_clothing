@@ -436,4 +436,21 @@ describe.skipIf(!isLocal)("commerce database", () => {
     const c = await one<{ d: { total: number; rows: { id: string }[] } }>("select admin_customers((select email from profiles where id = $1), 'all', 'spent', 20, 0) d", [anna]);
     expect(c.d.rows.map((r) => r.id)).toEqual([anna]);
   });
+
+  it("keeps an error log that only the server can read and write", async () => {
+    const code = `T${Date.now()}`;
+    const log = "select log_error('api', 500, $1, '/api/test', 'It broke', $2)";
+    try {
+      await pool.query(log, [code, "ref-1"]);
+      await pool.query(log, [code, "ref-2"]);
+      // The same problem on the same day is one row with a counter and the latest reference.
+      expect((await pool.query("select hits, request_id from error_log where code = $1", [code])).rows).toEqual([{ hits: 2, request_id: "ref-2" }]);
+      for (const who of [null, anna, admin]) {
+        expect((await as(who, "select 1 from error_log where code = $1", [code])).count).toBe(0);
+        expect((await as(who, log, [code, "x"])).error).toContain("permission denied");
+      }
+    } finally {
+      await pool.query("delete from error_log where code = $1", [code]);
+    }
+  });
 });

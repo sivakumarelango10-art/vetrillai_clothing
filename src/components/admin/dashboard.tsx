@@ -62,10 +62,10 @@ export function AdminDashboard() {
             </ul>
           )}
           <div className="mt-6 grid gap-6 xl:grid-cols-3">
-            <Panel title="Last 6 months" className="xl:col-span-2" action={<Link href="/admin/analytics" className="text-xs underline underline-offset-2">Analytics</Link>}>
+            <Panel title="Last 6 months" className="xl:col-span-2" action={<Link href="/admin/analytics" className="inline-flex items-center text-xs underline underline-offset-2">Analytics</Link>}>
               <RevenueChart data={data.months} />
             </Panel>
-            <Panel title="Recent orders" action={<Link href="/admin/orders" className="text-xs underline underline-offset-2">All orders</Link>}>
+            <Panel title="Recent orders" action={<Link href="/admin/orders" className="inline-flex items-center text-xs underline underline-offset-2">All orders</Link>}>
               {data.recent.length === 0 ? (
                 <EmptyState title="No orders yet" />
               ) : (
@@ -124,14 +124,14 @@ export function AdminDashboard() {
         </Panel>
       </div>
       <div className="mt-6 grid gap-6 xl:grid-cols-2">
-        <Panel title="Needs restocking" action={<Link href="/admin/inventory" className="text-xs underline underline-offset-2">Inventory</Link>}>
+        <Panel title="Needs restocking" action={<Link href="/admin/inventory" className="inline-flex items-center text-xs underline underline-offset-2">Inventory</Link>}>
           {!data?.lowStock.length ? (
             <EmptyState title={data ? "Everything is well stocked" : "Loading…"} />
           ) : (
             <ul className="divide-y divide-[#EAEAEA]">
               {data.lowStock.map((p) => (
                 <li key={p.productId + p.option} className="flex items-center gap-3 py-2.5 text-sm">
-                  <Link href={`/admin/products/${p.productId}`} className="min-w-0 flex-1 truncate font-medium hover:underline">
+                  <Link href={`/admin/products/${p.productId}`} className="min-w-0 flex-1 truncate font-medium hover:underline touch:leading-[2.75rem]">
                     {p.name}
                     {p.option && <span className="font-normal text-[#666]"> · {p.option}</span>}
                   </Link>
@@ -141,7 +141,7 @@ export function AdminDashboard() {
             </ul>
           )}
         </Panel>
-        <Panel title="Campaigns" action={<Link href="/admin/marketing/campaigns" className="text-xs underline underline-offset-2">All campaigns</Link>}>
+        <Panel title="Campaigns" action={<Link href="/admin/marketing/campaigns" className="inline-flex items-center text-xs underline underline-offset-2">All campaigns</Link>}>
           {campaigns.length === 0 ? (
             <EmptyState title="No live or scheduled campaigns" />
           ) : (

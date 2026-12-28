@@ -62,7 +62,7 @@ function SectionEditor({ section, onChange, onBack }: { section: Section; onChan
           <ArrowLeft />
         </IconBtn>
         <SectionIcon type={section.type} />
-        <h2 className="truncate text-sm font-semibold">{label(section)}</h2>
+        <h1 className="truncate text-sm font-semibold">{label(section)}</h1>
       </div>
       <Tabs label="Section settings" value={tab} onChange={setTab} options={[{ value: "content", label: "Content" }, { value: "style", label: "Style" }, { value: "visibility", label: "Visibility" }]} />
       <div className="flex-1 overflow-y-auto overscroll-contain p-4">
@@ -93,7 +93,15 @@ export function PageBuilder({ pageId }: { pageId: string }) {
     setView("edit");
   }, []);
 
-  if (!page) return <EmptyState title="This page doesn't exist" action={<Link href="/admin/website/pages" className="text-sm underline">Back to pages</Link>} />;
+  if (!page)
+    return (
+      <>
+        <h1 className="sr-only">Edit page</h1>
+        <EmptyState title="This page doesn't exist" action={<Link href="/admin/website/pages" className="inline-flex items-center text-sm underline">Back to pages</Link>}>
+          It may have been deleted. Pages you can edit are listed under Pages.
+        </EmptyState>
+      </>
+    );
 
   const section = page.sections.find((s) => s.id === selected);
   const pageFields: Field[] = [

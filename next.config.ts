@@ -13,7 +13,8 @@ const nextConfig: NextConfig = {
   cacheComponents: true,
   partialPrefetching: true,
   // The whole draft is saved through a server action (default limit is 1 MB).
-  experimental: { serverActions: { bodySizeLimit: "8mb" } },
+  // authInterrupts turns on forbidden(), used by the admin check in src/server/session.ts.
+  experimental: { serverActions: { bodySizeLimit: "8mb" }, authInterrupts: true },
   images: {
     // Source photography tops out at 1200px (products) and 1920px (banners),
     // so larger generated widths would only upscale and waste bandwidth.

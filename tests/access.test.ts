@@ -19,6 +19,14 @@ describe("redirects after sign-in", () => {
     expect(landingPath("admin", null)).toBe("/admin");
     expect(landingPath("admin", "/admin/orders")).toBe("/admin/orders");
   });
+  it("open the admin panel for an administrator who came from the store's account icon", () => {
+    expect(landingPath("admin", "/account")).toBe("/admin");
+    expect(landingPath("admin", "/account?x=1")).toBe("/admin");
+    // The administrator can still place and follow an order of their own.
+    expect(landingPath("admin", "/checkout")).toBe("/checkout");
+    expect(landingPath("admin", "/account/orders/1")).toBe("/account/orders/1");
+    expect(landingPath("user", "/account")).toBe("/account");
+  });
 });
 
 it("a role sent with a form is dropped", () => {

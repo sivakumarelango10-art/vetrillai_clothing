@@ -1,7 +1,7 @@
 "use client";
 
 import {
-  BadgePercent, BookOpenText, Boxes, CalendarClock, ChartNoAxesColumn, CreditCard, ExternalLink, Eye, FileText, FolderTree, GalleryVertical, Globe, History, House, Images, Inbox, LayoutDashboard, LayoutTemplate, LogOut, Megaphone, Menu, MessageSquareQuote, Palette, PanelBottom, PanelTop, Rocket, Search, Settings2, Share2, ShoppingCart, Star, Store, Tag, Tags, TicketPercent, Truck, UserRound, Users, X,
+  BadgePercent, BookOpenText, Boxes, CalendarClock, ChartNoAxesColumn, CreditCard, ExternalLink, Eye, FileText, FolderTree, GalleryVertical, Globe, History, House, Images, Inbox, LayoutDashboard, LayoutTemplate, LogOut, Megaphone, Menu, MessageSquareQuote, Palette, PanelBottom, PanelTop, Rocket, Search, Settings2, Share2, ShoppingCart, Star, Store, Tag, Tags, TicketPercent, Truck, TriangleAlert, UserRound, Users, X,
   type LucideIcon,
 } from "lucide-react";
 import Image from "next/image";
@@ -79,6 +79,7 @@ const NAV: { title: string; items: NavEntry[] }[] = [
       { href: "/admin/settings/seo", label: "SEO", icon: Globe, words: "google title description social image" },
       { href: "/admin/settings/shipping", label: "Shipping", icon: Truck, words: "delivery free fee" },
       { href: "/admin/settings/payments", label: "Payments", icon: CreditCard, words: "razorpay cod upi" },
+      { href: "/admin/settings/errors", label: "Error log", icon: TriangleAlert, words: "problems failures 500 sign-in monitoring reference" },
       { href: "/admin/settings/account", label: "Account", icon: UserRound, words: "password role login" },
     ],
   },

@@ -4,8 +4,8 @@ import { AnimatePresence, motion } from "motion/react";
 import { ArrowRight, ChevronRight, Heart, Search, ShoppingBag, User, X } from "lucide-react";
 import Image from "next/image";
 import Link from "next/link";
-import { usePathname, useRouter } from "next/navigation";
-import { useEffect, useState } from "react";
+import { useRouter } from "next/navigation";
+import { useState } from "react";
 import { useSite } from "@/cms/client/site-context";
 import { useEscape, useFocusTrap, useLockScroll } from "@/hooks/use-overlay";
 import { useCart } from "@/stores/cart";
@@ -30,13 +30,11 @@ export function MobileMenu() {
   const signedIn = useSession((s) => Boolean(s.userId));
   const cartCount = useCart((s) => s.items.reduce((n, i) => n + i.quantity, 0));
   const wishCount = useWishlist((s) => s.ids.length);
-  const pathname = usePathname();
   const router = useRouter();
   const [q, setQ] = useState("");
   const panelRef = useFocusTrap<HTMLDivElement>(open);
   useLockScroll(open);
   useEscape(open, () => setOpen(false));
-  useEffect(() => setOpen(false), [pathname, setOpen]);
 
   const search = (e: React.FormEvent) => {
     e.preventDefault();
@@ -134,10 +132,10 @@ export function MobileMenu() {
               </motion.ul>
 
               <div className="grid grid-cols-2 gap-x-4 gap-y-1 px-5 py-6 text-[13px] text-ink/70">
-                <Link href="/contact" className="py-2">Contact us</Link>
-                <Link href="/faq" className="py-2">FAQ</Link>
-                <Link href="/shipping-policy" className="py-2">Shipping</Link>
-                <Link href="/returns" className="py-2">Returns</Link>
+                <Link href="/contact" className="flex min-h-11 items-center">Contact us</Link>
+                <Link href="/faq" className="flex min-h-11 items-center">FAQ</Link>
+                <Link href="/shipping-policy" className="flex min-h-11 items-center">Shipping</Link>
+                <Link href="/returns" className="flex min-h-11 items-center">Returns</Link>
               </div>
             </div>
 

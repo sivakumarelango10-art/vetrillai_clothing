@@ -1,19 +1,17 @@
 "use client";
 
 import { motion } from "motion/react";
-import { EASE, SplitText } from "../motion/reveal";
+import { EASE, SplitText, delay } from "../motion/reveal";
 
 export function PageHeader({ eyebrow, title, intro, align = "left" }: { eyebrow: string; title: string; intro?: string; align?: "left" | "center" }) {
   return (
     <header className={align === "center" ? "mx-auto max-w-3xl text-center" : "max-w-3xl"}>
-      <motion.p initial={{ opacity: 0, y: 10 }} animate={{ opacity: 1, y: 0 }} transition={{ duration: 0.6 }} className="eyebrow text-olive">
-        {eyebrow}
-      </motion.p>
+      <p className="eyebrow rise-in text-olive">{eyebrow}</p>
       <SplitText as="h1" text={title} animateOnMount delay={0.1} className="display-lg mt-4" />
       {intro && (
-        <motion.p initial={{ opacity: 0, y: 14 }} animate={{ opacity: 1, y: 0 }} transition={{ delay: 0.4, duration: 0.8, ease: EASE }} className="mt-6 text-[15px] leading-relaxed text-ink/70">
+        <p className="rise-in mt-6 text-[15px] leading-relaxed text-ink/70" style={delay(0.25)}>
           {intro}
-        </motion.p>
+        </p>
       )}
     </header>
   );

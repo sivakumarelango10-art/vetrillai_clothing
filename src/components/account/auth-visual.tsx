@@ -28,7 +28,7 @@ export function AuthVisual() {
       <AnimatePresence initial={false}>
         {desktop && (
         <motion.div key={FRAMES[i].src} className="absolute inset-0" initial={{ opacity: 0 }} animate={{ opacity: 1 }} exit={{ opacity: 0 }} transition={{ duration: 1.1 }}>
-          <Image src={FRAMES[i].src} alt="" fill priority={i === 0} sizes="52vw" className="object-cover object-[50%_25%]" />
+          <Image src={FRAMES[i].src} alt="" fill preload={i === 0} sizes="52vw" className="object-cover object-[50%_25%]" />
         </motion.div>
         )}
       </AnimatePresence>

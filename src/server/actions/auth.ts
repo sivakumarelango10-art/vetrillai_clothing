@@ -2,12 +2,14 @@
 
 import { draftMode } from "next/headers";
 import { redirect } from "next/navigation";
+import { after } from "next/server";
 import { z } from "zod";
 import { landingPath, safePath } from "@/lib/safe-path";
 import { emailField, loginSchema, passwordField, registerSchema } from "@/lib/schemas";
 import { isSupabaseConfigured } from "@/utils/supabase/config";
 import { createClient } from "@/utils/supabase/server";
 import { authClient, completeSignIn } from "../auth";
+import { logError } from "../log";
 import { siteOrigin } from "../origin";
 import { rateLimit } from "../rate-limit";
 import { action } from "../result";
@@ -27,7 +29,7 @@ function authProblem(error: SupabaseAuthError, what: string): UserError {
   if (error.status === 429) return new UserError("Too many attempts. Please wait a few minutes and try again.");
   if (error.code === "weak_password") return new UserError("That password is too easy to guess. Please choose another.");
   if (error.code === "same_password") return new UserError("Choose a password you haven't used here before.");
-  console.error(`[auth] ${what} failed`, error.code, error.status, error.message);
+  after(() => logError({ source: "auth", route: what, status: 502, code: "BAD_GATEWAY", error: `${error.code ?? ""} ${error.status ?? ""} ${error.message}` }));
   return new UserError("We couldn't complete that just now. Please try again in a moment.");
 }
 
@@ -39,6 +41,7 @@ export async function signInAction(input: { email: string; password: string; nex
     const { data, error } = await (await authClient()).auth.signInWithPassword({ email, password });
     if (error?.code === "email_not_confirmed") return { unconfirmed: true };
     if (error?.code === "user_banned") throw new UserError("This account has been suspended. Please contact us if you think this is a mistake.");
+    if (error?.code === "invalid_credentials") after(() => logError({ source: "auth", route: "signIn", status: 401, code: "INVALID_CREDENTIALS" }));
     if (error?.code === "invalid_credentials") throw new UserError("Email or password is incorrect.");
     if (error) throw authProblem(error, "sign in");
     return { redirectTo: landingPath(await completeSignIn(data.user), nextField.parse(input.next)) };

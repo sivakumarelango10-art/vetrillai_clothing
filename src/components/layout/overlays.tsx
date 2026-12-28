@@ -4,8 +4,8 @@ import { AnimatePresence, motion } from "motion/react";
 import { ArrowRight, Search, X } from "lucide-react";
 import Image from "next/image";
 import Link from "next/link";
-import { usePathname, useRouter } from "next/navigation";
-import { useEffect, useMemo, useRef, useState } from "react";
+import { useRouter } from "next/navigation";
+import { useMemo, useRef, useState } from "react";
 import { formatPrice } from "@/lib/format";
 import { filterAndSortProducts, priceBounds } from "@/cms/catalog";
 import { useCatalog } from "@/cms/client/site-context";
@@ -22,10 +22,8 @@ const SUGGESTIONS = ["Kalamkari", "Maxi", "Linen co-ord", "Three-piece", "Handlo
 export function SearchOverlay() {
   const open = useUI((s) => s.searchOpen);
   const setOpen = useUI((s) => s.setSearchOpen);
-  const pathname = usePathname();
   useLockScroll(open);
   useEscape(open, () => setOpen(false));
-  useEffect(() => setOpen(false), [pathname, setOpen]);
   return <AnimatePresence>{open && <SearchPanel key="search" onClose={() => setOpen(false)} />}</AnimatePresence>;
 }
 
@@ -75,7 +73,7 @@ function SearchPanel({ onClose }: { onClose: () => void }) {
             <div className="container-luxe py-6 sm:py-10">
               <div className="flex items-center justify-between">
                 <p className="eyebrow text-taupe">Search the collection</p>
-                <button onClick={() => setOpen(false)} aria-label="Close search" className="inline-flex size-10 items-center justify-center rounded-full hover:bg-ink/5">
+                <button onClick={() => setOpen(false)} aria-label="Close search" className="inline-flex size-11 items-center justify-center rounded-full hover:bg-ink/5">
                   <X className="size-5 stroke-[1.4]" />
                 </button>
               </div>
@@ -108,7 +106,7 @@ function SearchPanel({ onClose }: { onClose: () => void }) {
                         animate={{ opacity: 1, y: 0 }}
                         transition={{ delay: 0.2 + i * 0.04 }}
                         onClick={() => setQ(s)}
-                        className="rounded-full border border-ink/15 px-4 py-2 text-sm text-ink/80 transition-colors hover:border-ink hover:bg-ink hover:text-ivory"
+                        className="rounded-full border border-ink/15 px-4 py-2 text-sm text-ink/80 touch:min-h-11 transition-colors hover:border-ink hover:bg-ink hover:text-ivory"
                       >
                         {s}
                       </motion.button>
