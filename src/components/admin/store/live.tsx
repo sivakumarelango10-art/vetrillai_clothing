@@ -26,7 +26,7 @@ export async function attempt<T>(request: Promise<ActionResult<T>>): Promise<{ d
 
 /** Loads data for `key`, and again whenever one of the topics changes. Late answers for an old key are dropped. */
 export function useRemote<T>(key: string, load: () => Promise<ActionResult<T>>, topics: Topic[] = []) {
-  const [state, setState] = useState<{ key: string | null; data: T | null; error: string }>({ key: null, data: null, error: "" });
+  const [state, setState] = useState<{ key: string | null; data: T | null; error: string; at: number }>({ key: null, data: null, error: "", at: 0 });
   const latest = useRef({ load, seq: 0, run: Promise.resolve() });
   useEffect(() => {
     latest.current.load = load;
@@ -37,7 +37,7 @@ export function useRemote<T>(key: string, load: () => Promise<ActionResult<T>>, 
       const res = await call(latest.current.load());
       // Overtaken by a newer request: done when that one is, so the caller never goes on with old data.
       if (seq !== latest.current.seq) return latest.current.run;
-      setState((s) => (res.ok ? { key, data: res.data, error: "" } : { key, data: s.data, error: res.error }));
+      setState((s) => (res.ok ? { key, data: res.data, error: "", at: Date.now() } : { ...s, key, error: res.error }));
     };
     return (latest.current.run = run());
   }, [key]);
@@ -59,7 +59,8 @@ export function useRemote<T>(key: string, load: () => Promise<ActionResult<T>>, 
       listeners.delete(listener);
     };
   }, [reload, watched]);
-  return { data: state.data, error: state.error, loading: state.key !== key, reload };
+  /** `at`: when the data arrived. */
+  return { data: state.data, error: state.error, at: state.at, loading: state.key !== key, reload };
 }
 
 /** A value that settles after typing stops. */
@@ -76,9 +77,13 @@ interface Stock {
   /** Live quantity by stock row (product id, or "productId:variantId"). Empty until loaded. */
   stock: Record<string, number>;
   error: string;
-  setStock: (id: string, quantity: number) => Promise<void>;
+  /** When the numbers were read, 0 before that. */
+  at: number;
+  refresh: () => Promise<void>;
+  /** `known`: the number in the store as far as the caller knows, brought up to date here. "changed": somebody bought or edited it meanwhile, so nothing was saved. */
+  setStock: (id: string, quantity: number, known: { current: number }) => Promise<"saved" | "changed" | "failed">;
 }
-const StockContext = createContext<Stock>({ stock: {}, error: "", setStock: async () => {} });
+const StockContext = createContext<Stock>({ stock: {}, error: "", at: 0, refresh: async () => {}, setStock: async () => "failed" });
 export const useStock = () => useContext(StockContext);
 
 export function AdminLive({ developer, hidden: initial, children }: { developer: boolean; hidden: AdminSection[]; children: React.ReactNode }) {
@@ -95,7 +100,7 @@ export function AdminLive({ developer, hidden: initial, children }: { developer:
     return () => document.removeEventListener("visibilitychange", onVisible);
   }, [reloadSections]);
 
-  const { data, error, reload } = useRemote("stock", stockAction, ["inventory", "published"]);
+  const { data, error, at, reload } = useRemote("stock", stockAction, ["inventory", "published"]);
   const stock = data ?? {};
 
   const onEvent = (e: LiveEvent) => {
@@ -107,15 +112,16 @@ export function AdminLive({ developer, hidden: initial, children }: { developer:
   };
   useRealtime("admin", onEvent, () => listeners.forEach((l) => l.run()));
 
-  const setStock = async (id: string, quantity: number) => {
-    const res = await attempt(setStockAction(id, quantity, stock[id] ?? 0));
-    if (res && !res.data.changed) toast.warning("The stock changed while you were typing", { description: `It is now ${res.data.quantity}. Check it and save again.` });
-    else if (res) toast.success("Stock updated", { description: "The store shows it right away." });
+  const setStock: Stock["setStock"] = async (id, quantity, known) => {
+    const res = await attempt(setStockAction(id, quantity, known.current));
+    if (res) known.current = res.data.quantity;
+    if (res && !res.data.changed) toast.warning("The stock changed while you were editing", { description: `It is now ${res.data.quantity}. Check it and change it again.` });
     await reload();
+    return !res ? "failed" : res.data.changed ? "saved" : "changed";
   };
   return (
     <AccessContext.Provider value={access}>
-      <StockContext.Provider value={{ stock, error, setStock }}>{children}</StockContext.Provider>
+      <StockContext.Provider value={{ stock, error, at, refresh: reload, setStock }}>{children}</StockContext.Provider>
     </AccessContext.Provider>
   );
 }

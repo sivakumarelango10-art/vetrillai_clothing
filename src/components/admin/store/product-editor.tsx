@@ -1,13 +1,14 @@
 "use client";
 
-import { ArrowLeft, Copy, ImagePlus, Plus, Star, Trash2, Wand2, X } from "lucide-react";
+import { ArrowLeft, Copy, ImagePlus, Plus, Star, Trash2, X } from "lucide-react";
 import Image from "next/image";
 import Link from "next/link";
 import { useRouter } from "next/navigation";
 import { useState } from "react";
 import { deriveStock, discountPercent, effectivePrice, resolveBadges, withStock } from "@/cms/catalog";
 import type { Field } from "@/cms/fields";
-import { SIZES, newId, type CmsProduct } from "@/cms/schema";
+import type { CmsProduct } from "@/cms/schema";
+import { MAX_VARIANTS } from "@/cms/sizes";
 import { formatPrice } from "@/lib/format";
 import { cn } from "@/lib/utils";
 import { AdminLink } from "../access";
@@ -15,10 +16,10 @@ import { AdminButton, Panel } from "../admin-ui";
 import { useEditor } from "../cms/editor-store";
 import { AdminSwitch, ColorInput, FieldList, ainput, alabel } from "../cms/fields";
 import { MediaPicker, UploadButton } from "../cms/media-picker";
-import { EmptyState, IconBtn, SortableList, slugify } from "../cms/ui";
+import { EmptyState, IconBtn, SortableList } from "../cms/ui";
 import { useStock } from "./live";
-import { StockInput } from "./stock-input";
 import { DeleteProductDialog, PublishPill, StockPill, duplicateProduct } from "./products-table";
+import { AddSize, Availability, RemoveSize, SizeChip, StockLoading, StockStepper, pieces, sizeList, stockId, useSizes } from "./size-stock";
 
 type Patch = (p: Partial<CmsProduct>) => void;
 
@@ -107,113 +108,94 @@ function Pricing({ product, patch }: { product: CmsProduct; patch: Patch }) {
   );
 }
 
-function Options({ product, patch }: { product: CmsProduct; patch: Patch }) {
-  const { stock } = useStock();
-  const { sizes, colors, variants } = product;
-  const key = (size: string, color: string) => `${size}|${color}`;
-  const wanted = sizes.flatMap((size) => (colors.length ? colors.map((c) => c.name) : [""]).map((color) => ({ size, color })));
-  const have = new Set(variants.map((v) => key(v.size, v.color)));
-  const missing = wanted.filter((w) => !have.has(key(w.size, w.color)));
-  const stale = variants.filter((v) => !wanted.some((w) => key(w.size, w.color) === key(v.size, v.color)));
-  const base = (product.sku || product.slug).toUpperCase().slice(0, 30);
-  const sync = () =>
-    patch({
-      variants: wanted.map((w) => variants.find((v) => key(v.size, v.color) === key(w.size, w.color)) ?? { id: newId("var"), ...w, sku: [base, slugify(w.color).toUpperCase(), w.size].filter(Boolean).join("-").slice(0, 60), stock: 0 }).slice(0, 120),
-    });
-  // Renaming a colour keeps its variants (and their stock).
+function Options({ product, patch, low }: { product: CmsProduct; patch: Patch; low: number }) {
+  const { stock, at } = useStock();
+  const { colors, variants } = product;
+  const s = useSizes(product, patch);
+  const [saved, setSaved] = useState(false);
+  // Renaming a colour keeps its sizes and their stock.
   const setColor = (i: number, next: { name: string; hex: string }) => patch({ colors: colors.map((c, k) => (k === i ? next : c)), variants: variants.map((v) => (v.color === colors[i].name ? { ...v, color: next.name } : v)) });
+  const several = colors.length > 1;
+  const setSku = (id: string, sku: string) => patch({ variants: variants.map((v) => (v.id === id ? { ...v, sku } : v)) });
+  if (at === 0)
+    return (
+      <Panel title="Sizes & stock">
+        <StockLoading />
+      </Panel>
+    );
   return (
-    <Panel title="Sizes, colours & stock">
-      <p className={alabel}>Sizes</p>
-      <div className="flex flex-wrap gap-2" role="group" aria-label="Sizes">
-        {SIZES.map((s) => {
-          const on = sizes.includes(s);
-          return (
-            <button key={s} type="button" aria-pressed={on} onClick={() => patch({ sizes: SIZES.filter((x) => (x === s ? !on : sizes.includes(x))) })} className={cn("h-10 min-w-12 rounded-lg border px-3 text-sm font-medium", on ? "border-[#111] bg-[#111] text-white" : "border-[#EAEAEA] hover:border-[#111]")}>
-              {s}
-            </button>
-          );
-        })}
-      </div>
-      <p className={cn(alabel, "mt-5")}>Colours</p>
-      <div className="space-y-2">
-        {colors.map((c, i) => (
-          <div key={i} className="grid grid-cols-[1fr_auto] gap-2 sm:grid-cols-[1fr_200px_auto]">
-            <input value={c.name} maxLength={60} aria-label={`Colour ${i + 1} name`} onChange={(e) => setColor(i, { ...c, name: e.target.value })} className={ainput} />
-            <div className="max-sm:order-last max-sm:col-span-2">
-              <ColorInput value={c.hex} onChange={(hex) => setColor(i, { ...c, hex })} />
-            </div>
-            <IconBtn danger label={`Remove ${c.name || "colour"}`} onClick={() => patch({ colors: colors.filter((_, k) => k !== i) })}>
-              <X />
-            </IconBtn>
+    <Panel title="Sizes & stock" action={<span className="rounded-full bg-[#111] px-3 py-1.5 text-xs font-medium text-white tabular-nums">Total: {s.total.toLocaleString("en-IN")}</span>}>
+      <p className="mb-4 text-sm text-[#666]">Each size has its own number. The total is added up for you.</p>
+      <AddSize onAdd={s.add} />
+      {s.shared && product.sizes.length > 0 ? (
+        <div className="mt-4 rounded-xl border border-[#EAEAEA] bg-[#FAFAFA] p-4">
+          <p className="text-sm">
+            <span className="font-medium">{sizeList(product)}</span> share one number.
+          </p>
+          <div className="mt-3 flex flex-wrap items-center gap-3">
+            <StockStepper id={stockId(product)} label="Pieces in stock" value={product.stock} onDraft={(n) => patch({ stock: n })} onSaved={() => setSaved(true)} className="w-44" />
+            <AdminButton variant="outline" onClick={s.split}>
+              Set stock per size
+            </AdminButton>
           </div>
-        ))}
-        {colors.length < 12 && (
-          <AdminButton variant="outline" className="h-9 px-3" onClick={() => patch({ colors: [...colors, { name: `Colour ${colors.length + 1}`, hex: "#111111" }] })}>
-            <Plus /> Add colour
-          </AdminButton>
-        )}
-      </div>
+        </div>
+      ) : s.rows.length === 0 ? (
+        <p className="mt-4 text-sm text-[#666]">No sizes yet. Add at least one before publishing.</p>
+      ) : (
+        <ul className="mt-4 space-y-2">
+          {s.rows.map(({ variant: v, id, live, stock: n }) => {
+            const name = several ? `${v.size} ${v.color}` : v.size;
+            return (
+              <li key={v.id} className="flex flex-wrap items-center gap-x-4 gap-y-2 rounded-xl border border-[#EAEAEA] bg-[#FAFAFA] px-3 py-2.5">
+                <span className="flex w-28 items-center gap-1">
+                  <SizeChip>{v.size}</SizeChip>
+                  {s.canRemove && <RemoveSize size={v.size} onClick={() => s.askRemove(v.size)} />}
+                </span>
+                {several && <span className="w-28 truncate text-sm text-[#444]" title={v.color}>{v.color}</span>}
+                <StockStepper id={id} label={`Stock for ${name}`} value={n} onDraft={(q) => s.setDraft(v.id, q)} onSaved={() => setSaved(true)} className="w-44" />
+                <input value={v.sku} maxLength={60} placeholder="SKU (optional)" onChange={(e) => setSku(v.id, e.target.value)} className={cn(ainput, "h-10 min-w-32 flex-1 font-mono text-xs")} aria-label={`SKU for ${name}`} />
+                <Availability n={n} low={Math.min(low, 5)} live={live} className="ml-auto min-w-28" />
+              </li>
+            );
+          })}
+        </ul>
+      )}
+      <p role="status" className="mt-3 text-xs text-[#666]">
+        {saved ? `Stock saved. Total: ${pieces(s.total)}.` : s.rows.some((r) => !r.live) || !(s.shared && stockId(product) in stock) ? "Numbers of new sizes start when you publish. After that a change applies at once, and orders lower it." : "A change applies at once, without publishing. Orders lower the number."}
+      </p>
 
       <div className="mt-6 border-t border-[#EAEAEA] pt-5">
-        <div className="flex flex-wrap items-center justify-between gap-2">
-          <p className="text-sm font-semibold">{variants.length ? "Stock by variant" : "Stock"}</p>
-          {(missing.length > 0 || stale.length > 0) && wanted.length > 0 && (
-            <AdminButton variant="outline" className="h-9 px-3" onClick={sync}>
-              <Wand2 /> {variants.length ? "Match sizes and colours" : "Track stock by variant"}
+        <p className={alabel}>Colours</p>
+        <div className="space-y-2">
+          {colors.map((c, i) => (
+            <div key={i} className="grid grid-cols-[1fr_auto] gap-2 sm:grid-cols-[1fr_200px_auto]">
+              <input value={c.name} maxLength={60} aria-label={`Colour ${i + 1} name`} onChange={(e) => setColor(i, { ...c, name: e.target.value })} className={ainput} />
+              <div className="max-sm:order-last max-sm:col-span-2">
+                <ColorInput value={c.hex} onChange={(hex) => setColor(i, { ...c, hex })} />
+              </div>
+              <IconBtn danger label={`Remove ${c.name || "colour"}`} onClick={() => s.apply({ colors: colors.filter((_, k) => k !== i) })}>
+                <X />
+              </IconBtn>
+            </div>
+          ))}
+          {colors.length < 12 && product.sizes.length * (colors.length + 1) <= MAX_VARIANTS && (
+            <AdminButton variant="outline" className="h-9 px-3" onClick={() => s.apply({ colors: [...colors, { name: freeColour(colors), hex: "#111111" }] })}>
+              <Plus /> Add colour
             </AdminButton>
           )}
         </div>
-        {variants.length > 0 && (missing.length > 0 || stale.length > 0) && (
-          <p className="mt-2 text-xs text-[#B42318]">
-            {missing.length > 0 && `${missing.length} combination${missing.length > 1 ? "s have" : " has"} no variant yet. `}
-            {stale.length > 0 && `${stale.length} variant${stale.length > 1 ? "s use" : " uses"} a size or colour you removed.`}
-          </p>
-        )}
-        {variants.length === 0 ? (
-          <div className="mt-3">
-            <span className={alabel}>Pieces in stock</span>
-            {product.id in stock ? <StockInput id={product.id} label="Pieces in stock" /> : <NumberInput value={product.stock} step={1} aria-label="Pieces in stock" className="max-w-40" onChange={(v) => patch({ stock: Math.floor(v ?? 0) })} />}
-          </div>
-        ) : (
-          <div className="mt-3 overflow-x-auto">
-            <table className="w-full min-w-[460px] text-sm">
-              <thead className="text-left text-xs text-[#666]">
-                <tr>
-                  <th className="pb-2 font-medium">Size</th>
-                  <th className="pb-2 font-medium">Colour</th>
-                  <th className="pb-2 font-medium">SKU</th>
-                  <th className="w-24 pb-2 font-medium">Stock</th>
-                </tr>
-              </thead>
-              <tbody>
-                {variants.map((v) => {
-                  const set = (n: Partial<typeof v>) => patch({ variants: variants.map((x) => (x.id === v.id ? { ...x, ...n } : x)) });
-                  const name = `${v.size} ${v.color}`.trim();
-                  return (
-                    <tr key={v.id}>
-                      <td className="py-1 pr-3 font-medium">{v.size}</td>
-                      <td className="py-1 pr-3">{v.color || "—"}</td>
-                      <td className="py-1 pr-3">
-                        <input value={v.sku} maxLength={60} onChange={(e) => set({ sku: e.target.value })} className={cn(ainput, "h-9 font-mono text-xs")} aria-label={`SKU for ${name}`} />
-                      </td>
-                      <td className="py-1">
-                        {`${product.id}:${v.id}` in stock ? <StockInput id={`${product.id}:${v.id}`} label={`Stock for ${name}`} /> : <NumberInput value={v.stock} step={1} className="h-9" aria-label={`Stock for ${name}`} onChange={(n) => set({ stock: Math.floor(n ?? 0) })} />}
-                      </td>
-                    </tr>
-                  );
-                })}
-              </tbody>
-            </table>
-            <button type="button" className="mt-3 text-xs text-[#666] underline underline-offset-2" onClick={() => patch({ stock: deriveStock(withStock([product], stock)[0]).stock, variants: [] })}>
-              Stop tracking by variant and keep one total
-            </button>
-          </div>
-        )}
-        <p className="mt-3 text-xs text-[#666]">After the product is published, stock is live: orders lower it, and a change here applies at once.</p>
+        {several && <p className="mt-3 text-xs text-[#666]">Every size has its own number in every colour.</p>}
       </div>
+      {s.dialog}
     </Panel>
   );
+}
+
+/** "Colour 3": a name no other colour has, because stock belongs to the name. */
+function freeColour(colors: { name: string }[]) {
+  let n = colors.length + 1;
+  while (colors.some((c) => c.name === `Colour ${n}`)) n++;
+  return `Colour ${n}`;
 }
 
 function Specs({ value, onChange }: { value: Record<string, string>; onChange: (v: Record<string, string>) => void }) {
@@ -341,7 +323,7 @@ export function ProductEditor({ productId }: { productId: string }) {
           </Panel>
           <Images product={product} patch={patch} />
           <Pricing product={product} patch={patch} />
-          <Options product={product} patch={patch} />
+          <Options product={product} patch={patch} low={badges.lowStockThreshold} />
           <Panel title="More information">
             <FieldList fields={DETAILS} value={value} onChange={bound} />
             <div className="mt-5">

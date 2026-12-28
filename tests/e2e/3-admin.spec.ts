@@ -26,16 +26,16 @@ test("publishing changes the live store, for people already on the page too", as
 test("stock changes apply at once", async ({ page }) => {
   await signIn(page, OWNER);
   await page.goto("/admin/inventory");
-  const box = page.getByLabel(`Stock for ${PRODUCT.name}, All sizes`);
+  const box = page.getByLabel(`Stock for ${PRODUCT.name}, all sizes`, { exact: true });
   await box.fill("0");
   await box.press("Enter");
-  await expect(page.getByText("Stock updated")).toBeVisible();
+  await expect(page.getByText(/Stock saved\. Total/)).toBeVisible();
   await page.goto(`/product/${PRODUCT.slug}`);
   await expect(page.getByRole("button", { name: /waitlist|notify me/i }).first()).toBeVisible();
   await page.goto("/admin/inventory");
   await box.fill("20");
   await box.press("Enter");
-  await expect(page.getByText("Stock updated")).toBeVisible();
+  await expect(page.getByText(/Stock saved\. Total/)).toBeVisible();
   expect(await sql("select quantity from public.product_inventory where id = $1", [PRODUCT.id])).toEqual([{ quantity: 20 }]);
 });
 

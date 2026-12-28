@@ -6,7 +6,7 @@ import { useRouter } from "next/navigation";
 import { useEffect, useRef, useState } from "react";
 import { toast } from "sonner";
 import { useCatalog, useSettings } from "@/cms/client/site-context";
-import { availableFor, categoryName } from "@/cms/catalog";
+import { availableFor, categoryName, sortSizes } from "@/cms/catalog";
 import { cn } from "@/lib/utils";
 import { call, showError } from "@/lib/call";
 import { requestRestockAction } from "@/server/actions/shop";
@@ -233,8 +233,8 @@ export function ProductInfo({ product }: { product: Product }) {
             </p>
             <SizeGuide highlight={size ?? undefined} />
           </div>
-          <motion.div className="grid grid-cols-6 gap-2" animate={sizeError ? { x: [0, -8, 8, -5, 5, 0] } : { x: 0 }} transition={{ duration: 0.45 }}>
-            {(["XS", "S", "M", "L", "XL", "XXL"] as Size[]).map((s) => {
+          <motion.div className={cn("grid gap-2", product.sizes.some((s) => s.length > 4) ? "grid-cols-3" : "grid-cols-6")} animate={sizeError ? { x: [0, -8, 8, -5, 5, 0] } : { x: 0 }} transition={{ duration: 0.45 }}>
+            {sortSizes(product.sizes).map((s) => {
               const available = availableFor(product, s, colorName) > 0;
               const on = size === s;
               return (

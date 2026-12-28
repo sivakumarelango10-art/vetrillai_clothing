@@ -4,14 +4,16 @@ import { accentHex, hexColor, id, imageSrc, isoDate, linkHref, seo, text } from 
 /** Product-specific badge shown before the automatic ones ("" = none). */
 const customBadge = z.object({ text: text(30).default(""), bg: hexColor.default("#161513"), fg: hexColor.default("#f7f3ec") });
 
-export const SIZES = ["XS", "S", "M", "L", "XL", "XXL"] as const;
+/** XS to XXL, a number, or an own name. At most 10 characters, like in orders. */
+export const SIZE = /^[A-Z0-9][A-Z0-9 ./-]{0,9}$/;
+const size = z.string().regex(SIZE, "A size is up to 10 capital letters or numbers");
 export const CATEGORY_SLUGS = ["three-piece-sets", "co-ord-sets", "maxi-dresses", "kurtis"] as const;
 
 export const productImage = z.object({ src: imageSrc.refine((v) => v !== "", "Image is required"), alt: text(200).default("") });
 
 export const variant = z.object({
   id,
-  size: z.enum(SIZES),
+  size,
   color: text(60),
   sku: text(60).default(""),
   stock: z.number().int().min(0).max(100000).default(0),
@@ -29,7 +31,7 @@ export const productSchema = z.object({
   price: z.number().positive().max(10_000_000),
   salePrice: z.number().positive().optional(),
   images: z.array(productImage).max(20).default([]),
-  sizes: z.array(z.enum(SIZES)).default([]),
+  sizes: z.array(size).max(120).default([]),
   colors: z.array(z.object({ name: text(60), hex: hexColor })).max(12).default([]),
   stock: z.number().int().min(0).default(0),
   stockStatus: z.enum(["in_stock", "low_stock", "out_of_stock"]).default("in_stock"),

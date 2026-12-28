@@ -31,6 +31,13 @@ export function colorInStock(p: Pick<CmsProduct, "stock" | "variants" | "sizes" 
   return colors.find((c) => availableFor(p, size, c) > 0) ?? null;
 }
 
+const ORDER = ["XXS", "XS", "S", "M", "L", "XL", "XXL", "XXXL", "2XL", "3XL", "4XL", "5XL", "6XL"];
+/** XS to 6XL first, then numbers from small to large, then anything else by name. */
+export function sortSizes(sizes: string[]): string[] {
+  const rank = (s: string) => (ORDER.includes(s) ? ORDER.indexOf(s) : /^\d/.test(s) ? 100 + parseFloat(s) : Infinity);
+  return [...new Set(sizes)].sort((a, b) => (rank(a) === rank(b) ? a.localeCompare(b) : rank(a) - rank(b)));
+}
+
 export function categoryName(catalog: Pick<Catalog, "categories">, slug: string) {
   return catalog.categories.find((c) => c.slug === slug)?.name ?? slug.replace(/-/g, " ");
 }

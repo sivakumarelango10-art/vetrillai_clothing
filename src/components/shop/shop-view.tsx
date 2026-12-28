@@ -5,18 +5,17 @@ import { Check, ChevronDown, SlidersHorizontal, X } from "lucide-react";
 import { usePathname, useRouter, useSearchParams } from "next/navigation";
 import { useMemo, useState } from "react";
 import { Slider } from "@/components/ui/slider";
-import { colorFamiliesIn, filterAndSortProducts, priceBounds } from "@/cms/catalog";
+import { colorFamiliesIn, filterAndSortProducts, priceBounds, sortSizes } from "@/cms/catalog";
 import { useCatalog, useTheme } from "@/cms/client/site-context";
 import { formatPrice } from "@/lib/format";
 import { useEscape, useFocusTrap, useLockScroll } from "@/hooks/use-overlay";
 import { cn } from "@/lib/utils";
-import type { CategorySlug, Product, ProductFilters, Size, SortOption } from "@/types";
+import type { CategorySlug, Product, ProductFilters, SortOption } from "@/types";
 import { EASE } from "../motion/reveal";
 import { ProductCard, ProductCardSkeleton } from "../product/product-card";
 import { LuxeButton } from "../shared/luxe-button";
 import { ToggleSwitch } from "../shared/toggle-switch";
 
-const SIZES: Size[] = ["XS", "S", "M", "L", "XL", "XXL"];
 const SORTS: { value: SortOption; label: string }[] = [
   { value: "featured", label: "Featured" },
   { value: "newest", label: "Newest" },
@@ -33,7 +32,7 @@ function parse(sp: URLSearchParams, PRICE_BOUNDS: [number, number]): ProductFilt
   return {
     query: sp.get("q") ?? "",
     categories: list("category"),
-    sizes: list("size") as Size[],
+    sizes: list("size"),
     colors: list("color"),
     priceRange: [Number.isFinite(min) ? min : PRICE_BOUNDS[0], Number.isFinite(max) ? max : PRICE_BOUNDS[1]],
     availability: sp.get("availability") === "in_stock" ? "in_stock" : "all",
@@ -118,7 +117,7 @@ function SearchBox({ initial, onSearch }: { initial: string; onSearch: (q: strin
   );
 }
 
-function Filters({ f, set, counts, bounds, categories, colors }: { f: ProductFilters; set: (p: Partial<ProductFilters>) => void; counts: Record<string, number>; bounds: [number, number]; categories: { slug: string; name: string }[]; colors: { name: string; hex: string }[] }) {
+function Filters({ f, set, counts, bounds, categories, colors, sizes }: { f: ProductFilters; set: (p: Partial<ProductFilters>) => void; counts: Record<string, number>; bounds: [number, number]; categories: { slug: string; name: string }[]; colors: { name: string; hex: string }[]; sizes: string[] }) {
   return (
     <div>
       <FilterGroup title="Category">
@@ -141,7 +140,7 @@ function Filters({ f, set, counts, bounds, categories, colors }: { f: ProductFil
       </FilterGroup>
       <FilterGroup title="Size">
         <div className="grid grid-cols-3 gap-2">
-          {SIZES.map((s) => {
+          {sizes.map((s) => {
             const on = f.sizes.includes(s);
             return (
               <button key={s} onClick={() => set({ sizes: toggle(f.sizes, s) })} aria-pressed={on} className={cn("h-10 border text-sm transition-all duration-300 touch:h-11", on ? "border-ink bg-ink text-ivory" : "border-ink/15 hover:border-ink")}>
@@ -183,6 +182,7 @@ export function ShopView({ products, title = "The Collection", intro, lockedCate
   const mobileColumns = useTheme().layout.gridColumnsMobile;
   const PRICE_BOUNDS = useMemo(() => priceBounds(products), [products]);
   const colors = useMemo(() => colorFamiliesIn(products), [products]);
+  const sizes = useMemo(() => sortSizes(products.flatMap((p) => p.sizes)), [products]);
   const router = useRouter();
   const pathname = usePathname();
   const f = useMemo(() => parse(new URLSearchParams(sp.toString()), PRICE_BOUNDS), [sp, PRICE_BOUNDS]);
@@ -322,7 +322,7 @@ export function ShopView({ products, title = "The Collection", intro, lockedCate
       <div className="grid gap-10 lg:grid-cols-[260px_1fr] xl:gap-14">
         <aside className="hidden lg:block" aria-label="Filters">
           <div className="sticky top-[calc(var(--header-h)+1.5rem)]">
-            <Filters f={f} set={set} counts={counts} bounds={PRICE_BOUNDS} categories={categories} colors={colors} />
+            <Filters f={f} set={set} counts={counts} bounds={PRICE_BOUNDS} categories={categories} colors={colors} sizes={sizes} />
           </div>
         </aside>
 
@@ -402,7 +402,7 @@ export function ShopView({ products, title = "The Collection", intro, lockedCate
                 </button>
               </div>
               <div className="flex-1 overflow-y-auto px-5" onPointerDownCapture={(e) => e.stopPropagation()}>
-                <Filters f={f} set={set} counts={counts} bounds={PRICE_BOUNDS} categories={categories} colors={colors} />
+                <Filters f={f} set={set} counts={counts} bounds={PRICE_BOUNDS} categories={categories} colors={colors} sizes={sizes} />
               </div>
               <div className="grid grid-cols-2 gap-3 border-t border-ink/10 px-5 pt-4 pb-[max(1rem,env(safe-area-inset-bottom))]">
                 <LuxeButton variant="outline" onClick={clearAll}>

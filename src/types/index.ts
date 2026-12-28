@@ -10,7 +10,8 @@ export type Category = z.infer<typeof categorySchema>;
 export type Collection = z.infer<typeof collectionSchema>;
 export type { ProductFilters, SortOption } from "@/cms/catalog";
 
-export type Size = "XS" | "S" | "M" | "L" | "XL" | "XXL";
+/** "S", "32", "FREE SIZE" … */
+export type Size = string;
 
 export type CategorySlug = string;
 

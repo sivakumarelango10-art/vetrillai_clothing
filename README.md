@@ -47,7 +47,7 @@ src/
   proxy.ts       refreshes sessions, sends signed-out visitors to /login
   server/        server-only: session and roles, orders, payments, rate limits, email, actions/*
   stores/        zustand: cart, wishlist, ui
-supabase/migrations/   0001 CMS storage, 0002 commerce, 0003 error log, 0004 order search indexes, 0005 developer role
+supabase/migrations/   0001 CMS storage, 0002 commerce, 0003 error log, 0004 order search indexes, 0005 developer role, 0006 own sizes
 tests/           unit tests, db/ (Postgres), e2e/ (Playwright)
 ```
 
@@ -97,6 +97,9 @@ Changes stay in one draft until **Save draft** and then **Publish**. Visitors on
 Every publish is kept under **Version history**. Prices, stock, coupons and orders are always checked in the
 database at checkout, never taken from the browser. Vercel limits a request to about 4.5 MB, so keep uploads
 below that.
+
+**Stock is kept per size** (and colour) under Inventory and in the product editor. A changed number applies at once
+and is never below 0; adding or removing a size, or splitting one shared number into sizes, takes effect with **Publish**.
 
 ## Orders and payments
 
@@ -163,7 +166,7 @@ Tokens live in `src/app/globals.css` (`@theme`), shared components in `src/compo
 Database first, website second: with `SUPABASE_SECRET_KEY` set but the tables missing, the store shows its built-in content and nobody can order. All migrations can be run again safely and don't delete data.
 
 1. Back up: Supabase → Database → Backups.
-2. Run `supabase/migrations/0001_cms.sql`, `0002_commerce.sql`, `0003_error_log.sql`, `0004_order_indexes.sql` and `0005_developer_role.sql` in order, in the Supabase SQL editor
+2. Run `supabase/migrations/0001_cms.sql`, `0002_commerce.sql`, `0003_error_log.sql`, `0004_order_indexes.sql`, `0005_developer_role.sql` and `0006_own_sizes.sql` in order, in the Supabase SQL editor
    (or `npx prisma db execute --file supabase/migrations/0002_commerce.sql --url "<DIRECT_URL>"`).
 3. `npm run db:seed` publishes the original content if the database has none.
 4. Vercel → Settings → Environment Variables: set the names from `.env.example` for Production. For Preview use
