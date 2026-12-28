@@ -10,6 +10,7 @@ import type { Field } from "@/cms/fields";
 import { SIZES, newId, type CmsProduct } from "@/cms/schema";
 import { formatPrice } from "@/lib/format";
 import { cn } from "@/lib/utils";
+import { AdminLink } from "../access";
 import { AdminButton, Panel } from "../admin-ui";
 import { useEditor } from "../cms/editor-store";
 import { AdminSwitch, ColorInput, FieldList, ainput, alabel } from "../cms/fields";
@@ -388,9 +389,9 @@ export function ProductEditor({ productId }: { productId: string }) {
                     </span>
                   ))}
                 </div>
-                <Link href="/admin/badges" className="mt-3 inline-flex items-center text-xs underline underline-offset-2">
+                <AdminLink href="/admin/badges" className="mt-3 inline-flex items-center text-xs underline underline-offset-2">
                   Badge settings
-                </Link>
+                </AdminLink>
               </div>
             </div>
           </Panel>

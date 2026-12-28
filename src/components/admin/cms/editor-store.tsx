@@ -17,7 +17,7 @@ import type { SiteContent } from "@/cms/schema";
 export interface EditorState {
   content: SiteContent;
   snapshot: EditorSnapshot;
-  session: { id: string; email: string; name: string; phone: string };
+  session: { id: string; email: string; name: string; phone: string; developer: boolean };
   dirty: boolean;
   saving: boolean;
   publishing: boolean;

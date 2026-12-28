@@ -4,7 +4,8 @@ import { updateTag } from "next/cache";
 import { after } from "next/server";
 import { z } from "zod";
 import { INVENTORY_TAG, REVIEWS_TAG } from "@/cms/content";
-import type { ActionResult, CurrentUser, CustomerRow, Order, OrderStatus, OrderSummary, PaymentStatus } from "@/types";
+import { HIDEABLE_SECTIONS, isStaff, type AdminSection } from "@/lib/admin-sections";
+import type { ActionResult, CurrentUser, CustomerRow, Order, OrderStatus, OrderSummary, PaymentStatus, Role } from "@/types";
 import { dbConfigured, must, serverDb } from "../db";
 import { readStock } from "../live-data";
 import { logError, type LogSource } from "../log";
@@ -13,13 +14,29 @@ import { listOrders, orderForStaff } from "../orders";
 import { rateLimit } from "../rate-limit";
 import { razorpayStatus, refundPayment } from "../razorpay";
 import { action } from "../result";
-import { requireAdmin, UserError } from "../session";
+import { readHiddenSections, requireAdmin, requireDeveloper, UserError } from "../session";
 
 /* Store operations. Every action checks the administrator role in the database first. */
 
+/** Actions that belong to one admin section. They stop for administrators while a developer has it hidden. */
+const SECTION: Record<string, AdminSection> = {
+  orders: "orders",
+  exportOrders: "orders",
+  order: "orders",
+  setOrderStatus: "orders",
+  refundOrder: "orders",
+  reviews: "reviews",
+  moderateReview: "reviews",
+  inbox: "messages",
+  handleMessage: "messages",
+  exportSubscribers: "messages",
+  errorLog: "settings/errors",
+  integrations: "settings/payments",
+};
+
 function admin<T>(name: string, run: (user: CurrentUser) => Promise<T>): Promise<ActionResult<T>> {
   return action(name, async () => {
-    const user = await requireAdmin();
+    const user = await requireAdmin(SECTION[name]);
     if (!dbConfigured()) throw new UserError("Set SUPABASE_SECRET_KEY on this server to use orders, customers and stock.");
     await rateLimit("admin", user.id);
     return run(user);
@@ -29,6 +46,22 @@ function admin<T>(name: string, run: (user: CurrentUser) => Promise<T>): Promise
 const uuid = z.uuid("Unknown item");
 const search = z.string().max(100).default("");
 const PAGE = 20;
+
+/* ------------------------------ Section visibility ------------------------------ */
+
+export async function hiddenSectionsAction() {
+  return admin<AdminSection[]>("hiddenSections", readHiddenSections);
+}
+
+/** Developers only. The database checks the role again and tells every open admin panel. */
+export async function setHiddenSectionsAction(sections: AdminSection[], hidden: boolean) {
+  return admin("setHiddenSections", async () => {
+    const user = await requireDeveloper();
+    const v = z.object({ sections: z.array(z.enum(HIDEABLE_SECTIONS)).min(1), hidden: z.boolean() }).parse({ sections, hidden });
+    const { error } = await serverDb().rpc("set_admin_sections", { p_sections: v.sections, p_hidden: v.hidden, p_actor: user.id });
+    if (error) throw new Error(`admin sections: ${error.message}`);
+  });
+}
 
 /* ------------------------------ Dashboard ------------------------------ */
 
@@ -177,7 +210,7 @@ export async function setCustomerStatusAction(id: string, status: "active" | "su
     const { data: target, error } = await db.from("profiles").select("role").eq("id", cid).maybeSingle();
     if (error) throw new Error(`customer: ${error.message}`);
     if (!target) throw new UserError("Customer not found.");
-    if (target.role === "admin") throw new UserError("An administrator can't be suspended here.");
+    if (isStaff(target.role as Role)) throw new UserError("An administrator can't be suspended here.");
     // The database status blocks access at once; the ban also stops new sign-ins and session refreshes.
     const saved = await db.rpc("set_account_status", { p_user: cid, p_status: next, p_actor: user.id, p_actor_label: user.email });
     if (saved.error) throw new Error(`account status: ${saved.error.message}`);

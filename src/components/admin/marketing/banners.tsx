@@ -1,12 +1,12 @@
 "use client";
 
 import { Pencil, Plus } from "lucide-react";
-import Link from "next/link";
 import { useRouter } from "next/navigation";
 import { useState } from "react";
 import { SECTION_META, createSection, type Section } from "@/cms/schema";
 import { inWindow } from "@/cms/storefront-view";
 import { sectionLabel } from "@/cms/validate";
+import { AdminLink, useAccess } from "../access";
 import { AdminButton, AdminPageHeader, Panel } from "../admin-ui";
 import { useEditor } from "../cms/editor-store";
 import { AdminSwitch } from "../cms/fields";
@@ -14,6 +14,7 @@ import { EmptyState, Pill, TableWrap, Th, formatDateTime } from "../cms/ui";
 import { bannerSections } from "./campaigns";
 
 export function BannersScreen() {
+  const { can } = useAccess();
   const pages = useEditor((s) => s.content.pages);
   const campaigns = useEditor((s) => s.content.marketing.campaigns);
   const update = useEditor((s) => s.update);
@@ -27,7 +28,7 @@ export function BannersScreen() {
         title="Promotional banners"
         description="Every banner, promo tile, video and countdown on the site in one place."
         actions={
-          <AdminButton
+          can("/admin/website/homepage") && <AdminButton
             onClick={() => {
               const s = createSection("promoBanner", { heading: "New banner", heightDesktop: "60", heightMobile: "60", primaryCta: { label: "Shop now", href: "/shop" } }) as Section;
               update((c) => ({ ...c, pages: c.pages.map((p) => (p.kind === "home" ? { ...p, sections: [...p.sections, { ...s, visible: false }] } : p)) }));
@@ -71,9 +72,9 @@ export function BannersScreen() {
                       <AdminSwitch checked={s.visible} label={`Show ${heading || sectionLabel(s)}`} onChange={(visible) => update((c) => ({ ...c, pages: c.pages.map((p) => (p.id === page.id ? { ...p, sections: p.sections.map((x) => (x.id === s.id ? { ...x, visible } : x)) } : p)) }))} />
                     </td>
                     <td className="text-right">
-                      <Link href={href(page, s.id)} aria-label={`Edit ${heading || sectionLabel(s)}`} className="inline-flex size-9 items-center justify-center rounded-md text-[#666] hover:bg-[#F2F2F2] hover:text-[#111]">
+                      <AdminLink href={href(page, s.id)} aria-label={`Edit ${heading || sectionLabel(s)}`} className="inline-flex size-9 items-center justify-center rounded-md text-[#666] hover:bg-[#F2F2F2] hover:text-[#111]">
                         <Pencil className="size-4" />
-                      </Link>
+                      </AdminLink>
                     </td>
                   </tr>
                 );

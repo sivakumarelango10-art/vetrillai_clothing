@@ -3,7 +3,7 @@
 import { ArrowLeft, Pencil, Plus, Trash2 } from "lucide-react";
 import { useState } from "react";
 import type { Field } from "@/cms/fields";
-import { campaignSchema, newId, type Campaign, type CmsPage } from "@/cms/schema";
+import { BANNER_TYPES, campaignSchema, newId, type Campaign, type CmsPage } from "@/cms/schema";
 import { campaignStatus, type CampaignStatus } from "@/cms/storefront-view";
 import { sectionLabel } from "@/cms/validate";
 import { AdminButton, AdminPageHeader, Panel } from "../admin-ui";
@@ -18,7 +18,6 @@ const STATUS: Record<CampaignStatus, { label: string; tone: "solid" | "outline" 
   paused: { label: "Paused", tone: "muted" },
 };
 
-export const BANNER_TYPES = ["promoBanner", "promoGrid", "countdown", "videoBanner"];
 export const bannerSections = (pages: CmsPage[]) => pages.flatMap((page) => page.sections.filter((s) => BANNER_TYPES.includes(s.type)).map((section) => ({ page, section })));
 
 export function CampaignsScreen() {

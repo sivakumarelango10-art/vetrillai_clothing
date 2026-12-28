@@ -2,6 +2,7 @@ import "server-only";
 import { createServerClient } from "@supabase/ssr";
 import type { User } from "@supabase/supabase-js";
 import { cookies } from "next/headers";
+import type { Role } from "@/types";
 import { getSupabaseConfig } from "@/utils/supabase/config";
 import { createClient } from "@/utils/supabase/server";
 import { must, serverDb } from "./db";
@@ -27,7 +28,7 @@ export async function authClient() {
  * Runs after every successful sign-in: makes the configured owner the first administrator
  * (once, verified email only) and reads the role and status from the database.
  */
-export async function completeSignIn(user: User): Promise<"admin" | "user"> {
+export async function completeSignIn(user: User): Promise<Role> {
   const owner = process.env.ADMIN_BOOTSTRAP_EMAIL?.trim().toLowerCase();
   if (owner && user.email_confirmed_at && user.email?.toLowerCase() === owner) {
     const { error } = await serverDb().rpc("bootstrap_admin", { p_user: user.id, p_email: owner });
@@ -38,5 +39,5 @@ export async function completeSignIn(user: User): Promise<"admin" | "user"> {
     await (await createClient()).auth.signOut({ scope: "local" });
     throw new UserError("This account has been suspended. Please contact us if you think this is a mistake.");
   }
-  return profile.role === "admin" ? "admin" : "user";
+  return profile.role === "admin" || profile.role === "developer" ? profile.role : "user";
 }

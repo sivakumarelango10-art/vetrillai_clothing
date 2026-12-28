@@ -30,10 +30,10 @@ export async function updateSession(request: NextRequest) {
   const { data } = await supabase.auth.getClaims();
   const id = data?.claims.sub;
   /** From the profiles table, never from the token. "none" is a customer or a suspended account. */
-  const role = async (): Promise<"admin" | "none" | "unknown"> => {
+  const role = async (): Promise<"admin" | "developer" | "none" | "unknown"> => {
     const { data: p, error } = await supabase.from("profiles").select("role, account_status").eq("id", id ?? "").maybeSingle();
     if (error) return "unknown";
-    return p?.role === "admin" && p.account_status === "active" ? "admin" : "none";
+    return (p?.role === "admin" || p?.role === "developer") && p.account_status === "active" ? p.role : "none";
   };
   return { response: supabaseResponse, signedIn: Boolean(id), role };
 }

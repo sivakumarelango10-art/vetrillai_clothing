@@ -5,6 +5,7 @@ import pg from "pg";
 /* Accounts exist only in the local test database and are recreated on every run. */
 export const PASSWORD = "Local-Test-1";
 export const OWNER = "owner@example.com";
+export const DEVELOPER = "developer@example.com";
 export const BUYER = "buyer@example.com";
 export const OTHER = "other@example.com";
 export const PRODUCT = { id: "vt-000", slug: "ivory-raw-silk-three-piece-set", name: "Ivory Raw Silk Three Piece Set", price: 2999 };

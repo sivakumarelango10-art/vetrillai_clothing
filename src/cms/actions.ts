@@ -6,22 +6,31 @@ import { dbConfigured, serverDb } from "@/server/db";
 import { logError } from "@/server/log";
 import { rateLimit } from "@/server/rate-limit";
 import { failed } from "@/server/result";
-import { requireAdmin } from "@/server/session";
-import type { ActionResult } from "@/types";
+import { hiddenFor, requireAdmin } from "@/server/session";
+import type { AdminSection } from "@/lib/admin-sections";
+import type { ActionResult, CurrentUser } from "@/types";
 import { CMS_TAG, INVENTORY_TAG, parseStoredContent } from "./content";
+import { keepHidden } from "./hidden";
 import { BUILT_IN_MEDIA, isCategory } from "./media";
 import { getRepository, type MediaAsset } from "./repository";
-import type { VersionSummary } from "./schema";
+import type { SiteContent, VersionSummary } from "./schema";
 import { buildSeedContent } from "./seed";
 import { snapshot, type EditorSnapshot } from "./snapshot";
 import { validateContent } from "./validate";
 
 /* Website editor actions. Each one checks the administrator role itself. */
 
-async function admin() {
-  const user = await requireAdmin();
+async function admin(section?: AdminSection) {
+  const user = await requireAdmin(section);
   await rateLimit("admin", user.id);
   return user;
+}
+
+/** `next` as this person may save it: parts that belong to a section hidden from them stay as they are in the draft. */
+async function allowed(user: CurrentUser, next: SiteContent): Promise<SiteContent> {
+  const hidden = await hiddenFor(user);
+  if (!hidden.size) return next;
+  return keepHidden(next, (await snapshot()).content, hidden);
 }
 
 /** Clears the cached pages, then (after the response, when that has taken effect) tells open pages to refresh. */
@@ -44,8 +53,12 @@ export async function saveDraftAction(content: unknown, expectedRevision: number
     const user = await admin();
     const parsed = validateContent(content);
     if (!parsed.ok) return { ok: false, error: "Some fields need attention before saving.", issues: parsed.issues.slice(0, 20) };
+    const next = await allowed(user, parsed.content);
+    // Together with the kept parts it must still be a site that can be saved.
+    const check = next === parsed.content ? parsed : validateContent(next);
+    if (!check.ok) return { ok: false, error: "Some fields need attention before saving.", issues: check.issues.slice(0, 20) };
     const repo = getRepository();
-    await repo.saveDraft(parsed.content, user.email, expectedRevision);
+    await repo.saveDraft(check.content, user.email, expectedRevision);
     await repo.audit({ actor: user.email, actorId: user.id, action: "draft.save", detail: `revision ${expectedRevision + 1}` });
     return { ok: true, data: await snapshot() };
   } catch (e) {
@@ -74,8 +87,14 @@ export async function publishAction(note: string): Promise<ActionResult<{ versio
 export async function discardDraftAction(): Promise<ActionResult<EditorSnapshot>> {
   try {
     const user = await admin();
-    await getRepository().discardDraft(user.email);
-    await getRepository().audit({ actor: user.email, actorId: user.id, action: "draft.discard", detail: "" });
+    const repo = getRepository();
+    const [draft, published, hidden] = await Promise.all([repo.getDraft(), repo.getPublished(), hiddenFor(user)]);
+    const live = published && parseStoredContent(published.content);
+    const kept = draft && parseStoredContent(draft.content);
+    // Unpublished work in a hidden section isn't this person's to throw away.
+    if (hidden.size && draft && live && kept) await repo.saveDraft(keepHidden(live, kept, hidden), user.email, draft.meta.revision);
+    else await repo.discardDraft(user.email);
+    await repo.audit({ actor: user.email, actorId: user.id, action: "draft.discard", detail: "" });
     return { ok: true, data: await snapshot() };
   } catch (e) {
     return failed("discardDraft", e, "cms");
@@ -84,7 +103,7 @@ export async function discardDraftAction(): Promise<ActionResult<EditorSnapshot>
 
 export async function listVersionsAction(): Promise<ActionResult<VersionSummary[]>> {
   try {
-    await admin();
+    await admin("website/versions");
     return { ok: true, data: await getRepository().listVersions() };
   } catch (e) {
     return failed("listVersions", e, "cms");
@@ -94,13 +113,13 @@ export async function listVersionsAction(): Promise<ActionResult<VersionSummary[
 /** Copies a published version into the draft; optionally publishes it straight away. */
 export async function restoreVersionAction(id: string, expectedRevision: number, publishNow: boolean): Promise<ActionResult<EditorSnapshot>> {
   try {
-    const user = await admin();
+    const user = await admin("website/versions");
     const repo = getRepository();
     const version = await repo.getVersion(id);
     if (!version) return { ok: false, error: "That version no longer exists." };
     const content = parseStoredContent(version.content);
     if (!content) return { ok: false, error: "That version can't be read by this version of the CMS." };
-    await repo.saveDraft(content, user.email, expectedRevision);
+    await repo.saveDraft(await allowed(user, content), user.email, expectedRevision);
     await repo.audit({ actor: user.email, actorId: user.id, action: "version.restore", detail: id });
     if (publishNow) {
       await repo.publish(user.email, `Restored ${id}`, user.id);
@@ -114,7 +133,7 @@ export async function restoreVersionAction(id: string, expectedRevision: number,
 
 export async function listAuditAction(): Promise<ActionResult<Awaited<ReturnType<ReturnType<typeof getRepository>["listAudit"]>>>> {
   try {
-    await admin();
+    await admin("website/versions");
     return { ok: true, data: await getRepository().listAudit(200) };
   } catch (e) {
     return failed("listAudit", e, "cms");
@@ -122,7 +141,8 @@ export async function listAuditAction(): Promise<ActionResult<Awaited<ReturnType
 }
 
 /* ------------------------------------------------------------------ */
-/* Media library                                                       */
+/* Media library. Choosing and uploading stay open while it is hidden:  */
+/* product photos need them.                                           */
 /* ------------------------------------------------------------------ */
 
 export async function listMediaAction(): Promise<ActionResult<MediaAsset[]>> {
@@ -137,7 +157,7 @@ export async function listMediaAction(): Promise<ActionResult<MediaAsset[]>> {
 
 export async function updateMediaAction(id: string, patch: { name?: string; alt?: string; category?: string; folder?: string }): Promise<ActionResult<MediaAsset>> {
   try {
-    await admin();
+    await admin("website/media");
     if (id.startsWith("builtin:")) return { ok: false, error: "Built-in brand assets can't be renamed." };
     const clean: Partial<Pick<MediaAsset, "name" | "alt" | "category" | "folder">> = {};
     if (typeof patch.name === "string") clean.name = patch.name.trim().slice(0, 120) || "Untitled";
@@ -163,7 +183,7 @@ async function findUsage(url: string) {
 
 export async function mediaUsageAction(id: string): Promise<ActionResult<{ published: boolean; draft: boolean }>> {
   try {
-    await admin();
+    await admin("website/media");
     const asset = BUILT_IN_MEDIA.find((a) => a.id === id) ?? (await getRepository().getMedia(id));
     if (!asset) return { ok: false, error: "Asset not found." };
     return { ok: true, data: await findUsage(asset.url) };
@@ -174,7 +194,7 @@ export async function mediaUsageAction(id: string): Promise<ActionResult<{ publi
 
 export async function deleteMediaAction(id: string): Promise<ActionResult> {
   try {
-    const user = await admin();
+    const user = await admin("website/media");
     if (id.startsWith("builtin:")) return { ok: false, error: "Built-in brand and product assets can't be deleted." };
     const repo = getRepository();
     const asset = await repo.getMedia(id);

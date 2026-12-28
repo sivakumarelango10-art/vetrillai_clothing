@@ -36,7 +36,7 @@ export function AccountScreen() {
           </label>
           <dl className="grid gap-4 text-sm sm:col-span-2 sm:grid-cols-2">
             <div><dt className="text-xs text-[#666]">Email</dt><dd className="break-words">{session.email}</dd></div>
-            <div><dt className="text-xs text-[#666]">Role</dt><dd>Administrator</dd></div>
+            <div><dt className="text-xs text-[#666]">Role</dt><dd>{session.developer ? "Developer" : "Administrator"}</dd></div>
             <div className="sm:col-span-2"><dt className="text-xs text-[#666]">Content storage</dt><dd>{storage.description}</dd></div>
           </dl>
           <AdminButton type="submit" disabled={busy} className="justify-self-start">Save profile</AdminButton>

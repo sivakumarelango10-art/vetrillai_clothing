@@ -8,6 +8,7 @@ import type { Field } from "@/cms/fields";
 import { SECTION_META, newId, styleFieldsFor, type CmsPage, type Section } from "@/cms/schema";
 import { inWindow } from "@/cms/storefront-view";
 import { cn } from "@/lib/utils";
+import { AdminLink } from "../access";
 import { AdminButton } from "../admin-ui";
 import { pagePath } from "../admin-shell";
 import { useEditor } from "../cms/editor-store";
@@ -40,13 +41,13 @@ const summary = (s: Section) => {
 
 function ChromeRow({ href, icon: Icon, title, text }: { href: string; icon: typeof PanelTop; title: string; text: string }) {
   return (
-    <Link href={href} className="flex min-h-12 items-center gap-3 rounded-lg bg-[#F7F7F7] px-3 py-2 hover:bg-[#F2F2F2]">
+    <AdminLink href={href} className="flex min-h-12 items-center gap-3 rounded-lg bg-[#F7F7F7] px-3 py-2 hover:bg-[#F2F2F2]">
       <Icon className="size-4 text-[#666]" />
       <span className="text-sm">
         <span className="block font-medium">{title}</span>
         <span className="block text-xs text-[#666]">{text}</span>
       </span>
-    </Link>
+    </AdminLink>
   );
 }
 
@@ -123,7 +124,7 @@ export function PageBuilder({ pageId }: { pageId: string }) {
         <>
           <PaneHeader
             title={page.kind === "home" ? "Homepage" : page.title}
-            description={page.kind === "home" ? "Drag to reorder, or click a section in the preview." : <Link href="/admin/website/pages" className="underline">All pages</Link>}
+            description={page.kind === "home" ? "Drag to reorder, or click a section in the preview." : <AdminLink href="/admin/website/pages" className="underline">All pages</AdminLink>}
             actions={
               <AdminButton className="h-9 shrink-0 px-3" onClick={() => setAdding(true)}>
                 <Plus /> Add

@@ -1,96 +1,40 @@
 "use client";
 
-import {
-  BadgePercent, BookOpenText, Boxes, CalendarClock, ChartNoAxesColumn, CreditCard, ExternalLink, Eye, FileText, FolderTree, GalleryVertical, Globe, History, House, Images, Inbox, LayoutDashboard, LayoutTemplate, LogOut, Megaphone, Menu, MessageSquareQuote, Palette, PanelBottom, PanelTop, Rocket, Search, Settings2, Share2, ShoppingCart, Star, Store, Tag, Tags, TicketPercent, Truck, TriangleAlert, UserRound, Users, X,
-  type LucideIcon,
-} from "lucide-react";
+import { ExternalLink, Eye, EyeOff, LogOut, Menu, Rocket, Search, X } from "lucide-react";
 import Image from "next/image";
 import Link from "next/link";
 import { usePathname, useRouter } from "next/navigation";
 import { useEffect, useRef, useState } from "react";
 import { cn } from "@/lib/utils";
 import { signOutAction } from "@/server/actions/auth";
+import { DEVELOPER_SCREEN, sectionOf, type AdminSection } from "@/lib/admin-sections";
+import { SectionOff, useAccess } from "./access";
 import { AdminButton } from "./admin-ui";
 import { useEditor } from "./cms/editor-store";
 import { AdminDialogContent, ConfirmDialog, formatDateTime } from "./cms/ui";
+import { NAV } from "./nav";
 import { AdminLive } from "./store/live";
 import { Dialog, DialogDescription, DialogHeader, DialogTitle } from "@/components/ui/dialog";
 
-interface NavEntry {
-  href: string;
-  label: string;
-  icon: LucideIcon;
-  /** Extra words the search box matches. */
-  words?: string;
+/** The menu as this person sees it: hidden screens and empty groups are left out. */
+function useNav() {
+  const { can, developer } = useAccess();
+  const groups = NAV.map((g) => ({ ...g, items: g.items.filter((i) => can(i.href)) })).filter((g) => g.items.length);
+  return developer ? [...groups, { title: "Developer", items: [{ href: DEVELOPER_SCREEN, label: "Section visibility", icon: EyeOff, words: "hide show unhide admin developer" }] }] : groups;
 }
 
-const NAV: { title: string; items: NavEntry[] }[] = [
-  { title: "", items: [{ href: "/admin", label: "Dashboard", icon: LayoutDashboard }, { href: "/admin/analytics", label: "Analytics", icon: ChartNoAxesColumn, words: "revenue sales reports" }] },
-  {
-    title: "Store management",
-    items: [
-      { href: "/admin/products", label: "Products", icon: Tag, words: "price images variants sku" },
-      { href: "/admin/badges", label: "Product badges", icon: Tags, words: "labels sale new low stock" },
-      { href: "/admin/categories", label: "Categories", icon: FolderTree },
-      { href: "/admin/collections", label: "Collections", icon: GalleryVertical, words: "edits lookbook" },
-      { href: "/admin/inventory", label: "Inventory", icon: Boxes, words: "stock" },
-      { href: "/admin/orders", label: "Orders", icon: ShoppingCart },
-      { href: "/admin/customers", label: "Customers", icon: Users, words: "users accounts" },
-      { href: "/admin/reviews", label: "Reviews", icon: Star, words: "ratings moderate" },
-      { href: "/admin/messages", label: "Messages", icon: Inbox, words: "contact newsletter subscribers waitlist" },
-    ],
-  },
-  {
-    title: "Website management",
-    items: [
-      { href: "/admin/website/homepage", label: "Homepage builder", icon: House, words: "hero sections banner" },
-      { href: "/admin/website/pages", label: "Page builder", icon: LayoutTemplate, words: "about contact landing campaign custom" },
-      { href: "/admin/website/header", label: "Header & navigation", icon: PanelTop, words: "logo menu mega dropdown" },
-      { href: "/admin/website/footer", label: "Footer editor", icon: PanelBottom, words: "links social copyright" },
-      { href: "/admin/website/design", label: "Design settings", icon: Palette, words: "colours fonts typography theme layout buttons" },
-      { href: "/admin/website/media", label: "Media library", icon: Images, words: "upload images video" },
-      { href: "/admin/website/preview", label: "Live preview", icon: Eye },
-      { href: "/admin/website/versions", label: "Version history", icon: History, words: "restore rollback audit log" },
-    ],
-  },
-  {
-    title: "Marketing",
-    items: [
-      { href: "/admin/marketing/campaigns", label: "Campaigns", icon: CalendarClock, words: "schedule sale promotion" },
-      { href: "/admin/marketing/coupons", label: "Coupons", icon: TicketPercent, words: "discount code" },
-      { href: "/admin/marketing/banners", label: "Promotional banners", icon: BadgePercent },
-      { href: "/admin/marketing/announcements", label: "Announcement bar", icon: Megaphone },
-    ],
-  },
-  {
-    title: "Content",
-    items: [
-      { href: "/admin/content/testimonials", label: "Testimonials", icon: MessageSquareQuote, words: "quotes" },
-      { href: "/admin/content/social", label: "Social gallery", icon: Share2, words: "instagram" },
-      { href: "/admin/content/faq", label: "FAQ", icon: BookOpenText, words: "questions help" },
-      { href: "/admin/content/policies", label: "Policies", icon: FileText, words: "privacy terms shipping returns refund" },
-    ],
-  },
-  {
-    title: "Settings",
-    items: [
-      { href: "/admin/settings/store", label: "Store information", icon: Store, words: "email phone address whatsapp" },
-      { href: "/admin/settings/general", label: "General", icon: Settings2, words: "currency dispatch intro animation" },
-      { href: "/admin/settings/seo", label: "SEO", icon: Globe, words: "google title description social image" },
-      { href: "/admin/settings/shipping", label: "Shipping", icon: Truck, words: "delivery free fee" },
-      { href: "/admin/settings/payments", label: "Payments", icon: CreditCard, words: "razorpay cod upi" },
-      { href: "/admin/settings/errors", label: "Error log", icon: TriangleAlert, words: "problems failures 500 sign-in monitoring reference" },
-      { href: "/admin/settings/account", label: "Account", icon: UserRound, words: "password role login" },
-    ],
-  },
-];
-
 function SideNav({ onNavigate }: { onNavigate?: () => void }) {
+  const { developer, hidden } = useAccess();
+  const nav = useNav();
+  const off = (href: string) => {
+    const section = developer ? sectionOf(href) : null;
+    return section !== null && hidden.has(section);
+  };
   const pathname = usePathname();
   const active = (href: string) => (href === "/admin" ? pathname === href : pathname === href || pathname.startsWith(`${href}/`));
   return (
     <nav aria-label="Admin" className="flex-1 overflow-y-auto overscroll-contain px-3 pb-6">
-      {NAV.map((g) => (
+      {nav.map((g) => (
         <div key={g.title} className="mt-5 first:mt-1">
           {g.title && <p className="px-3 pb-1.5 text-[11px] font-semibold text-[#767676]">{g.title}</p>}
           <ul className="space-y-0.5">
@@ -98,6 +42,7 @@ function SideNav({ onNavigate }: { onNavigate?: () => void }) {
               <li key={href}>
                 <Link href={href} onClick={onNavigate} aria-current={active(href) ? "page" : undefined} className={cn("flex min-h-9 items-center gap-2.5 rounded-lg px-3 text-[13px] font-medium transition-colors", active(href) ? "bg-[#111] text-white" : "text-[#444] hover:bg-[#F2F2F2] hover:text-[#111]")}>
                   <Icon className="size-4 shrink-0 stroke-[1.75]" /> {label}
+                  {off(href) && <EyeOff className="ml-auto size-3.5 shrink-0 opacity-60" role="img" aria-label="Hidden from administrators" />}
                 </Link>
               </li>
             ))}
@@ -129,7 +74,7 @@ function SideFooter() {
       <div className="mt-1 flex items-center gap-2 px-3 py-1">
         <div className="min-w-0 flex-1">
           <p className="truncate text-xs font-medium">{session.name || session.email}</p>
-          <p className="truncate text-[11px] text-[#666]">{session.name ? session.email : "Administrator"}</p>
+          <p className="truncate text-[11px] text-[#666]">{session.name ? session.email : session.developer ? "Developer" : "Administrator"}</p>
         </div>
         <form action={signOutAction}>
           <button type="submit" className="inline-flex size-9 items-center justify-center rounded-md text-[#666] hover:bg-[#F2F2F2] hover:text-[#111]" aria-label="Sign out" title="Sign out">
@@ -144,6 +89,7 @@ function SideFooter() {
 /** Jump to any admin screen or product. */
 function QuickSearch() {
   const router = useRouter();
+  const nav = useNav();
   const products = useEditor((s) => s.content.catalog.products);
   const [q, setQ] = useState("");
   const [open, setOpen] = useState(false);
@@ -153,7 +99,7 @@ function QuickSearch() {
   const results = !term
     ? []
     : [
-        ...NAV.flatMap((g) => g.items).filter((i) => `${i.label} ${i.words ?? ""}`.toLowerCase().includes(term)).map((i) => ({ href: i.href, label: i.label, hint: "Screen" })),
+        ...nav.flatMap((g) => g.items).filter((i) => `${i.label} ${i.words ?? ""}`.toLowerCase().includes(term)).map((i) => ({ href: i.href, label: i.label, hint: "Screen" })),
         ...products.filter((p) => `${p.name} ${p.sku}`.toLowerCase().includes(term)).map((p) => ({ href: `/admin/products/${p.id}`, label: p.name, hint: "Product" })),
       ].slice(0, 8);
   const go = (href: string) => {
@@ -341,13 +287,23 @@ function StatusBanners() {
   );
 }
 
-export function AdminShell({ children }: { children: React.ReactNode }) {
+/**
+ * The open screen, or a message in its place while a developer has it turned off. The first render uses the
+ * list the server read for this request; screens hold no data of their own, their actions check it again.
+ */
+function Screen({ children }: { children: React.ReactNode }) {
+  const { can } = useAccess();
+  return can(usePathname()) ? children : <SectionOff />;
+}
+
+export function AdminShell({ hidden, children }: { hidden: AdminSection[]; children: React.ReactNode }) {
+  const developer = useEditor((s) => s.session.developer);
   const [menu, setMenu] = useState(false);
   const pathname = usePathname();
   // Builders use the full width beside the sidebar.
   const wide = /^\/admin\/website\/(homepage|pages\/|header|footer|design|preview)/.test(pathname);
   return (
-    <AdminLive>
+    <AdminLive developer={developer} hidden={hidden}>
     <div className="min-h-dvh lg:grid lg:grid-cols-[248px_minmax(0,1fr)]">
       <a href="#admin-main" className="sr-only focus:not-sr-only focus:fixed focus:top-3 focus:left-3 focus:z-[100] focus:rounded-md focus:bg-[#111] focus:px-4 focus:py-2 focus:text-white">
         Skip to content
@@ -384,7 +340,7 @@ export function AdminShell({ children }: { children: React.ReactNode }) {
         </header>
         <StatusBanners />
         <main id="admin-main" className={cn("w-full flex-1", wide ? "p-3 sm:p-4" : "mx-auto max-w-[1320px] px-4 py-6 sm:px-8 sm:py-8")}>
-          {children}
+          <Screen>{children}</Screen>
         </main>
       </div>
     </div>

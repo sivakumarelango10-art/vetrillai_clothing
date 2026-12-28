@@ -47,13 +47,13 @@ src/
   proxy.ts       refreshes sessions, sends signed-out visitors to /login
   server/        server-only: session and roles, orders, payments, rate limits, email, actions/*
   stores/        zustand: cart, wishlist, ui
-supabase/migrations/   0001 CMS storage, 0002 commerce, 0003 error log, 0004 order search indexes
+supabase/migrations/   0001 CMS storage, 0002 commerce, 0003 error log, 0004 order search indexes, 0005 developer role
 tests/           unit tests, db/ (Postgres), e2e/ (Playwright)
 ```
 
 ## Accounts and roles
 
-Everyone signs in at `/login`. There are two roles, `user` and `admin`, stored in `profiles.role`. Nobody can
+Everyone signs in at `/login`. There are three roles, `user`, `admin` and `developer`, stored in `profiles.role`. Nobody can
 change their own role: the website and the browser API both lack permission to do it.
 
 **First administrator.** Set `ADMIN_BOOTSTRAP_EMAIL`, then register or use Google with that email. Once the
@@ -68,6 +68,19 @@ select private.set_user_role('old-admin@example.com', 'user');
 ```
 
 The function refuses unverified emails and refuses to remove the last administrator.
+
+**Developer.** Can do everything an administrator can, and also hides and shows sections of the admin panel at
+`/admin/developer`. Make somebody a developer the same way:
+
+```sql
+select private.set_user_role('developer@example.com', 'developer');
+```
+
+A hidden section leaves the administrators' menu, its address shows a notice, the server refuses its actions, and a save by an
+administrator leaves its settings as they were (`src/cms/hidden.ts`). Open panels follow at once. Dashboard, Analytics,
+Products and Customers can't be hidden. The names are in `src/lib/admin-sections.ts`, the choices in `admin_sections`,
+and every change is in `audit_logs`. Website management starts hidden. There is one shared draft, so when an
+administrator publishes, a developer's saved changes to hidden sections go live too.
 
 ## Errors
 
@@ -150,7 +163,7 @@ Tokens live in `src/app/globals.css` (`@theme`), shared components in `src/compo
 Database first, website second: with `SUPABASE_SECRET_KEY` set but the tables missing, the store shows its built-in content and nobody can order. All migrations can be run again safely and don't delete data.
 
 1. Back up: Supabase → Database → Backups.
-2. Run `supabase/migrations/0001_cms.sql`, `0002_commerce.sql`, `0003_error_log.sql` and `0004_order_indexes.sql` in order, in the Supabase SQL editor
+2. Run `supabase/migrations/0001_cms.sql`, `0002_commerce.sql`, `0003_error_log.sql`, `0004_order_indexes.sql` and `0005_developer_role.sql` in order, in the Supabase SQL editor
    (or `npx prisma db execute --file supabase/migrations/0002_commerce.sql --url "<DIRECT_URL>"`).
 3. `npm run db:seed` publishes the original content if the database has none.
 4. Vercel → Settings → Environment Variables: set the names from `.env.example` for Production. For Preview use

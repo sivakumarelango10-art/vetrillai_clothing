@@ -1,5 +1,6 @@
 import { draftMode } from "next/headers";
 import { redirect } from "next/navigation";
+import { isStaff } from "@/lib/admin-sections";
 import { apiError, notAllowed } from "@/server/http";
 import { getUser } from "@/server/session";
 
@@ -12,7 +13,7 @@ export async function GET(request: Request) {
   const user = await getUser();
   // The proxy already sent signed-out visitors to /login and customers to the 403 page.
   if (!user) return apiError(401);
-  if (user.role !== "admin") return apiError(403);
+  if (!isStaff(user.role)) return apiError(403);
   const url = new URL(request.url);
   const raw = url.searchParams.get("path") || "/";
   const path = /^\/(?![/\\])/.test(raw) && !raw.startsWith("/admin") ? raw : "/";

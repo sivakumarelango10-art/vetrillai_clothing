@@ -1,11 +1,12 @@
 import { NextResponse, type NextRequest } from "next/server";
+import { DEVELOPER_SCREEN } from "@/lib/admin-sections";
 import { updateSession } from "@/utils/supabase/middleware";
 
 const under = (pathname: string, base: string) => pathname === base || pathname.startsWith(`${base}/`);
 
 /*
  * Refreshes the Supabase session on every page, sends signed-out visitors to /login and answers
- * 403 to customers who open an admin address, before any admin page starts to render.
+ * 403 to customers who open an admin address (and to administrators at the developer's screen), before any admin page starts to render.
  * This is the first check, not the only one: roles and account status are checked again in the
  * database by every protected page, server action and route handler (src/server/session.ts).
  */
@@ -31,7 +32,8 @@ export async function proxy(request: NextRequest) {
     return target ? withCookies(NextResponse.redirect(new URL(target, request.url))) : response;
   }
   // The same answer for every admin address, whether or not it exists. Unknown (the database didn't answer) is left to the page.
-  if (staff && (await role()) === "none") return withCookies(NextResponse.rewrite(new URL("/access-restricted", request.url), { status: 403 }));
+  const who = staff ? await role() : "unknown";
+  if (who === "none" || (who === "admin" && under(pathname, DEVELOPER_SCREEN))) return withCookies(NextResponse.rewrite(new URL("/access-restricted", request.url), { status: 403 }));
   return response;
 }
 

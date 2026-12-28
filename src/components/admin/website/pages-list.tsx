@@ -1,11 +1,11 @@
 "use client";
 
 import { Copy, Eye, EyeOff, Pencil, Plus, Trash2 } from "lucide-react";
-import Link from "next/link";
 import { useRouter } from "next/navigation";
 import { useState } from "react";
 import { Dialog, DialogDescription, DialogHeader, DialogTitle } from "@/components/ui/dialog";
 import { RESERVED_SLUGS, createSection, newId, type CmsPage, type Section } from "@/cms/schema";
+import { AdminLink } from "../access";
 import { AdminButton, AdminPageHeader, Panel } from "../admin-ui";
 import { pagePath } from "../admin-shell";
 import { useEditor } from "../cms/editor-store";
@@ -93,9 +93,9 @@ export function PagesList() {
                   return (
                     <tr key={p.id}>
                       <td>
-                        <Link href={href} className="inline-flex items-center font-medium hover:underline">
+                        <AdminLink href={href} className="inline-flex items-center font-medium hover:underline" otherwise={<span className="font-medium">{p.title}</span>}>
                           {p.title}
-                        </Link>
+                        </AdminLink>
                         <span className="block text-xs text-[#666]">{pagePath(p)}</span>
                       </td>
                       <td>{KINDS[p.kind]}</td>
@@ -103,9 +103,9 @@ export function PagesList() {
                       <td>{p.visible ? <Pill tone="solid">Visible</Pill> : <Pill>Hidden</Pill>}</td>
                       <td>
                         <div className="flex justify-end">
-                          <Link href={href} aria-label={`Edit ${p.title}`} className="inline-flex size-9 items-center justify-center rounded-md text-[#666] hover:bg-[#F2F2F2] hover:text-[#111]">
+                          <AdminLink href={href} aria-label={`Edit ${p.title}`} className="inline-flex size-9 items-center justify-center rounded-md text-[#666] hover:bg-[#F2F2F2] hover:text-[#111]">
                             <Pencil className="size-4" />
-                          </Link>
+                          </AdminLink>
                           {!fixed && (
                             <IconBtn label={p.visible ? `Hide ${p.title}` : `Show ${p.title}`} onClick={() => update((c) => ({ ...c, pages: c.pages.map((x) => (x.id === p.id ? { ...x, visible: !x.visible } : x)) }))}>
                               {p.visible ? <Eye /> : <EyeOff />}

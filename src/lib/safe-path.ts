@@ -1,3 +1,6 @@
+import type { Role } from "@/types";
+import { isStaff } from "./admin-sections";
+
 /** Only ever returns a path on this site, so sign-in links can't send people elsewhere. */
 export function safePath(next: string | null | undefined, fallback: string): string {
   if (!next?.startsWith("/")) return fallback;
@@ -12,8 +15,8 @@ export function safePath(next: string | null | undefined, fallback: string): str
 }
 
 /** Where to go after signing in. Each role has its own start page: asking for the other one's leads to theirs. */
-export function landingPath(role: "admin" | "user", next?: string | null) {
-  const home = role === "admin" ? "/admin" : "/account";
+export function landingPath(role: Role, next?: string | null) {
+  const home = isStaff(role) ? "/admin" : "/account";
   const path = safePath(next, home);
-  return (role === "admin" ? /^\/account\/?([?#]|$)/ : /^\/admin(\/|\?|$)/).test(path) ? home : path;
+  return (isStaff(role) ? /^\/account\/?([?#]|$)/ : /^\/admin(\/|\?|$)/).test(path) ? home : path;
 }

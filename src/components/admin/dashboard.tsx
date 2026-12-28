@@ -6,6 +6,7 @@ import { useState } from "react";
 import { campaignStatus } from "@/cms/storefront-view";
 import { formatDate, formatPrice } from "@/lib/format";
 import { dashboardAction } from "@/server/actions/admin";
+import { AdminLink, useAccess } from "./access";
 import { AdminPageHeader, Panel, RevenueChart, StatCard } from "./admin-ui";
 import { useEditor } from "./cms/editor-store";
 import { EmptyState, Notice, Pill, formatDateTime } from "./cms/ui";
@@ -21,7 +22,17 @@ const SHORTCUTS = [
   { href: "/admin/website/versions", label: "Restore an earlier version", icon: History },
 ];
 
+function RecentOrder({ id, children }: { id: string; children: React.ReactNode }) {
+  const row = "flex items-center gap-3 py-2.5 text-sm";
+  return (
+    <AdminLink href={`/admin/orders?open=${id}`} className={`${row} hover:bg-[#FAFAFA]`} otherwise={<div className={row}>{children}</div>}>
+      {children}
+    </AdminLink>
+  );
+}
+
 export function AdminDashboard() {
+  const { can } = useAccess();
   const content = useEditor((s) => s.content);
   const snapshot = useEditor((s) => s.snapshot);
   const dirty = useEditor((s) => s.dirty);
@@ -35,7 +46,7 @@ export function AdminDashboard() {
         { n: data.refundsDue, label: "refunds due", href: "/admin/orders" },
         { n: data.pendingReviews, label: "reviews to check", href: "/admin/reviews" },
         { n: data.newMessages, label: "new messages", href: "/admin/messages" },
-      ].filter((t) => t.n > 0)
+      ].filter((t) => t.n > 0 && can(t.href))
     : [];
   const campaigns = content.marketing.campaigns.filter((c) => ["live", "scheduled"].includes(campaignStatus(c, now)));
   const { draftMeta, publishedMeta } = snapshot;
@@ -65,14 +76,14 @@ export function AdminDashboard() {
             <Panel title="Last 6 months" className="xl:col-span-2" action={<Link href="/admin/analytics" className="inline-flex items-center text-xs underline underline-offset-2">Analytics</Link>}>
               <RevenueChart data={data.months} />
             </Panel>
-            <Panel title="Recent orders" action={<Link href="/admin/orders" className="inline-flex items-center text-xs underline underline-offset-2">All orders</Link>}>
+            <Panel title="Recent orders" action={<AdminLink href="/admin/orders" className="inline-flex items-center text-xs underline underline-offset-2">All orders</AdminLink>}>
               {data.recent.length === 0 ? (
                 <EmptyState title="No orders yet" />
               ) : (
                 <ul className="divide-y divide-[#EAEAEA]">
                   {data.recent.map((o) => (
                     <li key={o.id}>
-                      <Link href={`/admin/orders?open=${o.id}`} className="flex items-center gap-3 py-2.5 text-sm hover:bg-[#FAFAFA]">
+                      <RecentOrder id={o.id}>
                         <span className="min-w-0 flex-1">
                           <span className="block truncate font-medium">{o.customerName}</span>
                           <span className="text-xs text-[#666]">{o.number} · {formatDate(o.createdAt)}</span>
@@ -81,7 +92,7 @@ export function AdminDashboard() {
                           <span className="block tabular-nums">{formatPrice(o.total)}</span>
                           <PaymentPill status={o.paymentStatus} />
                         </span>
-                      </Link>
+                      </RecentOrder>
                     </li>
                   ))}
                 </ul>
@@ -113,7 +124,7 @@ export function AdminDashboard() {
         </Panel>
         <Panel title="Quick actions" className="xl:col-span-2">
           <ul className="grid gap-2 sm:grid-cols-2">
-            {SHORTCUTS.map(({ href, label, icon: Icon }) => (
+            {SHORTCUTS.filter((s) => can(s.href)).map(({ href, label, icon: Icon }) => (
               <li key={href}>
                 <Link href={href} className="flex min-h-12 items-center gap-3 rounded-lg border border-[#EAEAEA] px-4 text-sm font-medium hover:border-[#111]">
                   <Icon className="size-4" /> {label}
@@ -124,7 +135,7 @@ export function AdminDashboard() {
         </Panel>
       </div>
       <div className="mt-6 grid gap-6 xl:grid-cols-2">
-        <Panel title="Needs restocking" action={<Link href="/admin/inventory" className="inline-flex items-center text-xs underline underline-offset-2">Inventory</Link>}>
+        <Panel title="Needs restocking" action={<AdminLink href="/admin/inventory" className="inline-flex items-center text-xs underline underline-offset-2">Inventory</AdminLink>}>
           {!data?.lowStock.length ? (
             <EmptyState title={data ? "Everything is well stocked" : "Loading…"} />
           ) : (
@@ -141,20 +152,22 @@ export function AdminDashboard() {
             </ul>
           )}
         </Panel>
-        <Panel title="Campaigns" action={<Link href="/admin/marketing/campaigns" className="inline-flex items-center text-xs underline underline-offset-2">All campaigns</Link>}>
-          {campaigns.length === 0 ? (
-            <EmptyState title="No live or scheduled campaigns" />
-          ) : (
-            <ul className="divide-y divide-[#EAEAEA]">
-              {campaigns.map((c) => (
-                <li key={c.id} className="flex items-center gap-3 py-2.5 text-sm">
-                  <span className="min-w-0 flex-1 truncate font-medium">{c.name}</span>
-                  {campaignStatus(c, now) === "live" ? <Pill tone="solid">Live</Pill> : <Pill tone="outline">Starts {formatDateTime(c.startsAt)}</Pill>}
-                </li>
-              ))}
-            </ul>
-          )}
-        </Panel>
+        {can("/admin/marketing/campaigns") && (
+          <Panel title="Campaigns" action={<Link href="/admin/marketing/campaigns" className="inline-flex items-center text-xs underline underline-offset-2">All campaigns</Link>}>
+            {campaigns.length === 0 ? (
+              <EmptyState title="No live or scheduled campaigns" />
+            ) : (
+              <ul className="divide-y divide-[#EAEAEA]">
+                {campaigns.map((c) => (
+                  <li key={c.id} className="flex items-center gap-3 py-2.5 text-sm">
+                    <span className="min-w-0 flex-1 truncate font-medium">{c.name}</span>
+                    {campaignStatus(c, now) === "live" ? <Pill tone="solid">Live</Pill> : <Pill tone="outline">Starts {formatDateTime(c.startsAt)}</Pill>}
+                  </li>
+                ))}
+              </ul>
+            )}
+          </Panel>
+        )}
       </div>
     </>
   );

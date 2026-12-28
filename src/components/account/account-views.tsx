@@ -10,6 +10,7 @@ import { useForm } from "react-hook-form";
 import { toast } from "sonner";
 import { z } from "zod";
 import { Dialog, DialogContent, DialogDescription, DialogHeader, DialogTitle } from "@/components/ui/dialog";
+import { isStaff } from "@/lib/admin-sections";
 import { formatDate, formatPrice } from "@/lib/format";
 import { call, showError } from "@/lib/call";
 import { passwordField, profileSchema, savedAddressSchema } from "@/lib/schemas";
@@ -315,7 +316,7 @@ export function AccountSettings({ user, preferences }: { user: CurrentUser; pref
           </LuxeButton>
         </form>
       </section>
-      {user.role !== "admin" && (
+      {!isStaff(user.role) && (
         <section className="border-t border-ink/10 pt-10">
           <h2 className="font-display text-2xl text-destructive">Delete account</h2>
           <p className="mt-2 max-w-lg text-sm text-taupe">Permanently remove your profile, addresses and wishlist. Order records are kept as our sales records.</p>

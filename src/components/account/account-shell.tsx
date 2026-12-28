@@ -4,6 +4,7 @@ import { motion } from "motion/react";
 import { Heart, LayoutDashboard, LayoutGrid, LogOut, MapPin, Package, Settings } from "lucide-react";
 import Link from "next/link";
 import { usePathname } from "next/navigation";
+import { isStaff } from "@/lib/admin-sections";
 import { cn } from "@/lib/utils";
 import { signOutAction } from "@/server/actions/auth";
 import type { CurrentUser } from "@/types";
@@ -19,7 +20,7 @@ const NAV = [
 
 export function AccountShell({ user, children }: { user: CurrentUser; children: React.ReactNode }) {
   const pathname = usePathname();
-  const nav = user.role === "admin" ? [{ href: "/admin", label: "Admin panel", icon: LayoutDashboard }, ...NAV.slice(1)] : NAV;
+  const nav = isStaff(user.role) ? [{ href: "/admin", label: "Admin panel", icon: LayoutDashboard }, ...NAV.slice(1)] : NAV;
   return (
     <div className="container-luxe pt-8 pb-24 lg:pt-14">
       <div className="mb-10 flex flex-wrap items-end justify-between gap-4">

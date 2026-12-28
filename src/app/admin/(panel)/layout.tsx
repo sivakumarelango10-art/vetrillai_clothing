@@ -3,7 +3,7 @@ import { RepositoryError } from "@/cms/repository";
 import { snapshot, type EditorSnapshot } from "@/cms/snapshot";
 import { AdminShell } from "@/components/admin/admin-shell";
 import { EditorProvider } from "@/components/admin/cms/editor-store";
-import { requireAdminPage } from "@/server/session";
+import { readHiddenSections, requireAdminPage } from "@/server/session";
 
 /** Not counted by the admin rate limit: opening pages must never lock the administrator out. */
 async function loadEditor(): Promise<{ data: EditorSnapshot; error?: undefined } | { error: string }> {
@@ -21,7 +21,7 @@ async function loadEditor(): Promise<{ data: EditorSnapshot; error?: undefined }
 
 async function AdminData({ children }: { children: React.ReactNode }) {
   const user = await requireAdminPage();
-  const res = await loadEditor();
+  const [res, hidden] = await Promise.all([loadEditor(), readHiddenSections()]);
   if (res.error !== undefined) {
     return (
       <div className="grid min-h-dvh place-items-center p-6">
@@ -33,8 +33,8 @@ async function AdminData({ children }: { children: React.ReactNode }) {
     );
   }
   return (
-    <EditorProvider initial={res.data} session={{ id: user.id, email: user.email, name: user.fullName, phone: user.phone }}>
-      <AdminShell>{children}</AdminShell>
+    <EditorProvider initial={res.data} session={{ id: user.id, email: user.email, name: user.fullName, phone: user.phone, developer: user.role === "developer" }}>
+      <AdminShell hidden={hidden}>{children}</AdminShell>
     </EditorProvider>
   );
 }

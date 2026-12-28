@@ -4,6 +4,7 @@ import { updateTag } from "next/cache";
 import { after } from "next/server";
 import { z } from "zod";
 import { getContent, INVENTORY_TAG } from "@/cms/content";
+import { isStaff } from "@/lib/admin-sections";
 import { couponMessage, quoteMessage, type Quote, type QuoteProblem } from "@/lib/checkout-messages";
 import { addressSchema, checkoutSchema, contactSchema, emailField, profileSchema, quoteSchema, reviewSchema, savedAddressSchema } from "@/lib/schemas";
 import type { Address, NotificationPreferences } from "@/types";
@@ -220,7 +221,7 @@ export async function deleteAccountAction(confirmEmail: string) {
     const user = await requireUser();
     await rateLimit("login", user.email);
     if (emailField.parse(confirmEmail) !== user.email) throw new UserError("Type your own email address to confirm.");
-    if (user.role === "admin") throw new UserError("An administrator account can't be deleted here.");
+    if (isStaff(user.role)) throw new UserError("An administrator account can't be deleted here.");
     const db = serverDb();
     const { count, error } = await db.from("orders").select("id", { count: "exact", head: true }).eq("user_id", user.id).in("status", ["pending", "confirmed", "processing", "shipped"]);
     check(error, "open orders");

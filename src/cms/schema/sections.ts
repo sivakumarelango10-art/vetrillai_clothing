@@ -279,6 +279,9 @@ const sourceOptions = [
 
 export type SectionCategory = "Hero & banners" | "Products & collections" | "Story & content" | "Social & engagement";
 
+/** Sections managed on the Promotional banners screen. */
+export const BANNER_TYPES: readonly string[] = ["promoBanner", "promoGrid", "countdown", "videoBanner"];
+
 export const SECTION_META: Record<SectionType, { label: string; description: string; category: SectionCategory; icon: string; edgeToEdge?: boolean; fields: Field[] }> = {
   hero: {
     label: "Hero banner",

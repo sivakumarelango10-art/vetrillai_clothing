@@ -204,7 +204,8 @@ export interface CustomerRow {
   spent: number;
 }
 
-export type Role = "admin" | "user";
+/** A developer can do everything an administrator can, and also hides admin sections. */
+export type Role = "admin" | "developer" | "user";
 export type AccountStatus = "active" | "suspended";
 
 export interface CurrentUser {

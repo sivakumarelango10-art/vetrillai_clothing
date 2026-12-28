@@ -1,18 +1,19 @@
 "use client";
 
-import Link from "next/link";
 import { useState } from "react";
 import { toast } from "sonner";
 import { Dialog, DialogDescription, DialogHeader, DialogTitle } from "@/components/ui/dialog";
+import { isStaff } from "@/lib/admin-sections";
 import { formatDate, formatPrice } from "@/lib/format";
 import { customerAction, customersAction, setCustomerStatusAction } from "@/server/actions/admin";
 import type { CustomerRow } from "@/types";
+import { AdminLink } from "../access";
 import { AdminButton, AdminPageHeader, Panel } from "../admin-ui";
 import { AdminDialogContent, EmptyState, FilterSelect, Notice, Pagination, Pill, SearchInput, TableWrap, Th, formatDateTime } from "../cms/ui";
 import { attempt, useDebounced, useRemote } from "./live";
 import { OrderPill } from "./orders";
 
-const AccountPill = ({ c }: { c: CustomerRow }) => (c.role === "admin" ? <Pill tone="solid">Administrator</Pill> : c.status === "suspended" ? <Pill tone="danger">Suspended</Pill> : <Pill>Active</Pill>);
+const AccountPill = ({ c }: { c: CustomerRow }) => (isStaff(c.role) ? <Pill tone="solid">{c.role === "developer" ? "Developer" : "Administrator"}</Pill> : c.status === "suspended" ? <Pill tone="danger">Suspended</Pill> : <Pill>Active</Pill>);
 
 function CustomerDialog({ customer: c, onClose, onChanged }: { customer: CustomerRow; onClose: () => void; onChanged: () => Promise<void> }) {
   const { data, error } = useRemote(c.id, () => customerAction(c.id), ["order"]);
@@ -54,7 +55,7 @@ function CustomerDialog({ customer: c, onClose, onChanged }: { customer: Custome
               <ul className="divide-y divide-[#EAEAEA] text-sm">
                 {data.orders.map((o) => (
                   <li key={o.id} className="flex flex-wrap items-center gap-3 py-2">
-                    <Link href={`/admin/orders?open=${o.id}`} className="font-medium hover:underline">{o.number}</Link>
+                    <AdminLink href={`/admin/orders?open=${o.id}`} className="font-medium hover:underline" otherwise={<span className="font-medium">{o.number}</span>}>{o.number}</AdminLink>
                     <span className="text-[#666]">{formatDate(o.date)}</span>
                     <span className="ml-auto tabular-nums">{formatPrice(o.total)}</span>
                     <OrderPill order={o} />
@@ -76,7 +77,7 @@ function CustomerDialog({ customer: c, onClose, onChanged }: { customer: Custome
             </section>
           </>
         )}
-        {c.role !== "admin" && (
+        {!isStaff(c.role) && (
           <div className="space-y-3 border-t border-[#EAEAEA] pt-4">
             {sure && <p className="text-sm text-[#666]">{suspend ? "They are signed out and can't sign in or order until you lift this. Their orders stay." : "They can sign in and order again."}</p>}
             <div className="flex gap-2">

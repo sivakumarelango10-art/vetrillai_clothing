@@ -3,6 +3,7 @@
 import { useState } from "react";
 import type { Field } from "@/cms/fields";
 import { newId, type HeaderSettings } from "@/cms/schema";
+import { useAccess } from "../access";
 import { useContentSlice } from "../cms/editor-store";
 import { FieldList } from "../cms/fields";
 import { EditorLayout, PaneHeader, Tabs } from "./editor-layout";
@@ -100,11 +101,20 @@ const TABS: Record<"logo" | "menu" | "bar" | "mobile", Field[]> = {
 
 export function HeaderEditor({ initialTab = "logo" }: { initialTab?: keyof typeof TABS }) {
   const [header, setHeader] = useContentSlice("header");
-  const [tab, setTab] = useState<keyof typeof TABS>(initialTab);
+  const { can } = useAccess();
+  // Announcements have their own screen in the menu too, so each half follows its own section.
+  const tabs = [
+    { value: "logo" as const, label: "Logo & style" },
+    { value: "menu" as const, label: "Menu" },
+    { value: "bar" as const, label: "Announcements" },
+    { value: "mobile" as const, label: "Mobile menu" },
+  ].filter((t) => can(t.value === "bar" ? "/admin/marketing/announcements" : "/admin/website/header"));
+  const [chosen, setTab] = useState<keyof typeof TABS>(initialTab);
+  const tab = tabs.some((t) => t.value === chosen) ? chosen : initialTab;
   return (
     <EditorLayout path="/">
       <PaneHeader title={initialTab === "bar" ? "Announcement bar" : "Header & navigation"} description="Shown on every page." />
-      <Tabs label="Header settings" value={tab} onChange={setTab} options={[{ value: "logo", label: "Logo & style" }, { value: "menu", label: "Menu" }, { value: "bar", label: "Announcements" }, { value: "mobile", label: "Mobile menu" }]} />
+      {tabs.length > 1 && <Tabs label="Header settings" value={tab} onChange={setTab} options={tabs} />}
       <div className="flex-1 overflow-y-auto overscroll-contain p-4">
         <FieldList key={tab} fields={TABS[tab]} value={header as unknown as Record<string, unknown>} onChange={(v) => setHeader(v as unknown as HeaderSettings)} />
       </div>
