@@ -23,7 +23,8 @@ const GENERAL: Field[] = [
   { kind: "segmented", key: "position", label: "Position on the photo", options: [{ value: "top-left", label: "Top left" }, { value: "top-right", label: "Top right" }, { value: "bottom-left", label: "Bottom left" }] },
   { kind: "segmented", key: "shape", label: "Shape", options: [{ value: "square", label: "Square" }, { value: "pill", label: "Pill" }] },
   { kind: "range", key: "maxOnCard", label: "Most badges on one card", min: 1, max: 4 },
-  { kind: "number", key: "lowStockThreshold", label: "Low stock when fewer than", min: 1, max: 50, unit: "pieces" },
+  { kind: "number", key: "lowStockThreshold", label: "Low stock when fewer than", help: "All sizes of a product together. Decides the badge in the store.", min: 1, max: 50, unit: "pieces" },
+  { kind: "number", key: "lowStockPerSize", label: "One size is low when fewer than", help: "For the dashboard and Inventory only.", min: 1, max: 50, unit: "pieces" },
   { kind: "number", key: "autoNewDays", label: "Mark products as new for (days)", help: "Counted from the day the product was added. 0 turns this off.", min: 0, max: 365 },
 ];
 

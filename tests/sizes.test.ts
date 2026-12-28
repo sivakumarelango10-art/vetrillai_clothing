@@ -1,7 +1,7 @@
 import { describe, expect, it } from "vitest";
 import { sortSizes } from "@/cms/catalog";
 import { productSchema } from "@/cms/schema";
-import { cleanStock, parseSizes, stockPerSize, withOptions } from "@/cms/sizes";
+import { cleanStock, parseSizes, stockPerSize, toRestock, withOptions } from "@/cms/sizes";
 
 const product = (over: object = {}) => productSchema.parse({ id: "p", slug: "p", name: "Test", category: "kurtis", price: 100, sizes: ["S", "M", "L"], colors: [{ name: "Red", hex: "#ff0000" }], ...over });
 const numbers = (list: { size: string; color: string; stock: number }[]) => list.map((v) => `${v.size}/${v.color}:${v.stock}`);
@@ -49,5 +49,32 @@ describe("stock per size", () => {
     const two = withOptions(red, { colors: [...red.colors, { name: "Blue", hex: "#0000ff" }] }, 0);
     expect(numbers(two.variants)).toEqual(["S/Red:4", "S/Blue:0"]);
     expect(numbers(withOptions(two, { colors: [] }, 0).variants)).toEqual(["S/:4"]);
+  });
+});
+
+describe("needs restocking", () => {
+  const limits = { lowStockThreshold: 10, lowStockPerSize: 3 };
+  const sizes = (list: [string, number][], over: object = {}) => product({ status: "published", sizes: list.map(([s]) => s), variants: list.map(([size, stock]) => ({ id: size, size, color: "Red", stock })), ...over });
+  const live = (p: ReturnType<typeof product>) => Object.fromEntries(p.variants.map((v) => [`${p.id}:${v.id}`, v.stock]));
+
+  it("uses the limit for one size, not the one for the whole product", () => {
+    const fine = sizes([["S", 3], ["M", 3]]);
+    // 6 in total is under 10, but no size is under 3.
+    expect(toRestock([fine], { ...live(fine), p: 1 }, limits)).toEqual([]);
+    const low = sizes([["S", 2], ["M", 30], ["L", 0], ["XL", 2]]);
+    expect(toRestock([low], live(low), limits)).toEqual([{ id: "p", name: "Test", total: 34, low: [{ left: 0, sizes: ["L"] }, { left: 2, sizes: ["S", "XL"] }] }]);
+  });
+  it("keeps the product limit while the sizes share one number", () => {
+    const shared = product({ status: "published" });
+    expect(toRestock([shared], { p: 9 }, limits)).toEqual([{ id: "p", name: "Test", total: 9, low: [] }]);
+    expect(toRestock([shared], { p: 10 }, limits)).toEqual([]);
+    // Divided into sizes in the draft only: the shared number still counts.
+    expect(toRestock([sizes([["S", 1]])], { p: 40 }, limits)).toEqual([]);
+  });
+  it("leaves out unpublished products and starts with the emptiest", () => {
+    const a = sizes([["S", 2]], { id: "a", name: "Aa" });
+    const b = sizes([["S", 0]], { id: "b", name: "Bb" });
+    const c = sizes([["S", 0]], { id: "c", name: "Cc", status: "draft" });
+    expect(toRestock([a, b, c], { ...live(a), ...live(b), ...live(c) }, limits).map((r) => r.id)).toEqual(["b", "a"]);
   });
 });

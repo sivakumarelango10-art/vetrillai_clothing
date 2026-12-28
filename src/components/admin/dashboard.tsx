@@ -3,6 +3,7 @@
 import { CalendarClock, History, House, Images, IndianRupee, Palette, ShoppingCart, Tag, Users } from "lucide-react";
 import Link from "next/link";
 import { useState } from "react";
+import { toRestock } from "@/cms/sizes";
 import { campaignStatus } from "@/cms/storefront-view";
 import { formatDate, formatPrice } from "@/lib/format";
 import { dashboardAction } from "@/server/actions/admin";
@@ -10,7 +11,7 @@ import { AdminLink, useAccess } from "./access";
 import { AdminPageHeader, Panel, RevenueChart, StatCard } from "./admin-ui";
 import { useEditor } from "./cms/editor-store";
 import { EmptyState, Notice, Pill, formatDateTime } from "./cms/ui";
-import { useRemote } from "./store/live";
+import { useRemote, useStock } from "./store/live";
 import { PaymentPill } from "./store/orders";
 
 const SHORTCUTS = [
@@ -21,6 +22,9 @@ const SHORTCUTS = [
   { href: "/admin/marketing/campaigns", label: "Plan a campaign", icon: CalendarClock },
   { href: "/admin/website/versions", label: "Restore an earlier version", icon: History },
 ];
+
+/** Products shown under "Needs restocking". */
+const RESTOCK = 8;
 
 function RecentOrder({ id, children }: { id: string; children: React.ReactNode }) {
   const row = "flex items-center gap-3 py-2.5 text-sm";
@@ -37,8 +41,9 @@ export function AdminDashboard() {
   const snapshot = useEditor((s) => s.snapshot);
   const dirty = useEditor((s) => s.dirty);
   const [now] = useState(() => Date.now());
-  const threshold = content.badges.lowStockThreshold;
-  const { data, error } = useRemote(`dashboard:${threshold}`, () => dashboardAction(threshold), ["order", "inventory", "customer", "published", "inbox"]);
+  const { data, error } = useRemote("dashboard", dashboardAction, ["order", "customer", "published", "inbox"]);
+  const { stock, at: stockAt, error: stockError } = useStock();
+  const restock = toRestock(content.catalog.products, stock, content.badges);
   const todo = data
     ? [
         { n: data.pending, label: "new or unpaid orders", href: "/admin/orders" },
@@ -136,19 +141,24 @@ export function AdminDashboard() {
       </div>
       <div className="mt-6 grid gap-6 xl:grid-cols-2">
         <Panel title="Needs restocking" action={<AdminLink href="/admin/inventory" className="inline-flex items-center text-xs underline underline-offset-2">Inventory</AdminLink>}>
-          {!data?.lowStock.length ? (
-            <EmptyState title={data ? "Everything is well stocked" : "Loading…"} />
+          {!restock.length ? (
+            <EmptyState title={stockAt ? "Everything is well stocked" : stockError ? "The stock can’t be shown right now" : "Loading…"} />
           ) : (
             <ul className="divide-y divide-[#EAEAEA]">
-              {data.lowStock.map((p) => (
-                <li key={p.productId + p.option} className="flex items-center gap-3 py-2.5 text-sm">
-                  <Link href={`/admin/products/${p.productId}`} className="min-w-0 flex-1 truncate font-medium hover:underline touch:leading-[2.75rem]">
-                    {p.name}
-                    {p.option && <span className="font-normal text-[#666]"> · {p.option}</span>}
+              {restock.slice(0, RESTOCK).map((p) => (
+                <li key={p.id} className="flex items-center gap-3 py-2.5 text-sm">
+                  <Link href={`/admin/products/${p.id}`} className="min-w-0 flex-1 hover:underline touch:flex touch:min-h-11 touch:flex-col touch:justify-center">
+                    <span className="block truncate font-medium">{p.name}</span>
+                    {p.total > 0 && p.low.length > 0 && <span className="block text-xs text-[#666]">{p.low.map((l) => `${l.left ? `${l.left} left` : "Out"}: ${l.sizes.join(", ")}`).join(" · ")}</span>}
                   </Link>
-                  <Pill tone={p.quantity ? "outline" : "danger"}>{p.quantity ? `${p.quantity} left` : "Out of stock"}</Pill>
+                  <Pill tone={p.total ? "outline" : "danger"}>{p.total ? `${p.total} in total` : "Out of stock"}</Pill>
                 </li>
               ))}
+              {restock.length > RESTOCK && (
+                <li className="py-2.5 text-sm text-[#666]">
+                  And {restock.length - RESTOCK} more. Choose “Running low” in Inventory to see all.
+                </li>
+              )}
             </ul>
           )}
         </Panel>

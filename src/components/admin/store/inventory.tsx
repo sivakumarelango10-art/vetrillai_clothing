@@ -6,7 +6,7 @@ import Link from "next/link";
 import { useMemo, useState } from "react";
 import { categoryName, deriveStock, withStock } from "@/cms/catalog";
 import type { CmsProduct } from "@/cms/schema";
-import { stockPerSize } from "@/cms/sizes";
+import { stockPerSize, toRestock } from "@/cms/sizes";
 import { downloadCsv } from "@/lib/csv";
 import { cn } from "@/lib/utils";
 import { AdminButton, AdminPageHeader } from "../admin-ui";
@@ -18,8 +18,10 @@ import { AddSize, Availability, RemoveSize, SizeChip, StockLoading, StockStepper
 
 type Filter = "all" | "low" | "out";
 type Sort = "name" | "stock";
+/** Products on one page: all of them for now, without slowing the screen down once there are hundreds. */
+const PAGE = 50;
 
-function ProductStock({ product, category, low }: { product: CmsProduct; category: string; low: number }) {
+function ProductStock({ product, category, low, lowSize }: { product: CmsProduct; category: string; low: number; lowSize: number }) {
   const update = useEditor((s) => s.update);
   const { stock } = useStock();
   const [adding, setAdding] = useState(false);
@@ -94,7 +96,7 @@ function ProductStock({ product, category, low }: { product: CmsProduct; categor
                 )}
               </span>
               <StockStepper id={id} label={`Stock for ${product.name}, ${v.size}${product.colors.length > 1 ? ` ${v.color}` : ""}`} value={n} onDraft={(q) => s.setDraft(v.id, q)} onSaved={() => setSaved(true)} />
-              <Availability n={n} low={Math.min(low, 5)} live={live} />
+              <Availability n={n} low={lowSize} live={live} />
             </li>
           ))
         )}
@@ -115,7 +117,8 @@ function ProductStock({ product, category, low }: { product: CmsProduct; categor
 
 export function InventoryScreen() {
   const catalog = useEditor((s) => s.content.catalog);
-  const threshold = useEditor((s) => s.content.badges.lowStockThreshold);
+  const badges = useEditor((s) => s.content.badges);
+  const threshold = badges.lowStockThreshold;
   const update = useEditor((s) => s.update);
   const { stock, error, at, refresh } = useStock();
   const [q, setQ] = useState("");
@@ -125,14 +128,15 @@ export function InventoryScreen() {
 
   const products = useMemo(() => withStock(catalog.products, stock).map((p) => deriveStock(p, threshold)), [catalog.products, stock, threshold]);
   const sizeOut = (p: CmsProduct) => p.stock <= 0 || p.variants.some((v) => v.stock <= 0);
+  const low = new Set(toRestock(catalog.products, stock, badges).map((p) => p.id));
   const term = q.trim().toLowerCase();
   const list = products.filter(
     (p) =>
-      (filter === "all" || (filter === "out" ? sizeOut(p) : p.stock < threshold)) &&
+      (filter === "all" || (filter === "out" ? sizeOut(p) : low.has(p.id))) &&
       `${p.name} ${p.sku} ${categoryName(catalog, p.category)} ${p.variants.map((v) => v.sku).join(" ")}`.toLowerCase().includes(term),
   );
   const ordered = list.toSorted((a, b) => (sort === "stock" ? a.stock - b.stock : 0) || a.name.localeCompare(b.name));
-  const table = useTable(ordered, {}, { key: "" }, 12);
+  const table = useTable(ordered, {}, { key: "" }, PAGE);
   const raw = new Map(catalog.products.map((p) => [p.id, p]));
   const shared = products.filter((p) => !p.variants.length && p.sizes.length);
 
@@ -190,10 +194,10 @@ export function InventoryScreen() {
           <div className="min-w-56 flex-1">
             <SearchInput value={q} onChange={(v) => (setQ(v), table.setPage(1))} placeholder="Search by product, category or SKU" />
           </div>
-          <FilterSelect label="Stock level" value={filter} onChange={(v) => (setFilter(v), table.setPage(1))} options={[{ value: "all", label: "Any stock level" }, { value: "low", label: `Fewer than ${threshold} in total` }, { value: "out", label: "A size is out of stock" }]} />
+          <FilterSelect label="Stock level" value={filter} onChange={(v) => (setFilter(v), table.setPage(1))} options={[{ value: "all", label: "Any stock level" }, { value: "low", label: "Running low" }, { value: "out", label: "A size is out of stock" }]} />
           <FilterSelect label="Sort by" value={sort} onChange={setSort} options={[{ value: "name", label: "Name" }, { value: "stock", label: "Lowest stock first" }]} />
         </div>
-        {at === 0 ? <StockLoading /> : ordered.length === 0 ? <EmptyState title="Nothing matches" /> : table.rows.map((p) => <ProductStock key={p.id} product={raw.get(p.id)!} category={categoryName(catalog, p.category)} low={threshold} />)}
+        {at === 0 ? <StockLoading /> : ordered.length === 0 ? <EmptyState title="Nothing matches" /> : table.rows.map((p) => <ProductStock key={p.id} product={raw.get(p.id)!} category={categoryName(catalog, p.category)} low={threshold} lowSize={badges.lowStockPerSize} />)}
         {at > 0 && <Pagination table={table} />}
       </div>
     </>

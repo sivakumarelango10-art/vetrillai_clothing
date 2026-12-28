@@ -188,6 +188,19 @@ test("customers can't pick or order a size without pieces, and the last piece se
   expect(await live()).toMatchObject({ M: 0, 32: 0, L: 5 });
 });
 
+test("the dashboard names the sizes that run low, and Inventory shows every product on one page", async ({ page }) => {
+  await signIn(page, OWNER);
+  await page.goto("/admin");
+  const row = page.getByRole("listitem").filter({ hasText: name });
+  await expect(row.getByText("Out: M, 32", { exact: true })).toBeVisible();
+  await page.goto("/admin/inventory");
+  const shown = before[0].content.catalog.products.length;
+  expect(shown).toBeGreaterThan(12);
+  await expect(page.getByRole("region").filter({ has: page.getByText(/^Total: /) })).toHaveCount(shown);
+  await page.getByLabel("Stock level").selectOption("low");
+  await expect(card(page)).toBeVisible();
+});
+
 test("the product editor shows the same sizes and removes one", async ({ page }) => {
   await signIn(page, OWNER);
   await page.goto(`/admin/products/${ID}`);

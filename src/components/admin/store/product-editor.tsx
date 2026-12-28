@@ -154,7 +154,7 @@ function Options({ product, patch, low }: { product: CmsProduct; patch: Patch; l
                 {several && <span className="w-28 truncate text-sm text-[#444]" title={v.color}>{v.color}</span>}
                 <StockStepper id={id} label={`Stock for ${name}`} value={n} onDraft={(q) => s.setDraft(v.id, q)} onSaved={() => setSaved(true)} className="w-44" />
                 <input value={v.sku} maxLength={60} placeholder="SKU (optional)" onChange={(e) => setSku(v.id, e.target.value)} className={cn(ainput, "h-10 min-w-32 flex-1 font-mono text-xs")} aria-label={`SKU for ${name}`} />
-                <Availability n={n} low={Math.min(low, 5)} live={live} className="ml-auto min-w-28" />
+                <Availability n={n} low={low} live={live} className="ml-auto min-w-28" />
               </li>
             );
           })}
@@ -323,7 +323,7 @@ export function ProductEditor({ productId }: { productId: string }) {
           </Panel>
           <Images product={product} patch={patch} />
           <Pricing product={product} patch={patch} />
-          <Options product={product} patch={patch} low={badges.lowStockThreshold} />
+          <Options product={product} patch={patch} low={badges.lowStockPerSize} />
           <Panel title="More information">
             <FieldList fields={DETAILS} value={value} onChange={bound} />
             <div className="mt-5">

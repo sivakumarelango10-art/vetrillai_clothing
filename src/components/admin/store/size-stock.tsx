@@ -143,7 +143,7 @@ export function StockStepper({ id, label, value, onDraft, onSaved, className }: 
   );
 }
 
-/** In stock, nearly gone or gone. `low` is the low-stock limit of the badges. */
+/** In stock, nearly gone or gone. Fewer than `low` is nearly gone. */
 export function Availability({ n, low, live, className }: { n: number; low: number; live: boolean; className?: string }) {
   const tone = n <= 0 ? "bg-[#FEF3F2] text-[#B42318]" : !live ? "bg-[#F2F2F2] text-[#444]" : n < low ? "bg-[#FFFAEB] text-[#7A4D00]" : "bg-[#EDF8F1] text-[#17633A]";
   return <span className={cn("rounded-md px-2 py-1 text-center text-xs font-medium", tone, className)}>{n <= 0 ? "Out of stock" : !live ? `${n} once published` : n < low ? `Only ${n} left` : `${n} available`}</span>;

@@ -1,5 +1,5 @@
 import { sortSizes } from "./catalog";
-import { SIZE, newId, type CmsProduct } from "./schema";
+import { SIZE, newId, type CmsProduct, type SiteContent } from "./schema";
 
 /* Sizes and the stock kept for each of them. Pure helpers for the product editor and Inventory. */
 
@@ -47,4 +47,27 @@ export function withOptions(p: Options, next: Partial<Pick<CmsProduct, "sizes" |
     .slice(0, MAX_VARIANTS)
     .map((c) => have.find((v) => v.size === c.size && v.color === c.color) ?? { id: newId("var"), ...c, sku: "", stock: 0 });
   return { sizes, colors, variants };
+}
+
+export interface Restock {
+  id: string;
+  name: string;
+  total: number;
+  /** Which sizes are low, fewest first: { left: 0, sizes: ["XXL"] }. Empty when the sizes share one number. */
+  low: { left: number; sizes: string[] }[];
+}
+
+/** Published products that run low, fewest pieces first. Sizes that aren't in the store yet don't count. */
+export function toRestock(products: CmsProduct[], stock: Record<string, number>, limits: Pick<SiteContent["badges"], "lowStockThreshold" | "lowStockPerSize">): Restock[] {
+  const list = products.flatMap((p): Restock[] => {
+    if (p.status !== "published") return [];
+    const live = p.variants.flatMap((v) => (`${p.id}:${v.id}` in stock ? [{ v, left: stock[`${p.id}:${v.id}`] }] : []));
+    if (!live.length) return p.id in stock && stock[p.id] < limits.lowStockThreshold ? [{ id: p.id, name: p.name, total: stock[p.id], low: [] }] : [];
+    const groups = new Map<number, string[]>();
+    for (const { v, left } of live.toSorted((a, b) => a.left - b.left)) {
+      if (left < limits.lowStockPerSize) groups.set(left, [...(groups.get(left) ?? []), p.colors.length > 1 ? `${v.size} ${v.color}` : v.size]);
+    }
+    return groups.size ? [{ id: p.id, name: p.name, total: live.reduce((n, x) => n + x.left, 0), low: [...groups].map(([left, sizes]) => ({ left, sizes })) }] : [];
+  });
+  return list.sort((a, b) => a.total - b.total || a.name.localeCompare(b.name));
 }

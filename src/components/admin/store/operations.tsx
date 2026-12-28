@@ -4,15 +4,13 @@ import { ChartNoAxesColumn, IndianRupee, ShoppingCart } from "lucide-react";
 import { formatPrice } from "@/lib/format";
 import { dashboardAction } from "@/server/actions/admin";
 import { AdminPageHeader, BarList, Panel, RevenueChart, StatCard } from "../admin-ui";
-import { useEditor } from "../cms/editor-store";
 import { Notice } from "../cms/ui";
 import { useRemote } from "./live";
 
 /* ------------------------------ Analytics ------------------------------ */
 
 export function AnalyticsScreen() {
-  const threshold = useEditor((s) => s.content.badges.lowStockThreshold);
-  const { data, error } = useRemote(`dashboard:${threshold}`, () => dashboardAction(threshold), ["order"]);
+  const { data, error } = useRemote("dashboard", dashboardAction, ["order"]);
   return (
     <>
       <AdminPageHeader title="Analytics" description="Revenue counts paid orders. Refunded and cancelled orders are left out." />

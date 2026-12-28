@@ -77,13 +77,12 @@ export interface DashboardData {
   pendingReviews: number;
   newMessages: number;
   recent: { id: string; number: string; customerName: string; status: OrderStatus; paymentStatus: PaymentStatus; total: number; createdAt: string }[];
-  lowStock: { productId: string; name: string; quantity: number; option: string | null }[];
   months: { month: string; revenue: number; orders: number }[];
   topProducts: { productId: string; name: string; quantity: number; revenue: number }[];
 }
 
-export async function dashboardAction(lowStockThreshold: number) {
-  return admin("dashboard", async () => must(await serverDb().rpc("admin_dashboard", { p_low_stock: z.number().int().min(0).max(1000).parse(lowStockThreshold) }), "dashboard") as DashboardData);
+export async function dashboardAction() {
+  return admin("dashboard", async () => must(await serverDb().rpc("admin_dashboard"), "dashboard") as DashboardData);
 }
 
 /* ------------------------------ Orders ------------------------------ */

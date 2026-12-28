@@ -92,6 +92,8 @@ export const badgesSchema = z.object({
   maxOnCard: z.number().int().min(1).max(4).default(2),
   shape: z.enum(["square", "pill"]).default("square"),
   lowStockThreshold: z.number().int().min(1).max(50).default(10),
+  /** The same for one size of a product with stock per size. */
+  lowStockPerSize: z.number().int().min(1).max(50).default(3),
   autoNewDays: z.number().int().min(0).max(365).default(0),
   styles: z
     .object({
