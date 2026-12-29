@@ -117,35 +117,6 @@ export function RevenueChart({ data, height = 260 }: { data: { month: string; re
   );
 }
 
-export function Donut({ data, size = 180 }: { data: { label: string; value: number; color: string }[]; size?: number }) {
-  const total = data.reduce((s, d) => s + d.value, 0);
-  const r = 70;
-  const c = 2 * Math.PI * r;
-  const offsets = data.reduce<number[]>((acc, d, i) => [...acc, i === 0 ? 0 : acc[i - 1] + (data[i - 1].value / total) * c], []);
-  return (
-    <div className="flex flex-col items-center gap-6 sm:flex-row">
-      <svg viewBox="0 0 180 180" width={size} height={size} className="-rotate-90" role="img" aria-label="Share by category">
-        <circle cx="90" cy="90" r={r} fill="none" stroke="currentColor" strokeWidth="18" className="text-ink/5" />
-        {data.map((d, i) => {
-          const len = (d.value / total) * c;
-          return (
-            <motion.circle key={d.label} cx="90" cy="90" r={r} fill="none" stroke={d.color} strokeWidth="18" strokeDasharray={`${len} ${c}`} initial={{ strokeDashoffset: c }} animate={{ strokeDashoffset: -offsets[i] }} transition={{ duration: 1.2, delay: i * 0.12, ease: [0.22, 1, 0.36, 1] }} />
-          );
-        })}
-      </svg>
-      <ul className="w-full space-y-2.5 text-sm">
-        {data.map((d) => (
-          <li key={d.label} className="flex items-center gap-3">
-            <span className="size-2.5 rounded-full" style={{ background: d.color }} />
-            <span className="flex-1">{d.label}</span>
-            <span className="text-taupe tabular-nums">{Math.round((d.value / total) * 100)}%</span>
-          </li>
-        ))}
-      </ul>
-    </div>
-  );
-}
-
 export function BarList({ data, format = (n: number) => `${n}%` }: { data: { label: string; value: number }[]; format?: (n: number) => string }) {
   const max = Math.max(1, ...data.map((d) => d.value));
   return (
@@ -180,5 +151,3 @@ export function AdminButton({ variant = "primary", className, ...props }: React.
     />
   );
 }
-
-export const inputCls = "h-10 w-full rounded-md border border-ink/15 bg-ivory px-3 text-sm outline-none transition-colors focus:border-ink/50";

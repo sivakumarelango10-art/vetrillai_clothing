@@ -3,6 +3,10 @@ import { RepositoryError } from "@/cms/repository";
 import { snapshot, type EditorSnapshot } from "@/cms/snapshot";
 import { AdminShell } from "@/components/admin/admin-shell";
 import { EditorProvider } from "@/components/admin/cms/editor-store";
+import { FirstReadsProvider } from "@/components/admin/store/read";
+import { readDashboard } from "@/server/admin-reads";
+import { dbConfigured } from "@/server/db";
+import { readStock } from "@/server/live-data";
 import { readHiddenSections, requireAdminPage } from "@/server/session";
 
 /** Not counted by the admin rate limit: opening pages must never lock the administrator out. */
@@ -16,12 +20,21 @@ async function loadEditor(): Promise<{ data: EditorSnapshot; error?: undefined }
   }
 }
 
+/** Numbers most screens start with. Without them the panel still opens; its screens then ask again and say so if that fails too. */
+async function early<T>(what: string, read: () => Promise<T>): Promise<T | null> {
+  if (!dbConfigured()) return null;
+  return read().catch((e) => {
+    console.error(`[admin] ${what} could not be read with the page`, e);
+    return null;
+  });
+}
+
 /* Every admin page is behind a server-side session check; the draft is loaded once
    here and shared by all modules through the editor store. */
 
 async function AdminData({ children }: { children: React.ReactNode }) {
   const user = await requireAdminPage();
-  const [res, hidden] = await Promise.all([loadEditor(), readHiddenSections()]);
+  const [res, sections, stock, dashboard] = await Promise.all([loadEditor(), readHiddenSections(), early("the stock", readStock), early("the dashboard", readDashboard)]);
   if (res.error !== undefined) {
     return (
       <div className="grid min-h-dvh place-items-center p-6">
@@ -34,7 +47,9 @@ async function AdminData({ children }: { children: React.ReactNode }) {
   }
   return (
     <EditorProvider initial={res.data} session={{ id: user.id, email: user.email, name: user.fullName, phone: user.phone, developer: user.role === "developer" }}>
-      <AdminShell hidden={hidden}>{children}</AdminShell>
+      <FirstReadsProvider value={{ sections, stock, dashboard }}>
+        <AdminShell>{children}</AdminShell>
+      </FirstReadsProvider>
     </EditorProvider>
   );
 }

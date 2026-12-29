@@ -2,7 +2,6 @@ import type { BadgeSettings, Catalog, CmsProduct, SectionSettingsMap } from "./s
 
 /* Pure catalogue helpers shared by server pages, client components and the admin. */
 
-export type ProductLike = CmsProduct;
 
 export const effectivePrice = (p: Pick<CmsProduct, "price" | "salePrice">) => (p.salePrice && p.salePrice < p.price ? p.salePrice : p.price);
 

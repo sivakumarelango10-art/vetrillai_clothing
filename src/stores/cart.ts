@@ -1,7 +1,7 @@
 "use client";
 
 import { create } from "zustand";
-import { createJSONStorage, persist } from "zustand/middleware";
+import { persist } from "zustand/middleware";
 import { availableFor } from "@/cms/catalog";
 import type { CartItem, Product, Size } from "@/types";
 
@@ -70,7 +70,6 @@ export const useCart = create<CartState>()(
     }),
     {
       name: "vetrillai-cart",
-      storage: createJSONStorage(() => localStorage),
       skipHydration: true,
       version: 2,
       partialize: ({ items, coupon }) => ({ items, coupon }),

@@ -12,7 +12,7 @@ import { z } from "zod";
 import { Dialog, DialogContent, DialogDescription, DialogHeader, DialogTitle } from "@/components/ui/dialog";
 import { isStaff } from "@/lib/admin-sections";
 import { formatDate, formatPrice } from "@/lib/format";
-import { call, showError } from "@/lib/call";
+import { call, leaveFor, showError } from "@/lib/call";
 import { passwordField, profileSchema, savedAddressSchema } from "@/lib/schemas";
 import { cn } from "@/lib/utils";
 import { changePasswordAction } from "@/server/actions/auth";
@@ -281,7 +281,7 @@ export function AccountSettings({ user, preferences }: { user: CurrentUser; pref
   };
   const remove = () =>
     start(async () => {
-      if (await run(deleteAccountAction(typed))) window.location.assign("/");
+      if (await run(deleteAccountAction(typed))) leaveFor("/");
     });
 
   return (

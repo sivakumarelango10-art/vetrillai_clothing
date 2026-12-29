@@ -37,7 +37,6 @@ export const cta = z.object({
   label: text(60).default(""),
   href: linkHref.default(""),
 });
-export type Cta = z.infer<typeof cta>;
 
 export const id = z.string().regex(/^[A-Za-z0-9_-]{1,80}$/, "Invalid id");
 

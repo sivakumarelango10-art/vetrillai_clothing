@@ -115,4 +115,3 @@ export const settingsSchema = z.object({
     })
     .prefault({}),
 });
-export type SiteSettings = z.infer<typeof settingsSchema>;

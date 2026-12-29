@@ -2,7 +2,7 @@ import { prepareImage, type PreparedImage } from "@/cms/images";
 import { IMAGE_TYPES, MAX_IMAGE_BYTES, MAX_VIDEO_BYTES, VIDEO_TYPES, isCategory, sniffType } from "@/cms/media";
 import { getRepository, type MediaAsset, type MediaUpload } from "@/cms/repository";
 import type { ErrorStatus } from "@/lib/errors";
-import { apiError, apiFailure, notAllowed } from "@/server/http";
+import { apiError, apiFailure, fromAnotherSite, notAllowed } from "@/server/http";
 import { rateLimit } from "@/server/rate-limit";
 import { requireAdmin } from "@/server/session";
 
@@ -25,9 +25,7 @@ export const DELETE = GET;
 export async function POST(request: Request) {
   try {
     const user = await requireAdmin();
-    // The session cookie is SameSite=Lax; also refuse anything another site posts.
-    const origin = request.headers.get("origin");
-    if (origin && new URL(origin).host !== request.headers.get("host")) return fail("Cross-site uploads are not allowed.", 403);
+    if (fromAnotherSite(request)) return fail("Cross-site uploads are not allowed.", 403);
     await rateLimit("upload", user.id);
     const length = Number(request.headers.get("content-length"));
     if (!length) return fail("The upload is missing its size.", 411);

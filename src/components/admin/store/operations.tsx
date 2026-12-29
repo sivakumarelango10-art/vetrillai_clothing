@@ -2,20 +2,19 @@
 
 import { ChartNoAxesColumn, IndianRupee, ShoppingCart } from "lucide-react";
 import { formatPrice } from "@/lib/format";
-import { dashboardAction } from "@/server/actions/admin";
 import { AdminPageHeader, BarList, Panel, RevenueChart, StatCard } from "../admin-ui";
-import { Notice } from "../cms/ui";
-import { useRemote } from "./live";
+import { Loading, Notice } from "../cms/ui";
+import { useRead } from "./read";
 
 /* ------------------------------ Analytics ------------------------------ */
 
 export function AnalyticsScreen() {
-  const { data, error } = useRemote("dashboard", dashboardAction, ["order"]);
+  const { data, error } = useRead("dashboard", null, ["order"]);
   return (
     <>
       <AdminPageHeader title="Analytics" description="Revenue counts paid orders. Refunded and cancelled orders are left out." />
       {error && <Notice tone="warning">{error}</Notice>}
-      {!data && !error && <div className="h-64 animate-pulse rounded-xl bg-white" />}
+      {!data && !error && <Loading className="h-64 bg-white">Loading your sales figures</Loading>}
       {data && (
         <div className="space-y-6">
           <div className="grid grid-cols-2 gap-3 sm:grid-cols-3 sm:gap-4">

@@ -1,7 +1,7 @@
 "use client";
 
 import { create } from "zustand";
-import { createJSONStorage, persist } from "zustand/middleware";
+import { persist } from "zustand/middleware";
 import { call, showError } from "@/lib/call";
 import { clearWishlistAction, setWishlistAction, syncWishlistAction } from "@/server/actions/shop";
 import type { ActionResult } from "@/types";
@@ -73,7 +73,7 @@ export const useWishlist = create<WishlistState>()(
         },
       };
     },
-    { name: "vetrillai-wishlist", storage: createJSONStorage(() => localStorage), skipHydration: true },
+    { name: "vetrillai-wishlist", skipHydration: true },
   ),
 );
 
@@ -88,6 +88,6 @@ export const useRecentlyViewed = create<RecentState>()(
       slugs: [],
       push: (slug) => set({ slugs: [slug, ...get().slugs.filter((s) => s !== slug)].slice(0, 12) }),
     }),
-    { name: "vetrillai-recent", storage: createJSONStorage(() => localStorage), skipHydration: true },
+    { name: "vetrillai-recent", skipHydration: true },
   ),
 );

@@ -7,12 +7,14 @@ import { toast } from "sonner";
 import { downloadCsv } from "@/lib/csv";
 import { formatDate, storeDay } from "@/lib/format";
 import { cn } from "@/lib/utils";
-import { exportSubscribersAction, handleMessageAction, inboxAction, moderateReviewAction, reviewsAction, type AdminReview } from "@/server/actions/admin";
+import { exportSubscribersAction, handleMessageAction, moderateReviewAction } from "@/server/actions/admin";
+import type { AdminReview } from "@/server/admin-reads";
 import { AdminButton, AdminPageHeader, Panel } from "../admin-ui";
 import { useEditor } from "../cms/editor-store";
 import { Segmented } from "../cms/fields";
-import { EmptyState, Notice, Pagination, Pill, formatDateTime } from "../cms/ui";
-import { attempt, useRemote } from "./live";
+import { EmptyState, Loading, Notice, Pagination, Pill, formatDateTime } from "../cms/ui";
+import { attempt } from "./live";
+import { useRead } from "./read";
 
 function useProductName() {
   const products = useEditor((s) => s.content.catalog.products);
@@ -26,7 +28,7 @@ export function ReviewsScreen() {
   const [page, setPage] = useState(1);
   const [busy, setBusy] = useState("");
   const name = useProductName();
-  const { data, error, loading, reload } = useRemote(`${status}:${page}`, () => reviewsAction(status, page), ["inbox"]);
+  const { data, error, loading, reload } = useRead("reviews", { status, page }, ["inbox"]);
   const decide = async (id: string, next: "approved" | "rejected") => {
     setBusy(id);
     if (await attempt(moderateReviewAction(id, next))) toast.success(next === "approved" ? "Review is on the product page" : "Review hidden");
@@ -40,7 +42,7 @@ export function ReviewsScreen() {
         <Segmented label="Show" value={status} onChange={(v) => { setStatus(v); setPage(1); }} options={[{ value: "pending", label: "To check" }, { value: "approved", label: "Approved" }, { value: "rejected", label: "Hidden" }]} />
         <div className="mt-4" aria-busy={loading}>
           {error && <Notice tone="warning">{error}</Notice>}
-          {!data && !error && <div className="h-40 animate-pulse rounded-lg bg-[#F2F2F2]" />}
+          {!data && !error && <Loading className="h-40" />}
           {data?.rows.length === 0 && <EmptyState title={status === "pending" ? "Nothing to check" : "No reviews here"} />}
           <ul className="divide-y divide-[#EAEAEA]">
             {data?.rows.map((r) => (
@@ -78,7 +80,7 @@ export function MessagesScreen() {
   const [status, setStatus] = useState<"new" | "handled">("new");
   const [page, setPage] = useState(1);
   const name = useProductName();
-  const { data, error, loading, reload } = useRemote(`${status}:${page}`, () => inboxAction(status, page), ["inbox"]);
+  const { data, error, loading, reload } = useRead("inbox", { status, page }, ["inbox"]);
   const handle = async (id: string, done: boolean) => {
     await attempt(handleMessageAction(id, done));
     await reload();
@@ -95,7 +97,7 @@ export function MessagesScreen() {
           <Segmented label="Show" value={status} onChange={(v) => { setStatus(v); setPage(1); }} options={[{ value: "new", label: "New" }, { value: "handled", label: "Handled" }]} />
           <div className="mt-4" aria-busy={loading}>
             {error && <Notice tone="warning">{error}</Notice>}
-            {!data && !error && <div className="h-40 animate-pulse rounded-lg bg-[#F2F2F2]" />}
+            {!data && !error && <Loading className="h-40" />}
             {data?.messages.length === 0 && <EmptyState title={status === "new" ? "No new messages" : "Nothing handled yet"} />}
             <ul className="divide-y divide-[#EAEAEA]">
               {data?.messages.map((m) => (

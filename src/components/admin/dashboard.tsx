@@ -6,13 +6,13 @@ import { useState } from "react";
 import { toRestock } from "@/cms/sizes";
 import { campaignStatus } from "@/cms/storefront-view";
 import { countOf, formatDate, formatPrice } from "@/lib/format";
-import { dashboardAction } from "@/server/actions/admin";
 import { AdminLink, useAccess } from "./access";
 import { AdminPageHeader, Panel, RevenueChart, StatCard } from "./admin-ui";
 import { useEditor } from "./cms/editor-store";
-import { EmptyState, Notice, Pill, formatDateTime } from "./cms/ui";
-import { useRemote, useStock } from "./store/live";
+import { EmptyState, Loading, Notice, Pill, formatDateTime } from "./cms/ui";
+import { useStock } from "./store/live";
 import { PaymentPill } from "./store/orders";
+import { useRead } from "./store/read";
 
 const SHORTCUTS = [
   { href: "/admin/website/homepage", label: "Edit the homepage", icon: House },
@@ -39,7 +39,7 @@ export function AdminDashboard() {
   const { can } = useAccess();
   const content = useEditor((s) => s.content);
   const [now] = useState(() => Date.now());
-  const { data, error } = useRemote("dashboard", dashboardAction, ["order", "customer", "published", "inbox"]);
+  const { data, error } = useRead("dashboard", null, ["order", "customer", "published", "inbox"]);
   const { stock, at: stockAt, error: stockError } = useStock();
   const restock = toRestock(content.catalog.products, stock, content.badges);
   const todo = data
@@ -56,7 +56,7 @@ export function AdminDashboard() {
     <>
       <AdminPageHeader title="Dashboard" description="Sales, stock and what's waiting for you. It updates by itself." />
       {error && <div className="mb-6"><Notice tone="warning">{error}</Notice></div>}
-      {!data && !error && <div className="h-32 animate-pulse rounded-xl bg-white" />}
+      {!data && !error && <Loading className="h-32 bg-white">Loading your sales figures</Loading>}
       {data && (
         <>
           <div className="grid grid-cols-2 gap-3 sm:gap-4 xl:grid-cols-4">

@@ -3,6 +3,7 @@ import type { SupabaseClient } from "@supabase/supabase-js";
 import { createClient } from "@/utils/supabase/server";
 import type { AddressFields, Order, OrderLine, OrderSummary } from "@/types";
 import { must, serverDb } from "./db";
+import { UserError } from "./session";
 
 type Row = Record<string, never> & Record<string, unknown>;
 
@@ -70,6 +71,12 @@ export async function orderForStaff(id: string): Promise<Order | null> {
   if (!data) return null;
   const pay = (data as unknown as { payments: { provider_payment_id: string | null } | { provider_payment_id: string | null }[] }).payments;
   return toOrder(data as unknown as Row, (Array.isArray(pay) ? pay[0] : pay)?.provider_payment_id ?? "");
+}
+
+export async function mustOrder(id: string): Promise<Order> {
+  const order = await orderForStaff(id);
+  if (!order) throw new UserError("Order not found.");
+  return order;
 }
 
 export async function listOrders(f: { search: string; status: string; payment: string; page: number; pageSize: number; customerId?: string }): Promise<{ rows: OrderSummary[]; total: number }> {

@@ -16,5 +16,11 @@ export function apiFailure(route: string, e: unknown) {
   return apiError(f.status as ErrorStatus, f.message, { code: f.code, requestId: f.requestId, headers: f.retryAfter ? { "Retry-After": String(f.retryAfter) } : undefined });
 }
 
+/** The session cookie is SameSite=Lax; this also refuses anything another site sends along with it. */
+export function fromAnotherSite(request: Request) {
+  const origin = request.headers.get("origin");
+  return origin !== null && (!URL.canParse(origin) || new URL(origin).host !== request.headers.get("host"));
+}
+
 /** For the methods a route doesn't have; without it Next.js sends an empty page. */
 export const notAllowed = (allow: string) => () => apiError(405, undefined, { headers: { Allow: allow } });

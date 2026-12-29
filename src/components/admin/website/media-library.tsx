@@ -15,7 +15,7 @@ import { useEditor } from "../cms/editor-store";
 import { ainput, alabel } from "../cms/fields";
 import { CATEGORY_LABELS, formatBytes } from "../cms/upload-button";
 import { AdminDialogContent, ConfirmDialog, EmptyState, FilterSelect, IconBtn, Notice, Pagination, Pill, SearchInput, formatDateTime, useTable } from "../cms/ui";
-import { useTopics } from "../store/live";
+import { useTopics } from "../store/topics";
 import { patchMedia, uploadFile, useMedia } from "../cms/use-media";
 
 type Usage = "all" | "used" | "unused";

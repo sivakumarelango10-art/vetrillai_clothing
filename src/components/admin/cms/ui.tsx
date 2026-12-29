@@ -1,6 +1,6 @@
 "use client";
 
-import { ArrowDown, ArrowUp, ChevronLeft, ChevronRight, ChevronsUpDown, GripVertical, Info, Search } from "lucide-react";
+import { ArrowDown, ArrowUp, ChevronLeft, ChevronRight, ChevronsUpDown, GripVertical, Info, LoaderCircle, Search } from "lucide-react";
 import { Reorder, useDragControls } from "motion/react";
 import { useMemo, useState } from "react";
 import { Dialog, DialogContent, DialogDescription, DialogHeader, DialogTitle } from "@/components/ui/dialog";
@@ -77,6 +77,15 @@ export function EmptyState({ title, children, action }: { title: string; childre
       <p className="text-sm font-semibold">{title}</p>
       {children && <p className="mt-1.5 max-w-sm text-sm text-[#666]">{children}</p>}
       {action && <div className="mt-5">{action}</div>}
+    </div>
+  );
+}
+
+/** Holds the place of something that is still on its way, and says so. */
+export function Loading({ children = "Loading", className }: { children?: string; className?: string }) {
+  return (
+    <div role="status" className={cn("flex items-center justify-center gap-2.5 rounded-xl bg-[#F2F2F2] p-4 text-sm text-[#666]", className)}>
+      <LoaderCircle className="size-4 shrink-0 animate-spin motion-reduce:animate-none" aria-hidden /> {children}…
     </div>
   );
 }

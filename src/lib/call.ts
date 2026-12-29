@@ -1,5 +1,8 @@
+import { unstable_isUnrecognizedActionError } from "next/navigation";
 import { toast } from "sonner";
 import type { ActionResult } from "@/types";
+
+const OUTDATED = "PAGE_OUTDATED";
 
 type Failed = Extract<ActionResult<never>, { ok: false }>;
 
@@ -19,6 +22,8 @@ export async function call<T>(request: Promise<ActionResult<T>>, seconds = 45): 
   } catch (e) {
     // redirect() from a server action travels as an error that Next.js has to see.
     if (typeof e === "object" && e !== null && "digest" in e && String(e.digest).startsWith("NEXT_")) throw e;
+    // This page is from before the last update of the site, and the server no longer knows its buttons.
+    if (unstable_isUnrecognizedActionError(e)) return failed(OUTDATED, "The site was updated while this page was open. Copy anything you haven't saved, then reload the page.");
     if (typeof navigator !== "undefined" && !navigator.onLine) return failed("NETWORK_ERROR", "You're offline. Check your internet connection and try again.");
     console.error(e);
     return failed("NETWORK_ERROR", "We couldn't reach the store. Check your connection and try again.");
@@ -32,9 +37,12 @@ export function showError(result: Failed, title?: string) {
   const reference = result.reference && `Reference ${result.reference}`;
   toast.error(title ?? result.error, {
     description: [title && result.error, result.issues?.slice(0, 3).join(" · "), reference].filter(Boolean).join(" · ") || undefined,
-    ...(result.code === "UNAUTHENTICATED" && {
-      duration: 15_000,
-      action: { label: "Sign in", onClick: () => window.location.assign(`/login?next=${encodeURIComponent(window.location.pathname + window.location.search)}`) },
-    }),
+    ...(result.code === "UNAUTHENTICATED" && { duration: 15_000, action: { label: "Sign in", onClick: () => leaveFor(`/login?next=${encodeURIComponent(window.location.pathname + window.location.search)}`) } }),
+    ...(result.code === OUTDATED && { id: OUTDATED, duration: 30_000, action: { label: "Reload", onClick: () => window.location.reload() } }),
   });
+}
+
+/** Opens an address with a full page load, so nothing of the old session stays in memory. */
+export function leaveFor(path: string) {
+  window.location.href = path;
 }

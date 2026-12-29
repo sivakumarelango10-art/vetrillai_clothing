@@ -25,46 +25,5 @@ export const SITE = {
   },
 } as const;
 
-export const CURRENCY = "INR";
 export const FREE_SHIPPING_THRESHOLD = 1999;
-export const SHIPPING_FEE = 99;
 export const COD_FEE = 49;
-
-export const ANNOUNCEMENTS = [
-  "Complimentary shipping on orders above ₹1,999",
-  "New — the Kalamkari three-piece edit has arrived",
-  "Every piece fully lined · Sizes XS to XXL",
-  "Dispatch in 10–12 days · Made in small batches",
-];
-
-export const NAV_LINKS = [
-  { label: "New In", href: "/shop?sort=newest" },
-  { label: "Three-Piece Sets", href: "/shop?category=three-piece-sets" },
-  { label: "Co-ords", href: "/shop?category=co-ord-sets" },
-  { label: "Maxi", href: "/shop?category=maxi-dresses" },
-  { label: "Kurtis", href: "/shop?category=kurtis" },
-  { label: "Our Story", href: "/about" },
-];
-
-export const FOOTER_LINKS = {
-  Shop: [
-    { label: "All Products", href: "/shop" },
-    { label: "New Arrivals", href: "/shop?sort=newest" },
-    { label: "Best Sellers", href: "/shop?sort=popular" },
-    { label: "Collections", href: "/collections/the-kalamkari-edit" },
-    { label: "Wishlist", href: "/wishlist" },
-  ],
-  Help: [
-    { label: "Contact Us", href: "/contact" },
-    { label: "FAQ", href: "/faq" },
-    { label: "Shipping Policy", href: "/shipping-policy" },
-    { label: "Returns & Refunds", href: "/returns" },
-    { label: "Track Order", href: "/account/orders" },
-  ],
-  House: [
-    { label: "Our Story", href: "/about" },
-    { label: "My Account", href: "/account" },
-    { label: "Privacy Policy", href: "/privacy-policy" },
-    { label: "Terms & Conditions", href: "/terms" },
-  ],
-};

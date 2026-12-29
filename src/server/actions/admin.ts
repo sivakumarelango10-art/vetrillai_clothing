@@ -5,95 +5,52 @@ import { after } from "next/server";
 import { z } from "zod";
 import { INVENTORY_TAG, REVIEWS_TAG } from "@/cms/content";
 import { HIDEABLE_SECTIONS, isStaff, type AdminSection } from "@/lib/admin-sections";
-import type { ActionResult, CurrentUser, CustomerRow, Order, OrderStatus, OrderSummary, PaymentStatus, Role } from "@/types";
-import { dbConfigured, must, serverDb } from "../db";
-import { readStock } from "../live-data";
-import { logError, type LogSource } from "../log";
-import { emailReady, notifyOrder, notifyRestock, type OrderEmail } from "../notify";
-import { listOrders, orderForStaff } from "../orders";
-import { rateLimit } from "../rate-limit";
+import type { ActionResult, CurrentUser, Order, OrderStatus, OrderSummary, Role } from "@/types";
+import { adminGate, needStoreDb } from "../admin-gate";
+import { ORDER_STATUSES, orderFilter } from "../admin-reads";
+import { must, serverDb } from "../db";
+import { logError } from "../log";
+import { notifyOrder, notifyRestock, type OrderEmail } from "../notify";
+import { listOrders, mustOrder } from "../orders";
 import { razorpayStatus, refundPayment } from "../razorpay";
 import { action } from "../result";
-import { readHiddenSections, requireAdmin, requireDeveloper, UserError } from "../session";
+import { AuthError, UserError } from "../session";
 
-/* Store operations. Every action checks the administrator role in the database first. */
+/* Store operations: everything that changes something. Every action checks the administrator role in the database first. Reads are in ../admin-reads.ts. */
 
 /** Actions that belong to one admin section. They stop for administrators while a developer has it hidden. */
 const SECTION: Record<string, AdminSection> = {
-  orders: "orders",
   exportOrders: "orders",
-  order: "orders",
   setOrderStatus: "orders",
   refundOrder: "orders",
-  reviews: "reviews",
   moderateReview: "reviews",
-  inbox: "messages",
   handleMessage: "messages",
   exportSubscribers: "messages",
-  errorLog: "settings/errors",
-  integrations: "settings/payments",
 };
 
 function admin<T>(name: string, run: (user: CurrentUser) => Promise<T>): Promise<ActionResult<T>> {
   return action(name, async () => {
-    const user = await requireAdmin(SECTION[name]);
-    if (!dbConfigured()) throw new UserError("Set SUPABASE_SECRET_KEY on this server to use orders, customers and stock.");
-    await rateLimit("admin", user.id);
+    const user = await adminGate(SECTION[name]);
+    needStoreDb();
     return run(user);
   });
 }
 
 const uuid = z.uuid("Unknown item");
-const search = z.string().max(100).default("");
-const PAGE = 20;
 
 /* ------------------------------ Section visibility ------------------------------ */
 
-export async function hiddenSectionsAction() {
-  return admin<AdminSection[]>("hiddenSections", readHiddenSections);
-}
-
 /** Developers only. The database checks the role again and tells every open admin panel. */
 export async function setHiddenSectionsAction(sections: AdminSection[], hidden: boolean) {
-  return admin("setHiddenSections", async () => {
-    const user = await requireDeveloper();
+  return admin("setHiddenSections", async (user) => {
+    if (user.role !== "developer") throw new AuthError("Only a developer can do this.", 403);
     const v = z.object({ sections: z.array(z.enum(HIDEABLE_SECTIONS)).min(1), hidden: z.boolean() }).parse({ sections, hidden });
     const { error } = await serverDb().rpc("set_admin_sections", { p_sections: v.sections, p_hidden: v.hidden, p_actor: user.id });
     if (error) throw new Error(`admin sections: ${error.message}`);
   });
 }
 
-/* ------------------------------ Dashboard ------------------------------ */
-
-export interface DashboardData {
-  revenue: number;
-  paidOrders: number;
-  orders: number;
-  pending: number;
-  toShip: number;
-  refundsDue: number;
-  customers: number;
-  products: number;
-  pendingReviews: number;
-  newMessages: number;
-  recent: { id: string; number: string; customerName: string; status: OrderStatus; paymentStatus: PaymentStatus; total: number; createdAt: string }[];
-  months: { month: string; revenue: number; orders: number }[];
-  topProducts: { productId: string; name: string; quantity: number; revenue: number }[];
-}
-
-export async function dashboardAction() {
-  return admin("dashboard", async () => must(await serverDb().rpc("admin_dashboard"), "dashboard") as DashboardData);
-}
-
 /* ------------------------------ Orders ------------------------------ */
-
-const STATUSES = ["pending", "confirmed", "processing", "shipped", "delivered", "cancelled", "returned"] as const;
-const PAYMENTS = ["pending", "paid", "failed", "refund_due", "refunded", "void"] as const;
-const orderFilter = z.object({ search, status: z.enum(["all", ...STATUSES]), payment: z.enum(["all", ...PAYMENTS]), page: z.number().int().min(1).max(100000) });
-
-export async function ordersAction(filter: z.input<typeof orderFilter>) {
-  return admin<{ rows: OrderSummary[]; total: number; pageSize: number }>("orders", async () => ({ ...(await listOrders({ ...orderFilter.parse(filter), pageSize: PAGE })), pageSize: PAGE }));
-}
 
 /** All orders that match, for the CSV export (up to 5000). */
 export async function exportOrdersAction(filter: Omit<z.input<typeof orderFilter>, "page">) {
@@ -109,18 +66,8 @@ export async function exportOrdersAction(filter: Omit<z.input<typeof orderFilter
   });
 }
 
-async function mustOrder(id: string): Promise<Order> {
-  const order = await orderForStaff(id);
-  if (!order) throw new UserError("Order not found.");
-  return order;
-}
-
-export async function orderAction(id: string) {
-  return admin<Order>("order", async () => mustOrder(uuid.parse(id)));
-}
-
 const EMAIL_FOR: Partial<Record<OrderStatus, OrderEmail>> = { processing: "processing", shipped: "shipped", delivered: "delivered", cancelled: "cancelled", returned: "returned" };
-const statusChange = z.object({ id: uuid, from: z.enum(STATUSES), to: z.enum(STATUSES), note: z.string().trim().max(300).default(""), restock: z.boolean().default(false) });
+const statusChange = z.object({ id: uuid, from: z.enum(ORDER_STATUSES), to: z.enum(ORDER_STATUSES), note: z.string().trim().max(300).default(""), restock: z.boolean().default(false) });
 
 export async function setOrderStatusAction(input: z.input<typeof statusChange>) {
   return admin<Order>("setOrderStatus", async (user) => {
@@ -164,43 +111,6 @@ export async function refundOrderAction(id: string) {
 
 /* ------------------------------ Customers ------------------------------ */
 
-const customerFilter = z.object({ search, status: z.enum(["all", "active", "suspended"]), sort: z.enum(["newest", "spent", "orders", "name"]), page: z.number().int().min(1).max(100000) });
-
-export async function customersAction(filter: z.input<typeof customerFilter>) {
-  return admin<{ rows: CustomerRow[]; total: number; pageSize: number }>("customers", async () => {
-    const f = customerFilter.parse(filter);
-    const data = must(await serverDb().rpc("admin_customers", { p_search: f.search.trim(), p_status: f.status, p_sort: f.sort, p_limit: PAGE, p_offset: (f.page - 1) * PAGE }), "customers") as { total: number; rows: CustomerRow[] };
-    return { ...data, pageSize: PAGE };
-  });
-}
-
-export interface CustomerDetail {
-  orders: OrderSummary[];
-  cities: string[];
-  activity: { at: string; text: string }[];
-}
-
-export async function customerAction(id: string) {
-  return admin<CustomerDetail>("customer", async () => {
-    const cid = uuid.parse(id);
-    const db = serverDb();
-    const [orders, addresses, reviews, messages, audit] = await Promise.all([
-      listOrders({ search: "", status: "all", payment: "all", page: 1, pageSize: 20, customerId: cid }),
-      db.from("user_addresses").select("city, state").eq("user_id", cid).limit(20),
-      db.from("product_reviews").select("created_at, title, rating").eq("user_id", cid).order("created_at", { ascending: false }).limit(10),
-      db.from("contact_messages").select("created_at, topic").eq("user_id", cid).order("created_at", { ascending: false }).limit(10),
-      db.from("audit_logs").select("created_at, action, detail").eq("resource_type", "user").eq("resource_id", cid).order("id", { ascending: false }).limit(10),
-    ]);
-    const activity = [
-      ...orders.rows.map((o) => ({ at: o.date, text: `Placed order ${o.number}` })),
-      ...must(reviews, "customer reviews").map((r) => ({ at: r.created_at as string, text: `Reviewed a product: “${r.title}” (${r.rating}/5)` })),
-      ...must(messages, "customer messages").map((m) => ({ at: m.created_at as string, text: `Sent a message: ${m.topic || "no topic"}` })),
-      ...must(audit, "customer audit").map((a) => ({ at: a.created_at as string, text: `${a.action.replace(/[._]/g, " ")}${a.detail ? `: ${a.detail}` : ""}` })),
-    ].sort((a, b) => b.at.localeCompare(a.at));
-    return { orders: orders.rows, cities: [...new Set(must(addresses, "customer addresses").map((a) => `${a.city}, ${a.state}`))], activity: activity.slice(0, 15) };
-  });
-}
-
 export async function setCustomerStatusAction(id: string, status: "active" | "suspended") {
   return admin("setCustomerStatus", async (user) => {
     const cid = uuid.parse(id);
@@ -220,10 +130,6 @@ export async function setCustomerStatusAction(id: string, status: "active" | "su
 
 /* ------------------------------ Stock ------------------------------ */
 
-export async function stockAction() {
-  return admin<Record<string, number>>("stock", readStock);
-}
-
 /** `expected` is the number on screen, so an order placed a moment ago is never overwritten. */
 export async function setStockAction(id: string, quantity: number, expected: number) {
   return admin<{ quantity: number; changed: boolean }>("setStock", async (user) => {
@@ -240,28 +146,6 @@ export async function setStockAction(id: string, quantity: number, expected: num
 }
 
 /* ------------------------------ Reviews ------------------------------ */
-
-export interface AdminReview {
-  id: string;
-  productId: string;
-  author: string;
-  rating: number;
-  title: string;
-  body: string;
-  verified: boolean;
-  status: "pending" | "approved" | "rejected";
-  date: string;
-}
-
-export async function reviewsAction(status: "pending" | "approved" | "rejected", page: number) {
-  return admin<{ rows: AdminReview[]; total: number; pageSize: number }>("reviews", async () => {
-    const s = z.enum(["pending", "approved", "rejected"]).parse(status);
-    const n = z.number().int().min(1).max(100000).parse(page);
-    const { data, count, error } = await serverDb().from("product_reviews").select("id, product_id, author_name, rating, title, body, verified, status, created_at", { count: "exact" }).eq("status", s).order("created_at", { ascending: false }).range((n - 1) * PAGE, n * PAGE - 1);
-    if (error && error.code !== "PGRST103") throw new Error(`reviews: ${error.message}`);
-    return { rows: (data ?? []).map((r) => ({ id: r.id, productId: r.product_id, author: r.author_name, rating: r.rating, title: r.title, body: r.body, verified: r.verified, status: r.status, date: r.created_at })), total: count ?? 0, pageSize: PAGE };
-  });
-}
 
 export async function moderateReviewAction(id: string, status: "approved" | "rejected") {
   return admin("moderateReview", async (user) => {
@@ -282,38 +166,6 @@ export async function moderateReviewAction(id: string, status: "approved" | "rej
 
 /* ------------------------------ Inbox ------------------------------ */
 
-export interface InboxData {
-  messages: { id: string; name: string; email: string; phone: string; topic: string; orderNumber: string; message: string; status: "new" | "handled"; date: string }[];
-  total: number;
-  pageSize: number;
-  subscribers: number;
-  waiting: { productId: string; count: number }[];
-}
-
-export async function inboxAction(status: "new" | "handled", page: number) {
-  return admin<InboxData>("inbox", async () => {
-    const s = z.enum(["new", "handled"]).parse(status);
-    const n = z.number().int().min(1).max(100000).parse(page);
-    const db = serverDb();
-    const [list, subs, restock] = await Promise.all([
-      db.from("contact_messages").select("id, name, email, phone, topic, order_number, message, status, created_at", { count: "exact" }).eq("status", s).order("created_at", { ascending: false }).range((n - 1) * PAGE, n * PAGE - 1),
-      db.from("newsletter_subscribers").select("email", { count: "exact", head: true }),
-      // Counted by the database, one row per product that somebody is waiting for.
-      db.from("products").select("id, restock_requests!inner(count)"),
-    ]);
-    if (list.error && list.error.code !== "PGRST103") throw new Error(`messages: ${list.error.message}`);
-    if (subs.error) throw new Error(`subscribers: ${subs.error.message}`);
-    const waiting = must(restock, "restock requests").map((p) => ({ productId: p.id as string, count: p.restock_requests[0]?.count ?? 0 }));
-    return {
-      messages: (list.data ?? []).map((m) => ({ id: m.id, name: m.name, email: m.email, phone: m.phone, topic: m.topic, orderNumber: m.order_number, message: m.message, status: m.status, date: m.created_at })),
-      total: list.count ?? 0,
-      pageSize: PAGE,
-      subscribers: subs.count ?? 0,
-      waiting: waiting.sort((a, b) => b.count - a.count),
-    };
-  });
-}
-
 export async function handleMessageAction(id: string, handled: boolean) {
   return admin("handleMessage", async () => {
     must(await serverDb().from("contact_messages").update({ status: z.boolean().parse(handled) ? "handled" : "new" }).eq("id", uuid.parse(id)).select("id"), "message");
@@ -331,56 +183,5 @@ export async function exportSubscribersAction() {
     }
     must(await db.from("audit_logs").insert({ actor_id: user.id, actor: user.email, action: "newsletter.export", detail: `${rows.length} addresses` }).select("id"), "audit export");
     return rows.map((r) => ({ email: r.email, date: r.created_at }));
-  });
-}
-
-/* ------------------------------ Error log ------------------------------ */
-
-export interface LoggedError {
-  id: number;
-  source: LogSource;
-  status: number;
-  code: string;
-  route: string;
-  message: string;
-  reference: string;
-  hits: number;
-  firstSeen: string;
-  lastSeen: string;
-}
-
-const errorFilter = z.object({ kind: z.enum(["all", "failures", "access"]), search, page: z.number().int().min(1).max(1000) });
-
-/** `ready` is false until migration 0003 has been applied to the database. */
-export async function errorLogAction(filter: z.input<typeof errorFilter>) {
-  return admin<{ ready: boolean; rows: LoggedError[]; total: number; pageSize: number }>("errorLog", async () => {
-    const f = errorFilter.parse(filter);
-    let q = serverDb().from("error_log").select("id, source, status, code, route, message, request_id, hits, first_seen, last_seen", { count: "exact" });
-    if (f.kind === "failures") q = q.gte("status", 500);
-    if (f.kind === "access") q = q.in("status", [401, 403, 429]);
-    // Only what a reference, route or code can hold, so the search can't change the query.
-    const term = f.search.replace(/[^\w/ -]/g, "").trim();
-    if (term) q = q.or(`request_id.ilike.%${term}%,route.ilike.%${term}%,code.ilike.%${term}%`);
-    const { data, count, error } = await q.order("last_seen", { ascending: false }).range((f.page - 1) * PAGE, f.page * PAGE - 1);
-    if (error?.code === "PGRST205" || error?.code === "42P01") return { ready: false, rows: [], total: 0, pageSize: PAGE };
-    if (error && error.code !== "PGRST103") throw new Error(`error log: ${error.message}`);
-    return { ready: true, total: count ?? 0, pageSize: PAGE, rows: (data ?? []).map((r) => ({ id: r.id, source: r.source, status: r.status, code: r.code, route: r.route, message: r.message, reference: r.request_id, hits: r.hits, firstSeen: r.first_seen, lastSeen: r.last_seen })) };
-  });
-}
-
-/* ------------------------------ Integrations ------------------------------ */
-
-export interface IntegrationStatus {
-  razorpay: { ready: boolean; webhook: boolean; live: boolean };
-  email: boolean;
-  lastWebhook: string | null;
-}
-
-/** Says what is configured, never the values. */
-export async function integrationsAction() {
-  return admin<IntegrationStatus>("integrations", async () => {
-    const { data, error } = await serverDb().from("payment_events").select("received_at").not("event_id", "like", "refund:%").order("id", { ascending: false }).limit(1);
-    if (error) throw new Error(`webhooks: ${error.message}`);
-    return { razorpay: razorpayStatus(), email: emailReady(), lastWebhook: data[0]?.received_at ?? null };
   });
 }

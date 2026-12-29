@@ -23,16 +23,26 @@ export class AuthError extends UserError {
  * account status always come from the profiles table, never from the token.
  */
 export const getUser = cache(async (): Promise<CurrentUser | null> => {
+  const session = await getSession();
+  return session && readProfile(session);
+});
+
+type Session = { supabase: Awaited<ReturnType<typeof createClient>>; id: string };
+
+/** Who the verified token belongs to. Says nothing yet about their role or whether the account is still active. */
+async function getSession(): Promise<Session | null> {
   if (!isSupabaseConfigured) return null;
   const supabase = await createClient();
   const { data } = await supabase.auth.getClaims();
-  const id = data?.claims.sub;
-  if (!id) return null;
+  return data?.claims.sub ? { supabase, id: data.claims.sub } : null;
+}
+
+async function readProfile({ supabase, id }: Session): Promise<CurrentUser | null> {
   const { data: p, error } = await supabase.from("profiles").select("id, email, full_name, phone, avatar_url, role, account_status, created_at").eq("id", id).maybeSingle();
   if (error) throw serviceError("profile", error.message);
   if (!p || p.account_status !== "active") return null;
   return { id: p.id, email: p.email, fullName: p.full_name, phone: p.phone, avatarUrl: p.avatar_url, role: p.role === "admin" || p.role === "developer" ? p.role : "user", createdAt: p.created_at };
-});
+}
 
 /** For pages: sends visitors to the common sign-in page. */
 export async function requireUserPage(next: string): Promise<CurrentUser> {
@@ -67,23 +77,30 @@ export async function hiddenFor(user: CurrentUser): Promise<ReadonlySet<AdminSec
 /** For server actions and route handlers: throws instead of redirecting. */
 export async function requireUser(): Promise<CurrentUser> {
   const user = await getUser();
-  if (!user) throw new AuthError("Please sign in to continue.");
+  if (!user) throw signedOut();
   return user;
 }
 
-/** With `section`, also refuses administrators while a developer has that section hidden. */
-export async function requireAdmin(section?: AdminSection): Promise<CurrentUser> {
-  const user = await requireUser();
+const signedOut = () => new AuthError("Please sign in to continue.");
+
+/**
+ * With `section`, also refuses administrators while a developer has that section hidden.
+ * The checks don't depend on each other, so they are asked for together; all of them must pass.
+ * `also` is one more check that needs nothing but the id, such as a rate limit.
+ */
+export async function requireAdmin(section?: AdminSection, also?: (id: string) => Promise<void>): Promise<CurrentUser> {
+  const session = await getSession();
+  if (!session) throw signedOut();
+  const [user, hidden, live] = await Promise.all([
+    readProfile(session),
+    section ? readHiddenSections() : ([] as AdminSection[]),
+    // Ask the auth server too, so a session that was revoked stops working at once for admin work.
+    session.supabase.auth.getUser(),
+    also?.(session.id),
+  ]);
+  if (!user) throw signedOut();
   if (!isStaff(user.role)) throw new AuthError("Only an administrator can do this.", 403);
-  if (section && (await hiddenFor(user)).has(section)) throw new AuthError("This section is turned off. Ask your developer to turn it on.", 403);
-  // Ask the auth server too, so a session that was revoked stops working at once for admin work.
-  const { error } = await (await createClient()).auth.getUser();
-  if (error) throw new AuthError("Your session has expired. Please sign in again.");
-  return user;
-}
-
-export async function requireDeveloper(): Promise<CurrentUser> {
-  const user = await requireAdmin();
-  if (user.role !== "developer") throw new AuthError("Only a developer can do this.", 403);
+  if (section && user.role !== "developer" && hidden.includes(section)) throw new AuthError("This section is turned off. Ask your developer to turn it on.", 403);
+  if (live.error) throw new AuthError("Your session has expired. Please sign in again.");
   return user;
 }

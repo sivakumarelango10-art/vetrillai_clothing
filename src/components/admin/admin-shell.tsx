@@ -7,7 +7,7 @@ import { usePathname, useRouter } from "next/navigation";
 import { useEffect, useRef, useState } from "react";
 import { cn } from "@/lib/utils";
 import { signOutAction } from "@/server/actions/auth";
-import { DEVELOPER_SCREEN, sectionOf, type AdminSection } from "@/lib/admin-sections";
+import { DEVELOPER_SCREEN, sectionOf } from "@/lib/admin-sections";
 import { SectionOff, useAccess } from "./access";
 import { AdminButton } from "./admin-ui";
 import { useEditor } from "./cms/editor-store";
@@ -339,14 +339,14 @@ function StatusBanners() {
 
 /**
  * The open screen, or a message in its place while a developer has it turned off. The first render uses the
- * list the server read for this request; screens hold no data of their own, their actions check it again.
+ * list the server read for this request; the server checks it again for everything a screen reads or changes.
  */
 function Screen({ children }: { children: React.ReactNode }) {
   const { can } = useAccess();
   return can(usePathname()) ? children : <SectionOff />;
 }
 
-export function AdminShell({ hidden, children }: { hidden: AdminSection[]; children: React.ReactNode }) {
+export function AdminShell({ children }: { children: React.ReactNode }) {
   const developer = useEditor((s) => s.session.developer);
   const [menu, setMenu] = useState(false);
   const [finding, setFinding] = useState(false);
@@ -355,7 +355,7 @@ export function AdminShell({ hidden, children }: { hidden: AdminSection[]; child
   // Builders use the full width beside the sidebar.
   const wide = /^\/admin\/website\/(homepage|pages\/|header|footer|design|preview)/.test(pathname);
   return (
-    <AdminLive developer={developer} hidden={hidden}>
+    <AdminLive developer={developer}>
     <div className="min-h-dvh lg:grid lg:grid-cols-[248px_minmax(0,1fr)]">
       <a href="#admin-main" className="sr-only focus:not-sr-only focus:fixed focus:top-3 focus:left-3 focus:z-[100] focus:rounded-md focus:bg-[#111] focus:px-4 focus:py-2 focus:text-white">
         Skip to content

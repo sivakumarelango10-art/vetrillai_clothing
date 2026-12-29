@@ -5,18 +5,19 @@ import { toast } from "sonner";
 import { Dialog, DialogDescription, DialogHeader, DialogTitle } from "@/components/ui/dialog";
 import { isStaff } from "@/lib/admin-sections";
 import { formatDate, formatPrice } from "@/lib/format";
-import { customerAction, customersAction, setCustomerStatusAction } from "@/server/actions/admin";
+import { setCustomerStatusAction } from "@/server/actions/admin";
 import type { CustomerRow } from "@/types";
 import { AdminLink } from "../access";
 import { AdminButton, AdminPageHeader, Panel } from "../admin-ui";
-import { AdminDialogContent, EmptyState, FilterSelect, formatDateTime, Notice, Pagination, Pill, ROW_LINK, SearchInput, TableWrap, Th } from "../cms/ui";
-import { attempt, useDebounced, useRemote } from "./live";
+import { AdminDialogContent, EmptyState, FilterSelect, formatDateTime, Loading, Notice, Pagination, Pill, ROW_LINK, SearchInput, TableWrap, Th } from "../cms/ui";
+import { attempt, useDebounced } from "./live";
 import { OrderPill } from "./orders";
+import { useRead } from "./read";
 
 const AccountPill = ({ c }: { c: CustomerRow }) => (isStaff(c.role) ? <Pill tone="solid">{c.role === "developer" ? "Developer" : "Administrator"}</Pill> : c.status === "suspended" ? <Pill tone="danger">Suspended</Pill> : <Pill>Active</Pill>);
 
 function CustomerDialog({ customer: c, onClose, onChanged }: { customer: CustomerRow; onClose: () => void; onChanged: () => Promise<void> }) {
-  const { data, error } = useRemote(c.id, () => customerAction(c.id), ["order"]);
+  const { data, error } = useRead("customer", c.id, ["order"]);
   const [sure, setSure] = useState(false);
   const [busy, setBusy] = useState(false);
   const suspend = c.status === "active";
@@ -45,7 +46,7 @@ function CustomerDialog({ customer: c, onClose, onChanged }: { customer: Custome
           <div><dt className="text-xs text-[#666]">Last sign-in</dt><dd className="mt-1">{c.lastSignInAt ? formatDate(c.lastSignInAt) : "Never"}</dd></div>
         </dl>
         {error && <Notice tone="warning">{error}</Notice>}
-        {!data && !error && <div className="h-40 animate-pulse rounded-lg bg-[#F2F2F2]" />}
+        {!data && !error && <Loading className="h-40" />}
         {data && (
           <>
             {data.cities.length > 0 && <p className="text-sm text-[#666]">Delivers to {data.cities.join("; ")}</p>}
@@ -100,7 +101,7 @@ export function CustomersScreen() {
   const [page, setPage] = useState(1);
   const [openId, setOpenId] = useState<string | null>(null);
   const search = useDebounced(q.trim());
-  const { data, error, loading, reload } = useRemote(JSON.stringify([search, status, sort, page]), () => customersAction({ search, status, sort, page }), ["customer", "order"]);
+  const { data, error, loading, reload } = useRead("customers", { search, status, sort, page }, ["customer", "order"]);
   const open = data?.rows.find((c) => c.id === openId);
   return (
     <>
@@ -115,7 +116,7 @@ export function CustomersScreen() {
         </div>
         <div className="mt-4" aria-busy={loading}>
           {error && <Notice tone="warning">{error}</Notice>}
-          {!data && !error && <div className="h-64 animate-pulse rounded-lg bg-[#F2F2F2]" />}
+          {!data && !error && <Loading className="h-64" />}
           {data && data.rows.length === 0 && <EmptyState title={search || status !== "all" ? "No customers match" : "No customers yet"} />}
           {data && data.rows.length > 0 && (
             <TableWrap minWidth={820}>

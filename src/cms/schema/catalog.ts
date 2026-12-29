@@ -7,7 +7,6 @@ const customBadge = z.object({ text: text(30).default(""), bg: hexColor.default(
 /** XS to XXL, a number, or an own name. At most 10 characters, like in orders. */
 export const SIZE = /^[A-Z0-9][A-Z0-9 ./-]{0,9}$/;
 const size = z.string().regex(SIZE, "A size is up to 10 capital letters or numbers");
-export const CATEGORY_SLUGS = ["three-piece-sets", "co-ord-sets", "maxi-dresses", "kurtis"] as const;
 
 export const productImage = z.object({ src: imageSrc.refine((v) => v !== "", "Image is required"), alt: text(200).default("") });
 

@@ -1,78 +1,27 @@
 "use client";
 
 import { useRouter } from "next/navigation";
-import { createContext, useCallback, useContext, useEffect, useMemo, useRef, useState } from "react";
+import { createContext, useContext, useEffect, useMemo, useState } from "react";
 import { toast } from "sonner";
-import { snapshotAction } from "@/cms/actions";
 import { useRealtime, type LiveEvent } from "@/hooks/use-realtime";
 import { call, showError } from "@/lib/call";
 import type { AdminSection } from "@/lib/admin-sections";
-import { hiddenSectionsAction, setStockAction, stockAction } from "@/server/actions/admin";
+import { setStockAction } from "@/server/actions/admin";
 import type { ActionResult } from "@/types";
 import { AccessContext, accessFor } from "../access";
 import { useEditorStore } from "../cms/editor-store";
+import { forgetMedia } from "../cms/use-media";
+import { forgetReads, readAdmin, useFirstReads, useRead } from "./read";
+import { announce, useTopics } from "./topics";
 
 /* Live store data in the admin: one private channel feeds every screen that is open. */
 
-type Topic = "order" | "inventory" | "customer" | "published" | "draft" | "media" | "inbox" | "sections" | "errors";
-type Listener = { topics: Topic[]; run: () => void };
-
-const listeners = new Set<Listener>();
 /** Runs an admin action; a failure becomes a toast and returns null. */
 export async function attempt<T>(request: Promise<ActionResult<T>>): Promise<{ data: T } | null> {
   const res = await call(request);
   if (res.ok) return { data: res.data };
   showError(res);
   return null;
-}
-
-/** Runs something whenever one of the topics changes. A burst of events (one order touches several rows) becomes one run. */
-export function useTopics(topics: Topic[], run: () => void) {
-  const latest = useRef(run);
-  useEffect(() => {
-    latest.current = run;
-  });
-  const watched = topics.join();
-  useEffect(() => {
-    let timer = 0;
-    const listener: Listener = {
-      topics: watched.split(",") as Topic[],
-      run: () => {
-        window.clearTimeout(timer);
-        timer = window.setTimeout(() => latest.current(), 250);
-      },
-    };
-    listeners.add(listener);
-    return () => {
-      window.clearTimeout(timer);
-      listeners.delete(listener);
-    };
-  }, [watched]);
-}
-
-/** Loads data for `key`, and again whenever one of the topics changes. Late answers for an old key are dropped. */
-export function useRemote<T>(key: string, load: () => Promise<ActionResult<T>>, topics: Topic[] = []) {
-  const [state, setState] = useState<{ key: string | null; data: T | null; error: string; at: number }>({ key: null, data: null, error: "", at: 0 });
-  const latest = useRef({ load, seq: 0, run: Promise.resolve() });
-  useEffect(() => {
-    latest.current.load = load;
-  });
-  const reload = useCallback(() => {
-    const seq = ++latest.current.seq;
-    const run = async (): Promise<void> => {
-      const res = await call(latest.current.load());
-      // Overtaken by a newer request: done when that one is, so the caller never goes on with old data.
-      if (seq !== latest.current.seq) return latest.current.run;
-      setState((s) => (res.ok ? { key, data: res.data, error: "", at: Date.now() } : { ...s, key, error: res.error }));
-    };
-    return (latest.current.run = run());
-  }, [key]);
-  useEffect(() => {
-    void reload();
-  }, [reload]);
-  useTopics(topics, () => void reload());
-  /** `at`: when the data arrived. */
-  return { data: state.data, error: state.error, at: state.at, loading: state.key !== key, reload };
 }
 
 /** A value that settles after typing stops. */
@@ -98,22 +47,32 @@ interface Stock {
 const StockContext = createContext<Stock>({ stock: {}, error: "", at: 0, refresh: async () => {}, setStock: async () => "failed" });
 export const useStock = () => useContext(StockContext);
 
-export function AdminLive({ developer, hidden: initial, children }: { developer: boolean; hidden: AdminSection[]; children: React.ReactNode }) {
+export function AdminLive({ developer, children }: { developer: boolean; children: React.ReactNode }) {
   const router = useRouter();
-  const sections = useRemote("sections", hiddenSectionsAction, ["sections"]);
+  const first = useFirstReads();
+  const sections = useRead("sections", null, ["sections"]);
   const { reload: reloadSections } = sections;
-  const names = (sections.data ?? initial).toSorted().join();
+  const names = (sections.data ?? first.sections).toSorted().join();
   const access = useMemo(() => accessFor(developer, new Set(names ? (names.split(",") as AdminSection[]) : []), reloadSections), [developer, names, reloadSections]);
 
-  const { data, error, at, reload } = useRemote("stock", stockAction, ["inventory", "published"]);
+  const { data, error, at, reload } = useRead("stock", null, ["inventory", "published"]);
   const stock = data ?? {};
+
+  // Leaving the admin panel, also by signing out: nothing of it stays in memory.
+  useEffect(
+    () => () => {
+      forgetReads();
+      forgetMedia();
+    },
+    [],
+  );
 
   // What somebody else (or this person on another device) saved or published appears here too, unless there are unsaved edits.
   const editor = useEditorStore();
   const syncEditor = async () => {
     const before = editor.getState();
     if (before.saving || before.publishing) return;
-    const res = await call(snapshotAction());
+    const res = await readAdmin("snapshot", null);
     const now = editor.getState();
     if (!res.ok || now.saving || now.publishing || now.snapshot !== before.snapshot) return;
     const { draftMeta, publishedMeta } = now.snapshot;
@@ -126,13 +85,13 @@ export function AdminLive({ developer, hidden: initial, children }: { developer:
   useTopics(["draft", "published"], () => void syncEditor());
 
   const onEvent = (e: LiveEvent) => {
-    for (const l of listeners) if (l.topics.includes(e.event as Topic)) l.run();
+    announce(e.event);
     if (e.event === "order" && e.payload.created === true && access.can("/admin/orders")) {
       const id = String(e.payload.id);
       toast(`New order ${String(e.payload.number)}`, { id: `new-${id}`, action: { label: "Open", onClick: () => router.push(`/admin/orders?open=${id}`) } });
     }
   };
-  useRealtime("admin", onEvent, () => listeners.forEach((l) => l.run()));
+  useRealtime("admin", onEvent, () => announce());
 
   const setStock: Stock["setStock"] = async (id, quantity, known) => {
     const res = await attempt(setStockAction(id, quantity, known.current));

@@ -26,10 +26,6 @@ export async function getRelatedProducts(product: Product, limit = 8) {
   return relatedProducts((await getContent()).catalog, product, limit);
 }
 
-export async function getCategories() {
-  return (await getContent()).catalog.categories;
-}
-
 export async function getCollections() {
   return (await getContent()).catalog.collections;
 }

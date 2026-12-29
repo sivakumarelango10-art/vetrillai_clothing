@@ -37,7 +37,7 @@ src/
     (store)/     storefront, checkout and account/*
     (auth)/      login (customers and administrators), register, forgot-password, reset-password
     admin/       (panel): dashboard, orders, customers, inventory, reviews, messages, website, settings
-    api/         cms/media (uploads), media, preview (Draft Mode), webhooks/razorpay
+    api/         admin/<name> (what the admin screens read), cms/media (uploads), media, preview (Draft Mode), webhooks/razorpay
     auth/callback   Google sign-in and email links
   cms/           schema (Zod), validation, repository (files | Supabase), editor actions, theme
   components/    ui (shadcn) · layout · home · product · shop · cart · checkout · account · admin · shared
@@ -91,6 +91,17 @@ Every status and its wording is defined once, in `src/lib/errors.ts`. API routes
 output and to `error_log`, cleaned of personal data and secrets, one row per problem per day, kept for 30 days.
 Administrators see them at `/admin/settings/errors`. Without migration 0003 they appear in the server output only.
 
+## Admin data
+
+Everything the admin screens read comes from `POST /api/admin/<name>`; the list is `src/server/admin-reads.ts`, and
+screens use it with `useRead()` (`src/components/admin/store/read.ts`). Reads are no server actions, because the browser
+runs those one after another. Changes stay server actions. Both go through `adminGate()` (`src/server/admin-gate.ts`),
+which checks session, role, hidden section and rate limit. A screen shows its last data at once and refreshes it in the
+background; leaving the admin panel clears it.
+
+Server actions keep their names between deployments, so a page that is still open keeps working: `next.config.ts` derives
+Next.js' key for them from `SUPABASE_SECRET_KEY`. Set `NEXT_SERVER_ACTIONS_ENCRYPTION_KEY` to use a key of your own.
+
 ## Website editor
 
 Changes stay in one draft until **Save draft** and then **Publish**. Visitors only get the published version.
@@ -113,7 +124,8 @@ A second payment for the same order is recorded in `audit_logs`; refund it in Ra
 
 ## Tests
 
-`tests/db` and `tests/e2e` write test data, so they refuse to run against anything but a local Supabase.
+`tests/db` and `tests/e2e` write test data, so they refuse to run against anything but a local Supabase. The browser
+tests also refuse a build that was made with other settings.
 
 ```bash
 npx supabase start          # needs Docker; prints the local URL and keys
@@ -169,7 +181,7 @@ Database first, website second: with `SUPABASE_SECRET_KEY` set but the tables mi
 
 1. Back up: Supabase → Database → Backups.
 2. Run `supabase/migrations/0001_cms.sql`, `0002_commerce.sql`, `0003_error_log.sql`, `0004_order_indexes.sql`, `0005_developer_role.sql`, `0006_own_sizes.sql` and `0007_live_updates.sql` in order, in the Supabase SQL editor
-   (or `npx prisma db execute --file supabase/migrations/0002_commerce.sql --url "<DIRECT_URL>"`).
+   (or `psql "<DIRECT_URL>" -f supabase/migrations/0002_commerce.sql`).
 3. `npm run db:seed` publishes the original content if the database has none.
 4. Vercel → Settings → Environment Variables: set the names from `.env.example` for Production. For Preview use
    a separate Supabase project and Razorpay **test** keys. `DATABASE_URL` and `DIRECT_URL` aren't needed there.

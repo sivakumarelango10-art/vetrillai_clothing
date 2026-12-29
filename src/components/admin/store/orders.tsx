@@ -9,12 +9,13 @@ import { Dialog, DialogDescription, DialogHeader, DialogTitle } from "@/componen
 import { downloadCsv } from "@/lib/csv";
 import { formatDate, formatPrice, storeDay } from "@/lib/format";
 import { METHOD_LABEL, NEXT_STATUS, PAYMENT_LABEL, STATUS_LABEL, orderLabel } from "@/lib/order-status";
-import { exportOrdersAction, orderAction, ordersAction, refundOrderAction, setOrderStatusAction } from "@/server/actions/admin";
+import { exportOrdersAction, refundOrderAction, setOrderStatusAction } from "@/server/actions/admin";
 import type { Order, OrderStatus, OrderSummary, PaymentStatus } from "@/types";
 import { AdminButton, AdminPageHeader, Panel } from "../admin-ui";
 import { AdminSwitch, ainput, alabel } from "../cms/fields";
-import { AdminDialogContent, EmptyState, FilterSelect, formatDateTime, Notice, Pagination, Pill, ROW_LINK, SearchInput, TableWrap, Th } from "../cms/ui";
-import { attempt, useDebounced, useRemote } from "./live";
+import { AdminDialogContent, EmptyState, FilterSelect, formatDateTime, Loading, Notice, Pagination, Pill, ROW_LINK, SearchInput, TableWrap, Th } from "../cms/ui";
+import { attempt, useDebounced } from "./live";
+import { useRead } from "./read";
 
 const STATUSES = Object.keys(STATUS_LABEL) as OrderStatus[];
 const PAYMENTS = Object.keys(PAYMENT_LABEL) as PaymentStatus[];
@@ -189,7 +190,7 @@ function OrderBody({ order, reload }: { order: Order; reload: () => Promise<void
 }
 
 export function OrderDialog({ id, onClose }: { id: string; onClose: () => void }) {
-  const { data: order, error, reload } = useRemote(id, () => orderAction(id), ["order"]);
+  const { data: order, error, reload } = useRead("order", id, ["order"]);
   return (
     <Dialog open onOpenChange={(o) => !o && onClose()}>
       <AdminDialogContent className="print-slip max-h-[90dvh] overflow-y-auto sm:max-w-xl">
@@ -198,7 +199,7 @@ export function OrderDialog({ id, onClose }: { id: string; onClose: () => void }
           <DialogDescription className="text-sm text-[#666]">{order ? `Placed ${formatDateTime(order.date)}` : "Loading…"}</DialogDescription>
         </DialogHeader>
         {error && <Notice tone="warning">{error}</Notice>}
-        {!order && !error && <div className="h-64 animate-pulse rounded-lg bg-[#F2F2F2]" />}
+        {!order && !error && <Loading className="h-64" />}
         {order && <OrderBody order={order} reload={reload} />}
       </AdminDialogContent>
     </Dialog>
@@ -216,7 +217,7 @@ export function OrdersScreen() {
   const [exporting, setExporting] = useState(false);
   const search = useDebounced(q.trim());
   const filter = { search, status, payment };
-  const { data, error, loading } = useRemote(JSON.stringify([filter, page]), () => ordersAction({ ...filter, page }), ["order"]);
+  const { data, error, loading } = useRead("orders", { ...filter, page }, ["order"]);
   const open = (id: string | null) => router.replace(id ? `${pathname}?open=${id}` : pathname, { scroll: false });
   const exportCsv = async () => {
     setExporting(true);
@@ -245,7 +246,7 @@ export function OrdersScreen() {
         </div>
         <div className="mt-4" aria-busy={loading}>
           {error && <Notice tone="warning">{error}</Notice>}
-          {!data && !error && <div className="h-64 animate-pulse rounded-lg bg-[#F2F2F2]" />}
+          {!data && !error && <Loading className="h-64" />}
           {data && data.rows.length === 0 && <EmptyState title={search || status !== "all" || payment !== "all" ? "No orders match" : "No orders yet"} />}
           {data && data.rows.length > 0 && (
             <TableWrap minWidth={820}>

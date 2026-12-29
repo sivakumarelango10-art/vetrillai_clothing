@@ -1,7 +1,18 @@
+import { readFileSync, readdirSync } from "node:fs";
+import { join } from "node:path";
 import { BUYER, DEVELOPER, OTHER, OWNER, PASSWORD, PRODUCT, service, sql } from "./helpers";
+
+/** The address of the database is fixed when the site is built, so the settings alone don't prove that the tests stay local. */
+function mustBeLocalBuild() {
+  const files = readdirSync(".next/static", { recursive: true, encoding: "utf8" }).filter((f) => f.endsWith(".js"));
+  if (!files.some((f) => readFileSync(join(".next/static", f), "utf8").includes(process.env.NEXT_PUBLIC_SUPABASE_URL!))) {
+    throw new Error("This build isn't connected to the local Supabase. Build it with the settings of .env.e2e first (see the README).");
+  }
+}
 
 /** Clean accounts, orders and limits. playwright.config.ts already refused anything but a local database. */
 export default async function setup() {
+  mustBeLocalBuild();
   await sql("truncate private.rate_limits");
   // A run that was stopped halfway may have left the test product renamed.
   await sql("update public.cms_documents set content = jsonb_set(content, '{catalog,products,0,name}', to_jsonb($2::text)) where content #>> '{catalog,products,0,id}' = $1", [PRODUCT.id, PRODUCT.name]);

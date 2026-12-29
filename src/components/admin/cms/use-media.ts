@@ -2,10 +2,11 @@
 
 import { useCallback, useEffect, useRef, useState, useSyncExternalStore } from "react";
 import { toast } from "sonner";
-import { dropUploadsAction, listMediaAction } from "@/cms/actions";
+import { dropUploadsAction } from "@/cms/actions";
 import { call } from "@/lib/call";
 import { errorInfo, type ApiErrorBody } from "@/lib/errors";
 import type { MediaAsset, MediaCategory } from "@/cms/repository/types";
+import { readAdmin } from "../store/read";
 import { useEditorStore } from "./editor-store";
 
 /* Uploads, and a small cache of the file list for the Media screen. */
@@ -30,12 +31,19 @@ const update = () => {
 export async function refreshMedia() {
   loading = true;
   update();
-  const res = await call(listMediaAction());
+  const res = await readAdmin("media", null);
   loading = false;
   if (res.ok) {
     assets = res.data;
     error = null;
   } else error = res.error;
+  update();
+}
+
+/** On leaving the admin panel, so the next person on this device finds nothing. */
+export function forgetMedia() {
+  assets = null;
+  error = null;
   update();
 }
 

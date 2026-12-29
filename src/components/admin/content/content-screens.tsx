@@ -6,9 +6,8 @@ import { newId } from "@/cms/schema";
 import { AdminPageHeader, Panel } from "../admin-ui";
 import { useContentSlice } from "../cms/editor-store";
 import { FieldList } from "../cms/fields";
-import { FilterSelect, Notice, Pill, formatDateTime } from "../cms/ui";
-import { useRemote } from "../store/live";
-import { integrationsAction } from "@/server/actions/admin";
+import { FilterSelect, Loading, Notice, Pill, formatDateTime } from "../cms/ui";
+import { useRead } from "../store/read";
 import { BoundFields, SettingsScreen } from "./settings-form";
 
 const TESTIMONIALS: Field[] = [
@@ -195,9 +194,9 @@ export const ShippingSettings = () => (
 );
 
 function PaymentStatus() {
-  const { data, error } = useRemote("integrations", integrationsAction);
+  const { data, error } = useRead("integrations", null);
   if (error) return <Notice tone="warning">{error}</Notice>;
-  if (!data) return <div className="h-20 animate-pulse rounded-xl bg-white" />;
+  if (!data) return <Loading className="h-20 bg-white" />;
   const { razorpay, email, lastWebhook } = data;
   const rows: [string, boolean, string][] = [
     ["Razorpay", razorpay.ready, razorpay.ready ? (razorpay.live ? "Connected, taking real payments" : "Connected in test mode. No real money moves.") : "Not set up. Customers can't pay online until RAZORPAY_KEY_ID and RAZORPAY_KEY_SECRET are set on the server."],

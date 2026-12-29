@@ -1,16 +1,15 @@
 "use client";
 
 import { RotateCcw } from "lucide-react";
-import { useCallback, useEffect, useState } from "react";
+import { useEffect, useRef, useState } from "react";
 import { toast } from "sonner";
-import { listAuditAction, listVersionsAction, restoreVersionAction } from "@/cms/actions";
+import { restoreVersionAction } from "@/cms/actions";
 import { call, showError } from "@/lib/call";
-import type { AuditEntry } from "@/cms/repository/types";
 import type { VersionSummary } from "@/cms/schema";
 import { AdminButton, AdminPageHeader, Panel } from "../admin-ui";
 import { useEditor } from "../cms/editor-store";
-import { ConfirmDialog, EmptyState, Notice, Pill, formatDateTime } from "../cms/ui";
-import { useTopics } from "../store/live";
+import { ConfirmDialog, EmptyState, Loading, Notice, Pill, formatDateTime } from "../cms/ui";
+import { useRead } from "../store/read";
 
 const ACTIONS: Record<string, string> = {
   "auth.login": "Signed in",
@@ -31,27 +30,19 @@ const ACTIONS: Record<string, string> = {
 export function VersionHistory() {
   const dirty = useEditor((s) => s.dirty);
   const revision = useEditor((s) => s.snapshot.draftMeta.revision);
-  const publishedAt = useEditor((s) => s.snapshot.publishedMeta?.updatedAt);
   const apply = useEditor((s) => s.applySnapshot);
-  const [versions, setVersions] = useState<VersionSummary[] | null>(null);
-  const [audit, setAudit] = useState<AuditEntry[] | null>(null);
-  const [error, setError] = useState("");
+  const { data, error, reload } = useRead("history", null, ["draft", "published"]);
+  const { versions, audit } = data ?? {};
+  // Publishing from this very screen shows up even while live updates are not connected.
+  const publishedAt = useEditor((s) => s.snapshot.publishedMeta?.updatedAt);
+  const shown = useRef(publishedAt);
+  useEffect(() => {
+    if (shown.current === publishedAt) return;
+    shown.current = publishedAt;
+    void reload();
+  }, [publishedAt, reload]);
   const [target, setTarget] = useState<{ version: VersionSummary; publish: boolean } | null>(null);
   const [busy, setBusy] = useState(false);
-
-  const load = useCallback(async () => {
-    const [v, a] = await Promise.all([call(listVersionsAction()), call(listAuditAction())]);
-    if (v.ok) setVersions(v.data);
-    else setError(v.error);
-    if (a.ok) setAudit(a.data);
-    else setError(a.error);
-  }, []);
-  // Reload after every publish, so the list includes the version just created.
-  useEffect(() => {
-    // eslint-disable-next-line react-hooks/set-state-in-effect -- state is set after the request resolves
-    void load();
-  }, [load, publishedAt]);
-  useTopics(["draft", "published"], () => void load());
 
   const restore = async () => {
     if (!target) return;
@@ -62,7 +53,7 @@ export function VersionHistory() {
     if (!res.ok) return showError(res);
     apply(res.data);
     toast.success(target.publish ? "Version restored and live" : "Version loaded into the draft");
-    void load();
+    void reload();
   };
 
   return (
@@ -70,7 +61,7 @@ export function VersionHistory() {
       <AdminPageHeader title="Version history" description="Every time you publish, the whole site is kept here. Load an old version into the draft to look at it first, or put it live directly." />
       {error && <Notice tone="warning">{error}</Notice>}
       <Panel title="Published versions">
-        {versions === null && !error && <div className="h-40 animate-pulse rounded-lg bg-[#F2F2F2]" />}
+        {!versions && !error && <Loading className="h-40" />}
         {versions?.length === 0 && <EmptyState title="Nothing published yet">Your first version appears here after you press Publish.</EmptyState>}
         <ul className="divide-y divide-[#EAEAEA]">
           {versions?.map((v, i) => (
@@ -98,7 +89,7 @@ export function VersionHistory() {
         </ul>
       </Panel>
         <Panel title="Activity log" className="mt-6">
-          {audit === null && <div className="h-24 animate-pulse rounded-lg bg-[#F2F2F2]" />}
+          {!audit && !error && <Loading className="h-24" />}
           {audit?.length === 0 && <p className="text-sm text-[#666]">No activity yet.</p>}
           <ul tabIndex={0} aria-label="Activity log" className="max-h-96 divide-y divide-[#EAEAEA] overflow-y-auto text-sm">
             {audit?.map((a) => (

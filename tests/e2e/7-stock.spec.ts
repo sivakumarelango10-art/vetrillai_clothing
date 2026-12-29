@@ -216,20 +216,22 @@ test("the product editor shows the same sizes and removes one", async ({ page })
   await expect.poll(async () => "L" in (await live()), { timeout: 20_000 }).toBe(false);
 });
 
-test("the product list shows the sizes added up, and never an older number while it loads", async ({ page }) => {
+test("the product list shows the sizes added up, and never an older number while it is read again", async ({ page }) => {
   const sizes = Object.keys(await live());
   await sql("update product_inventory set quantity = 20 where product_id = $1 and id <> product_id", [ID]);
   await signIn(page, OWNER);
   // Hold the answers of the server, as on a slow connection.
   let release = () => {};
   const held = new Promise<void>((done) => (release = done));
-  await page.route("**/admin/products", async (route) => {
-    if (route.request().method() === "POST") await held;
+  await page.route("**/api/admin/stock", async (route) => {
+    await held;
     await route.continue();
   });
   await page.goto("/admin/products");
   const cell = page.getByRole("row", { name: new RegExp(name) }).locator('td[data-label="Stock"]');
-  await expect(cell).toHaveText("Loading");
-  release();
+  // The live numbers come with the page, so they are there before any further answer.
   await expect(cell).toHaveText(String(20 * sizes.length));
+  await sql("update product_inventory set quantity = 21 where product_id = $1 and id <> product_id", [ID]);
+  release();
+  await expect(cell).toHaveText(String(21 * sizes.length));
 });

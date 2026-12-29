@@ -3,11 +3,12 @@
 import { RefreshCw } from "lucide-react";
 import { useState } from "react";
 import { errorInfo } from "@/lib/errors";
-import { errorLogAction, type LoggedError } from "@/server/actions/admin";
+import type { LoggedError } from "@/server/admin-reads";
 import { AdminButton, AdminPageHeader, Panel } from "../admin-ui";
 import { Segmented } from "../cms/fields";
-import { EmptyState, Notice, Pagination, Pill, SearchInput, formatDateTime } from "../cms/ui";
-import { useDebounced, useRemote } from "./live";
+import { EmptyState, Loading, Notice, Pagination, Pill, SearchInput, formatDateTime } from "../cms/ui";
+import { useDebounced } from "./live";
+import { useRead } from "./read";
 
 const SOURCES: Record<LoggedError["source"], string> = { page: "Page", api: "API", action: "Form or button", auth: "Sign-in", payment: "Payment", email: "Email", cms: "Website editor" };
 type Kind = "all" | "failures" | "access";
@@ -17,7 +18,7 @@ export function ErrorLogScreen() {
   const [search, setSearch] = useState("");
   const [page, setPage] = useState(1);
   const term = useDebounced(search);
-  const { data, error, loading, reload } = useRemote(`${kind}:${term}:${page}`, () => errorLogAction({ kind, search: term, page }), ["errors"]);
+  const { data, error, loading, reload } = useRead("errors", { kind, search: term, page }, ["errors"]);
   return (
     <>
       <AdminPageHeader
@@ -36,7 +37,7 @@ export function ErrorLogScreen() {
         </div>
         <div className="mt-4" aria-busy={loading}>
           {error && <Notice tone="warning">{error}</Notice>}
-          {!data && !error && <div className="h-40 animate-pulse rounded-lg bg-[#F2F2F2]" />}
+          {!data && !error && <Loading className="h-40" />}
           {data && !data.ready && <Notice tone="warning">The error log isn&apos;t set up in the database yet. Apply supabase/migrations/0003_error_log.sql to turn it on. Until then, errors appear only in the server logs of your host.</Notice>}
           {data?.ready && data.rows.length === 0 && <EmptyState title={term || kind !== "all" ? "Nothing matches" : "No errors recorded"}>{term || kind !== "all" ? "Try another reference or show all entries." : "When something fails for a visitor, it appears here with the reference they saw."}</EmptyState>}
           <ul className="divide-y divide-[#EAEAEA]">

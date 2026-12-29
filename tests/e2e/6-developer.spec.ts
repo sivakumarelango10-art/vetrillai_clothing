@@ -73,7 +73,7 @@ test("the developer's switches change an open admin panel at once, without a rel
   // Quick clicks: the switch never falls back to its old position in between, so each click does what it shows.
   const orders = dev.getByRole("switch", { name: "Show Orders to administrators" });
   // Slow answers, so that the live event asks again while the first request is still on its way.
-  await dev.route("**/admin/developer", async (route) => {
+  await dev.route(/\/admin\/(developer|sections)$/, async (route) => {
     if (route.request().method() === "POST") await new Promise((r) => setTimeout(r, 700));
     await route.continue();
   });
@@ -114,11 +114,18 @@ test("an administrator can't use or change what is hidden by calling the server 
   await admin.goto("/admin/orders");
   await expect(admin.getByRole("button", { name: "Export CSV" })).toBeVisible();
   await admin.waitForTimeout(800);
-  const orders = calls.filter((c) => c.body.includes("payment"));
-  expect(orders.length).toBeGreaterThan(0);
-  expect(await replay(orders[0])).toContain('"ok":true');
+  // Reading the orders, and exporting them.
+  const read = () => admin.request.post("/api/admin/orders", { data: { status: "all", payment: "all", page: 1 } });
+  expect((await read()).status()).toBe(200);
+  await admin.getByRole("button", { name: "Export CSV" }).click();
+  await expect.poll(() => calls.some((c) => c.body.includes("payment"))).toBe(true);
+  const exported = calls.find((c) => c.body.includes("payment"))!;
+  expect(await replay(exported)).toContain('"ok":true');
   await hideOnly([...website, "orders"]);
-  const refused = await replay(orders[0]);
+  const refusedRead = await read();
+  expect(refusedRead.status()).toBe(403);
+  expect(await refusedRead.text()).toContain("This section is turned off");
+  const refused = await replay(exported);
   expect(refused).not.toContain('"ok":true');
   expect(refused).toContain("This section is turned off");
 

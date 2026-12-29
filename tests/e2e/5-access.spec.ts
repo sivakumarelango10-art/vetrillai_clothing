@@ -1,5 +1,5 @@
 import { expect, test, type APIResponse, type Page } from "@playwright/test";
-import { BUYER, OWNER, direct, formReady, signIn, sql } from "./helpers";
+import { BUYER, OWNER, PRODUCT, direct, formReady, signIn, sql } from "./helpers";
 
 const ADMIN_URLS = ["/admin", "/admin/orders", "/admin/customers", "/admin/analytics", "/admin/settings/errors", "/admin/website/media", "/admin/does-not-exist", "/admin/export.png", "/api/preview?path=/"];
 /** Words that only the admin panel holds. */
@@ -58,26 +58,37 @@ test("no page of the store mentions the admin panel to a customer or visitor", a
   await look(["/", "/account", "/account/settings", "/cart"]);
 });
 
-/** Records the admin's own server action calls and sends them again as somebody else. */
-test("admin actions replayed by a customer or a visitor are refused", async ({ browser }) => {
+/** Records the admin's own requests (what the screens read, and the actions) and sends them again as somebody else. */
+test("admin requests replayed by a customer or a visitor are refused", async ({ browser }) => {
   const admin = await (await browser.newContext()).newPage();
   const calls: { url: string; action: string; type: string; body: string }[] = [];
   admin.on("request", (r) => {
     const action = r.headers()["next-action"];
-    if (action) calls.push({ url: r.url(), action, type: r.headers()["content-type"] ?? "", body: r.postData() ?? "" });
+    if (action || r.url().includes("/api/admin/")) calls.push({ url: r.url(), action: action ?? "", type: r.headers()["content-type"] ?? "", body: r.postData() ?? "" });
   });
   await signIn(admin, OWNER);
   for (const path of ["/admin", "/admin/orders", "/admin/customers", "/admin/settings/errors", "/admin/website/media", "/admin/website/versions"]) {
     await admin.goto(path);
     await admin.waitForTimeout(1200);
   }
-  const unique = [...new Map(calls.filter((c) => c.url.includes("/admin")).map((c) => [c.action, c])).values()];
-  expect(unique.length).toBeGreaterThan(5);
+  await admin.goto(`/admin/products/${PRODUCT.id}`);
+  await admin.getByLabel("Name", { exact: true }).fill(`${PRODUCT.name} `);
+  await admin.getByRole("button", { name: "Save draft" }).click();
+  await expect(admin.getByText("Draft saved", { exact: true })).toBeVisible();
+  const reads = [...new Map(calls.filter((c) => !c.action).map((c) => [c.url, c])).values()];
+  const unique = [...new Map(calls.filter((c) => c.action && c.url.includes("/admin")).map((c) => [c.action, c])).values()];
+  expect(reads.map((c) => c.url.split("/").pop()).sort()).toEqual(["customers", "dashboard", "errors", "history", "media", "orders", "sections", "stock"]);
+  expect(unique.length).toBeGreaterThan(0);
 
   const customer = await (await browser.newContext()).newPage();
   await signIn(customer, BUYER);
   const visitor = await (await browser.newContext()).newPage();
   for (const [who, page] of [["customer", customer], ["visitor", visitor]] as [string, Page][]) {
+    for (const c of reads) {
+      const res = await page.request.post(c.url, { headers: { "content-type": c.type }, data: c.body });
+      expect(res.status(), `${who} ${c.url}`).toBe(who === "customer" ? 403 : 401);
+      expect(Object.keys(await res.json()), `${who} ${c.url}`).toEqual(["success", "error"]);
+    }
     for (const c of unique) {
       // Through the admin address the proxy stops it; through a public page the action itself must.
       for (const url of [c.url, "/"]) {

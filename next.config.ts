@@ -1,5 +1,16 @@
+import { hkdfSync } from "node:crypto";
 import type { NextConfig } from "next";
 import SIZES from "./src/lib/image-sizes.json";
+
+/*
+ * Next.js names server actions after this key and makes up a new one for a build, so after a deployment every
+ * page that was still open called actions that no longer existed ("Failed to find Server Action"). Deriving it from
+ * a secret this server already has keeps the names the same. It can still be set by hand.
+ */
+const secret = process.env.SUPABASE_SECRET_KEY || process.env.SUPABASE_SERVICE_ROLE_KEY;
+if (!process.env.NEXT_SERVER_ACTIONS_ENCRYPTION_KEY && secret) {
+  process.env.NEXT_SERVER_ACTIONS_ENCRYPTION_KEY = Buffer.from(hkdfSync("sha256", secret, "", "next-server-actions", 32)).toString("base64");
+}
 
 const nextConfig: NextConfig = {
   cacheComponents: true,
