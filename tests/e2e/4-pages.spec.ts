@@ -68,3 +68,21 @@ test("an order fits the screen, for the customer and in the admin panel", async 
     }
   }
 });
+
+test("the sitemap lists only pages that open and may be found, and robots.txt points to it", async ({ page, request }) => {
+  test.setTimeout(90_000);
+  const robots = await request.get("/robots.txt");
+  expect(robots.status()).toBe(200);
+  expect(await robots.text()).toMatch(/Sitemap: https?:\/\/\S+\/sitemap\.xml/);
+  const res = await request.get("/sitemap.xml");
+  expect(res.headers()["content-type"]).toContain("xml");
+  const paths = [...(await res.text()).matchAll(/<loc>([^<]+)<\/loc>/g)].map((m) => new URL(m[1]).pathname);
+  expect(paths.filter((p) => p.startsWith("/product/")).length).toBeGreaterThan(5);
+  for (const path of paths) {
+    const answer = await page.goto(path, { waitUntil: "domcontentloaded" });
+    expect(answer!.status(), path).toBe(200);
+    expect(new URL(page.url()).pathname, path).toBe(path);
+    await expect(page.locator('meta[name="robots"][content*="noindex"]'), path).toHaveCount(0);
+    expect(new URL((await page.locator('link[rel="canonical"]').first().getAttribute("href"))!).pathname, path).toBe(path);
+  }
+});

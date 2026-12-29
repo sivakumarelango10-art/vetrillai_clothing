@@ -152,7 +152,8 @@ test("the checkout, the contact links and the Instagram button on a phone", asyn
   const instagram = page.getByRole("link", { name: "Vetrillai on Instagram" }).last();
   await page.goto(`/product/${PRODUCT.slug}`);
   await expect(instagram).toHaveAttribute("href", INSTAGRAM);
-  // It makes room for the buy bar.
+  // It makes room for the buy bar, which also appears when a jump skips the buttons of the page. The page has to be complete first.
+  await page.waitForTimeout(1500);
   await page.evaluate(() => window.scrollTo(0, 1800));
   const bar = page.locator("[data-bottom-bar]");
   await expect(bar).toBeVisible();

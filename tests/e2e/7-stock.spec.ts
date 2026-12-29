@@ -274,15 +274,15 @@ test("a product hides from the store when its last size is sold, and one restock
   await set(1);
   await page.goto("/shop");
   await expect(links.first()).toBeVisible();
+  const sitemap = async () => (await page.request.get("/sitemap.xml")).text();
+  await expect.poll(sitemap).toContain(`/product/${slug}<`);
   await set(0);
-  for (const path of ["/", "/shop", `/shop?q=${encodeURIComponent(name)}`, "/sitemap.xml"]) {
-    const res = await page.goto(path);
-    if (path.endsWith(".xml")) expect(await res!.text()).not.toContain(slug);
-    else {
-      await expect(page.locator("main")).toBeVisible();
-      await expect(links).toHaveCount(0);
-    }
+  for (const path of ["/", "/shop", `/shop?q=${encodeURIComponent(name)}`]) {
+    await page.goto(path);
+    await expect(page.locator("main")).toBeVisible();
+    await expect(links).toHaveCount(0);
   }
+  expect(await sitemap()).not.toContain(`/product/${slug}<`);
   // An old link says so, offers the waitlist and has nothing to buy.
   await page.goto(`/product/${slug}`);
   await expect(page.getByRole("heading", { level: 1, name })).toBeVisible();

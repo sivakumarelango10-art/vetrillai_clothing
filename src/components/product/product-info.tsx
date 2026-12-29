@@ -125,10 +125,14 @@ export function ProductInfo({ product }: { product: Product }) {
     let pastCta = false;
     let nearFooter = false;
     const sync = () => setStickyVisible(pastCta && !nearFooter);
-    const io = new IntersectionObserver(([e]) => {
-      pastCta = !e.isIntersecting && e.boundingClientRect.top < 0;
-      sync();
-    });
+    // The area reaches far below the screen, so only "above the screen" counts as outside. A jump past the buttons is noticed too.
+    const io = new IntersectionObserver(
+      ([e]) => {
+        pastCta = !e.isIntersecting;
+        sync();
+      },
+      { rootMargin: "0px 0px 100000px 0px" },
+    );
     const fo = new IntersectionObserver(([e]) => {
       nearFooter = e.isIntersecting;
       sync();
