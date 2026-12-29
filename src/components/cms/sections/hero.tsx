@@ -139,7 +139,6 @@ export function HeroSection({ section }: { section: Section<"hero"> }) {
   const [i, setI] = useSlides(s.slides.length, s.autoplaySeconds);
   const { scrollYProgress } = useScroll({ target: ref, offset: ["start start", "end start"] });
   const yMain = useTransform(scrollYProgress, [0, 1], ["0%", "18%"]);
-  const ySmall = useTransform(scrollYProgress, [0, 1], ["0%", "-40%"]);
   const yText = useTransform(scrollYProgress, [0, 1], ["0%", "35%"]);
   const fadeOut = useTransform(scrollYProgress, [0, 0.7], [1, 0]);
   const slide = s.slides[i];
@@ -222,17 +221,6 @@ export function HeroSection({ section }: { section: Section<"hero"> }) {
               {/* The picture is there from the first paint; a curtain in the page colour slides off it. */}
               {s.animation === "reveal" && <div aria-hidden className="curtain absolute -inset-px bg-ivory" style={{ background: section.style.background || undefined }} />}
             </div>
-
-            {s.detailImage && (
-              <motion.div
-                style={reduce ? undefined : { y: ySmall }}
-                className="absolute -bottom-10 -left-4 hidden w-[38%] border-[6px] border-ivory shadow-[0_30px_60px_-25px_rgba(22,21,19,0.45)] sm:block lg:-left-24"
-              >
-                <div className="rise-in relative aspect-[3/4] overflow-hidden" style={delay(0.6)}>
-                  <Image src={s.detailImage} alt="" fill sizes="240px" className="animate-ken-burns object-cover" />
-                </div>
-              </motion.div>
-            )}
 
             {s.showSeal && (
               <div className="rise-in absolute -top-8 -right-2 sm:-right-8" style={delay(0.8)}>

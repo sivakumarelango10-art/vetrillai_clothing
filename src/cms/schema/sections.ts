@@ -62,7 +62,6 @@ export const SECTION_SETTINGS = {
     headingSizeMobile: z.enum(["md", "lg", "xl"]).default("xl"),
     showSeal: z.boolean().default(true),
     sealText: text(60).default("Crafted for elegance • Wear your story • "),
-    detailImage: imageSrc.default(""),
     stats: z.array(z.object({ id, value: text(20), label: text(60) })).max(4).default([]),
     animation: z.enum(["reveal", "fade", "none"]).default("reveal"),
   }),
@@ -332,7 +331,6 @@ export const SECTION_META: Record<SectionType, { label: string; description: str
           { kind: "select", key: "animation", label: "Animation", options: [{ value: "reveal", label: "Reveal" }, { value: "fade", label: "Fade" }, { value: "none", label: "None" }] },
           { kind: "toggle", key: "showSeal", label: "Show rotating brand seal" },
           { kind: "text", key: "sealText", label: "Seal text" },
-          { kind: "image", key: "detailImage", label: "Floating detail image (editorial layout)", aspect: "3/4" },
         ],
       },
       {

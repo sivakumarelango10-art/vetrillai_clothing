@@ -50,7 +50,6 @@ function homeSections() {
       description: "Kurtis, maxis and co-ord sets in breathable cotton, linen and handloom — fully lined, sized XS to XXL, and made in small batches to be worn on repeat.",
       primaryCta: { label: "Shop the collection", href: "/shop" },
       secondaryCta: { label: "Explore the Kalamkari edit", href: "/collections/the-kalamkari-edit" },
-      detailImage: "/assets/collections/detail-kalamkari.webp",
       stats: [
         { id: "st1", value: "14.8k", label: "Instagram community" },
         { id: "st2", value: "XS–XXL", label: "Inclusive sizing" },
@@ -65,16 +64,6 @@ function homeSections() {
     }),
     { ...createSection("products", { eyebrow: "Just landed", heading: "New", headingAccent: "arrivals", source: "new", limit: 8, layout: "carousel", link: { label: "Shop new in", href: "/shop?sort=newest" } }), name: "New arrivals" },
     createSection("categories", { eyebrow: "Shop by category", heading: "Find your", headingAccent: "silhouette", description: "Three-piece sets for celebrations, co-ords for slow weekends, maxis with pockets and the everyday kurti — each cut with the same care." }),
-    createSection("promoBanner", {
-      desktopImage: "/assets/banners/banner-noir-kalamkari.webp",
-      mobileImage: P("noir-kalamkari-set", 5),
-      alt: "The Kalamkari Edit — noir kurta with hand-block printed shawl",
-      eyebrow: "Campaign · Winter ’26",
-      heading: "The Kalamkari Edit",
-      description: "Hand-block storytelling in ink, rust and sand — noir cotton kurtas, printed shawls and pants with pockets. Limited batch.",
-      primaryCta: { label: "Shop the edit", href: "/collections/the-kalamkari-edit" },
-      secondaryCta: { label: "The three-piece set", href: "/product/noir-kalamkari-three-piece-set" },
-    }),
     {
       ...createSection("products", { eyebrow: "Most loved", heading: "The pieces you keep coming back to", source: "bestsellers", limit: 4, layout: "grid", alignHeading: "center", link: { label: "Shop best sellers", href: "/shop?sort=popular" } }),
       name: "Best sellers",
