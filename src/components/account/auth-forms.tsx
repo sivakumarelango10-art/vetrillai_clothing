@@ -119,6 +119,8 @@ const LINK_ERRORS: Record<string, string> = {
 };
 
 const useNext = () => useSearchParams().get("next") ?? "";
+/** Somebody on the way to paying only wants to know that nothing is lost. */
+const buying = (next: string) => /^\/checkout([/?#]|$)/.test(next);
 const withNext = (href: string, next: string) => (next ? `${href}?next=${encodeURIComponent(next)}` : href);
 
 const emailProps = { type: "email", inputMode: "email", autoComplete: "email", autoCapitalize: "none", autoCorrect: "off", spellCheck: false } as const;
@@ -151,7 +153,7 @@ export function LoginForm() {
 
   return (
     <>
-      <Heading title="Welcome back" sub="Sign in to track orders and see your wishlist." />
+      {buying(next) ? <Heading title="Sign in to continue" sub="Your bag is saved. You'll go straight back to your checkout." /> : <Heading title="Welcome back" sub="Sign in to track orders and see your wishlist." />}
       <form method="post" onSubmit={handleSubmit(onSubmit)} noValidate className="space-y-5">
         <Notice error={error} />
         <GoogleButton next={next} onError={setError} />
@@ -159,7 +161,7 @@ export function LoginForm() {
         <div>
           <Field label="Password" type="password" autoComplete="current-password" enterKeyHint="go" error={formState.errors.password?.message} {...register("password")} />
           <div className="mt-2 flex justify-end">
-            <Link href="/forgot-password" className="min-h-11 content-center text-[14px] font-medium text-ink underline-offset-4 hover:underline">
+            <Link href={withNext("/forgot-password", next)} className="min-h-11 content-center text-[14px] font-medium text-ink underline-offset-4 hover:underline">
               Forgot password?
             </Link>
           </div>
@@ -220,7 +222,7 @@ export function RegisterForm() {
 
   return (
     <>
-      <Heading title="Create your account" sub="Join the circle for early access to new batches." />
+      <Heading title="Create your account" sub={buying(next) ? "Your bag is saved. You'll go straight back to your checkout." : "Join the circle for early access to new batches."} />
       <form method="post" onSubmit={handleSubmit(onSubmit)} noValidate className="space-y-5">
         <Notice error={error} />
         <GoogleButton next={next} onError={setError} />
@@ -263,21 +265,21 @@ export function RegisterForm() {
 /* -------------------------- Forgot password ------------------------- */
 const forgotSchema = z.object({ email: emailField });
 
-export function ForgotPasswordForm() {
+export function ForgotPasswordForm({ next }: { next: string }) {
   const [error, setError] = useState("");
   const [sentTo, setSentTo] = useState("");
   const { register, handleSubmit, formState } = useForm<z.infer<typeof forgotSchema>>({ resolver: zodResolver(forgotSchema), defaultValues: { email: "" } });
 
   const onSubmit = async (v: z.infer<typeof forgotSchema>) => {
     setError("");
-    const r = await call(requestPasswordResetAction(v.email));
+    const r = await call(requestPasswordResetAction(v.email, next));
     if (r.ok) setSentTo(v.email);
     else setError(r.error);
   };
 
   if (sentTo) {
     return (
-      <CheckEmail email={sentTo} title="Check your inbox" resend={() => requestPasswordResetAction(sentTo)}>
+      <CheckEmail email={sentTo} title="Check your inbox" resend={() => requestPasswordResetAction(sentTo, next)}>
         If there&apos;s an account for it, a reset link is on its way to
       </CheckEmail>
     );
@@ -293,7 +295,7 @@ export function ForgotPasswordForm() {
       </form>
       <p className="mt-8 text-center text-[14px] text-taupe">
         Remembered it?{" "}
-        <Link href="/login" className="inline-flex min-h-11 items-center font-semibold text-ink underline-offset-4 hover:underline">
+        <Link href={withNext("/login", next)} className="inline-flex min-h-11 items-center font-semibold text-ink underline-offset-4 hover:underline">
           Back to sign in
         </Link>
       </p>
@@ -309,13 +311,13 @@ const resetSchema = z
   })
   .refine((d) => d.password === d.confirm, { path: ["confirm"], message: "Passwords don't match" });
 
-export function ResetPasswordForm() {
+export function ResetPasswordForm({ next }: { next: string }) {
   const router = useRouter();
   const [error, setError] = useState("");
   const { register, handleSubmit, formState } = useForm<z.infer<typeof resetSchema>>({ resolver: zodResolver(resetSchema), defaultValues: { password: "", confirm: "" } });
   const onSubmit = async (v: z.infer<typeof resetSchema>) => {
     setError("");
-    const r = await call(resetPasswordAction(v.password));
+    const r = await call(resetPasswordAction(v.password, next));
     if (!r.ok) return setError(r.error);
     toast.success("Password updated");
     router.replace(r.data.redirectTo);

@@ -14,7 +14,7 @@ describe("redirects after sign-in", () => {
     expect(safePath("/checkout?x=1#a", "/")).toBe("/checkout?x=1#a");
   });
   it("send customers away from the admin panel", () => {
-    expect(landingPath("user", "/admin/orders")).toBe("/account");
+    expect(landingPath("user", "/admin/orders")).toBe("/");
     expect(landingPath("user", "/checkout")).toBe("/checkout");
     expect(landingPath("admin", null)).toBe("/admin");
     expect(landingPath("admin", "/admin/orders")).toBe("/admin/orders");
@@ -25,7 +25,10 @@ describe("redirects after sign-in", () => {
     // The administrator can still place and follow an order of their own.
     expect(landingPath("admin", "/checkout")).toBe("/checkout");
     expect(landingPath("admin", "/account/orders/1")).toBe("/account/orders/1");
-    expect(landingPath("user", "/account")).toBe("/account");
+  });
+  it("send customers to the homepage, or back to the page they were sent from", () => {
+    for (const next of [undefined, null, "", "/account", "/account/", "/account?x=1", "https://evil.example"]) expect(landingPath("user", next), String(next)).toBe("/");
+    for (const next of ["/checkout", "/checkout?step=review", "/product/silk-set", "/account/orders/1", "/account/settings"]) expect(landingPath("user", next)).toBe(next);
   });
 });
 

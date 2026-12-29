@@ -27,12 +27,45 @@ describe("what visitors receive", () => {
     expect(out.catalog.collections.every((k) => k.productIds.every((id) => ids.includes(id)))).toBe(true);
   });
 
+  it("a product leaves every list when all its sizes are sold, and comes back with one of them", () => {
+    const c = seed();
+    const p = c.catalog.products[0];
+    const sizes = (m: number, l: number) => [{ id: "m", size: "M", color: "", sku: "", stock: m }, { id: "l", size: "L", color: "", sku: "", stock: l }];
+    c.catalog.collections[0].productIds = [p.id, c.catalog.products[1].id];
+    const listed = (out: ReturnType<typeof forStorefront>) => [out.catalog.products.some((x) => x.id === p.id), out.catalog.collections[0].productIds.includes(p.id), Boolean(out.soldOut?.some((x) => x.id === p.id))];
+    p.variants = sizes(0, 0);
+    expect(listed(forStorefront(c, live))).toEqual([false, false, true]);
+    // The administrator's preview still shows it, and nothing was removed from the content.
+    expect(listed(forStorefront(c, { ...live, preview: true })).slice(0, 2)).toEqual([true, true]);
+    expect(c.catalog.products[0].id).toBe(p.id);
+    p.variants = sizes(0, 1);
+    expect(listed(forStorefront(c, live))).toEqual([true, true, false]);
+    // Restocking doesn't bring back what isn't published.
+    p.status = "draft";
+    expect(listed(forStorefront(c, live))).toEqual([false, false, false]);
+  });
+
   it("never exposes coupons, campaigns or their codes to the browser", () => {
     const text = JSON.stringify(toPublicContent(forStorefront(seed(), live)));
     for (const { code } of seed().marketing.coupons) if (code !== "WELCOME10") expect(text).not.toContain(`"code":"${code}"`);
     expect(JSON.parse(text).marketing?.coupons ?? []).toEqual([]);
   });
 
+  it("every contact link opens WhatsApp, with the store's own number until the admin enters another", () => {
+    const c = seed();
+    c.header.announcementBar.messages.push({ id: "help", text: "Questions?", href: "/contact", startsAt: "", endsAt: "" });
+    c.settings.store.whatsapp = "";
+    c.settings.store.instagram = "https://www.instagram.com/vetrillai_clothing/";
+    const out = forStorefront(c, live);
+    expect(out.settings.store).toMatchObject({ whatsapp: "https://wa.me/918610788698", instagram: "https://www.instagram.com/vetrillai_clothing?lqvp=cWF0ZGMzMWJtbjhs" });
+    const contact = out.footer.columns.flatMap((x) => x.links).find((l) => l.label === "Contact Us");
+    expect(contact?.href).toBe("https://wa.me/918610788698");
+    expect(JSON.stringify([out.header, out.footer, out.pages])).not.toContain('"href":"/contact"');
+    c.settings.store.whatsapp = "https://wa.me/911111111111";
+    c.settings.store.instagram = "https://www.instagram.com/other/";
+    expect(forStorefront(c, live).settings.store).toMatchObject({ whatsapp: "https://wa.me/911111111111", instagram: "https://www.instagram.com/other/" });
+    expect(forStorefront(c, live).footer.columns.flatMap((x) => x.links).find((l) => l.label === "Contact Us")?.href).toBe("https://wa.me/911111111111");
+  });
   it("runs campaigns only inside their dates", () => {
     const c = seed();
     const banner = createSection("promoBanner", { heading: "Pongal" }) as Section;

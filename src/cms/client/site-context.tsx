@@ -2,6 +2,7 @@
 
 import { createContext, useContext, useEffect, useMemo, useState } from "react";
 import type { SiteContent } from "../schema";
+import type { StorefrontContent } from "../storefront-view";
 import { themeToCss } from "../theme/css";
 
 /*
@@ -13,7 +14,7 @@ import { themeToCss } from "../theme/css";
  */
 
 interface SiteState {
-  content: SiteContent;
+  content: StorefrontContent;
   preview: boolean;
 }
 
@@ -27,7 +28,7 @@ function visibleSection(id: string) {
   return all.find((el) => el.offsetParent !== null || el.getClientRects().length > 0) ?? null;
 }
 
-export function SiteProvider({ content, preview, children }: { content: SiteContent; preview: boolean; children: React.ReactNode }) {
+export function SiteProvider({ content, preview, children }: { content: StorefrontContent; preview: boolean; children: React.ReactNode }) {
   const [override, setOverride] = useState<SiteContent | null>(null);
   const [selectable, setSelectable] = useState(false);
   const [prev, setPrev] = useState(content);
@@ -100,6 +101,11 @@ function useSiteState() {
 export const useSite = () => useSiteState().content;
 export const usePreview = () => useSiteState().preview;
 export const useCatalog = () => useSiteState().content.catalog;
+/** Every published product, also the sold-out ones that no list shows: for bags and wishlists, never for lists. */
+export function useKnownProducts() {
+  const { catalog, soldOut } = useSiteState().content;
+  return useMemo(() => (soldOut?.length ? [...catalog.products, ...soldOut] : catalog.products), [catalog.products, soldOut]);
+}
 export const useSettings = () => useSiteState().content.settings;
 export const useBadges = () => useSiteState().content.badges;
 export const useTheme = () => useSiteState().content.theme;

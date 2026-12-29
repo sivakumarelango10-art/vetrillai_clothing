@@ -78,7 +78,7 @@ export const settingsSchema = z.object({
       email: text(120).default("hello@vetrillai.in"),
       phone: text(40).default(""),
       whatsapp: linkHref.default(""),
-      instagram: linkHref.default("https://www.instagram.com/vetrillai_clothing/"),
+      instagram: linkHref.default(""),
       instagramHandle: text(60).default("@vetrillai_clothing"),
       address: text(160).default("Tamil Nadu, India"),
       hours: text(80).default("Mon – Sat · 10am to 7pm IST"),

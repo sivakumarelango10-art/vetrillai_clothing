@@ -36,7 +36,7 @@ src/
   app/
     (store)/     storefront, checkout and account/*
     (auth)/      login (customers and administrators), register, forgot-password, reset-password
-    admin/       (panel): dashboard, orders, customers, inventory, reviews, messages, website, settings
+    admin/       (panel): dashboard, orders, products (with categories and collections), customers, inventory, reviews, website, settings
     api/         admin/<name> (what the admin screens read), cms/media (uploads), media, preview (Draft Mode), webhooks/razorpay
     auth/callback   Google sign-in and email links
   cms/           schema (Zod), validation, repository (files | Supabase), editor actions, theme
@@ -47,7 +47,7 @@ src/
   proxy.ts       refreshes sessions, sends signed-out visitors to /login
   server/        server-only: session and roles, orders, payments, rate limits, email, actions/*
   stores/        zustand: cart, wishlist, ui
-supabase/migrations/   0001 CMS storage, 0002 commerce, 0003 error log, 0004 order search indexes, 0005 developer role, 0006 own sizes, 0007 live updates
+supabase/migrations/   0001 CMS storage, 0002 commerce, 0003 error log, 0004 order search indexes, 0005 developer role, 0006 own sizes, 0007 live updates, 0008 order tracking
 tests/           unit tests, db/ (Postgres), e2e/ (Playwright)
 ```
 
@@ -111,8 +111,15 @@ below that.
 
 **Stock is kept per size** (and colour) under Inventory and in the product editor. A changed number applies at once
 and is never below 0; adding or removing a size, or splitting one shared number into sizes, takes effect with **Publish**.
+Nobody can choose or order more pieces of a size than there are, or more than 10. **History** on a product lists every
+change with its reason, order and person. A product whose sizes are all sold leaves the shop, search, collections and
+sitemap by itself and returns with the first restocked size; its own address then says it is out of stock.
 
 ## Orders and payments
+
+Checkout has three steps: details, delivery and payment, review. Only the last button ("Confirm order") creates an order.
+A guest signs in or registers first and comes back to the same step (`next` in the address); the bag stays in the browser.
+After any other sign-in customers land on the homepage and administrators in the admin panel (`src/lib/safe-path.ts`).
 
 1. `create_order` prices the bag, checks the coupon, takes the stock and stores the order in one transaction.
 2. Cash on delivery stops there. For Razorpay the server creates a Razorpay order and the browser opens checkout.
@@ -120,7 +127,14 @@ and is never below 0; adding or removing a size, or splitting one shared number 
    Repeated or late messages don't change anything twice.
 4. An online order that isn't paid within 30 minutes is cancelled and its stock goes back.
 
-A second payment for the same order is recorded in `audit_logs`; refund it in Razorpay's dashboard.
+An order goes from Order placed to Confirmed, Processing, Dispatched and Delivered, one step at a time and never back.
+It can be cancelled until it is dispatched, with a reason the customer sees; its stock goes back once. The database
+enforces this (`set_order_status`). The payment has its own status: delivering a cash order doesn't mark it paid, an
+administrator records the cash. A refund counts as completed only when Razorpay confirms it. Every step, payment and
+refund appears in the customer's order and under Notifications, and by email when `RESEND_API_KEY` is set. There are no
+text messages.
+
+A second payment for the same order, or one of a different amount, is shown in the order; refund it in Razorpay's dashboard.
 
 ## Tests
 
@@ -180,7 +194,7 @@ Tokens live in `src/app/globals.css` (`@theme`), shared components in `src/compo
 Database first, website second: with `SUPABASE_SECRET_KEY` set but the tables missing, the store shows its built-in content and nobody can order. All migrations can be run again safely and don't delete data.
 
 1. Back up: Supabase → Database → Backups.
-2. Run `supabase/migrations/0001_cms.sql`, `0002_commerce.sql`, `0003_error_log.sql`, `0004_order_indexes.sql`, `0005_developer_role.sql`, `0006_own_sizes.sql` and `0007_live_updates.sql` in order, in the Supabase SQL editor
+2. Run `supabase/migrations/0001_cms.sql`, `0002_commerce.sql`, `0003_error_log.sql`, `0004_order_indexes.sql`, `0005_developer_role.sql`, `0006_own_sizes.sql`, `0007_live_updates.sql` and `0008_order_tracking.sql` in order, in the Supabase SQL editor
    (or `psql "<DIRECT_URL>" -f supabase/migrations/0002_commerce.sql`).
 3. `npm run db:seed` publishes the original content if the database has none.
 4. Vercel → Settings → Environment Variables: set the names from `.env.example` for Production. For Preview use
@@ -201,12 +215,13 @@ To undo a release, use Vercel → Deployments → Promote on the previous one. T
 | Supabase → Auth → Rate Limits | Review the limits after adding SMTP. Turn on IP address forwarding so limits count visitors and not the web server |
 | Supabase → Auth → Passwords | Minimum 8 characters, leaked password protection if your plan has it |
 | Supabase → Realtime | Check your plan's limit on open connections: each open store page uses one |
-| Razorpay → Webhooks | `https://your-domain/api/webhooks/razorpay`, your `RAZORPAY_WEBHOOK_SECRET`, events `payment.authorized`, `payment.captured`, `payment.failed`, `order.paid`, `refund.processed` |
+| Razorpay → Webhooks | `https://your-domain/api/webhooks/razorpay`, your `RAZORPAY_WEBHOOK_SECRET`, events `payment.authorized`, `payment.captured`, `payment.failed`, `order.paid`, `refund.created`, `refund.processed`, `refund.failed` |
 | Resend → Domains | Verify the domain used in `EMAIL_FROM` |
 
 ## Before launch
 
 * Check every price, stock number and product description: they started as placeholders.
 * Replace the sample testimonials in the admin panel.
-* Check the store's phone, WhatsApp, email and delivery text in the admin panel.
+* Check the store's phone, WhatsApp, email and delivery text in the admin panel. Every contact link opens that WhatsApp
+  address; while it is empty, the one in `src/constants/site.ts`. The floating Instagram button uses the store's Instagram address.
 * Have the policy pages reviewed.

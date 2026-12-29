@@ -13,16 +13,21 @@ import { siteOrigin } from "./origin";
  */
 export const emailReady = () => Boolean(process.env.RESEND_API_KEY && process.env.EMAIL_FROM);
 
-export type OrderEmail = "order_placed" | "payment_received" | "processing" | "shipped" | "delivered" | "cancelled" | "returned" | "refunded" | "admin_new_order";
+export type OrderEmail = "order_placed" | "payment_received" | "payment_failed" | "confirmed" | "processing" | "shipped" | "delivered" | "cancelled" | "returned" | "refund_started" | "refunded" | "admin_new_order";
+
+const trackingText = ({ tracking: t }: Order) => [t.courier && `Courier: ${t.courier}.`, t.number && `Tracking number: ${t.number}.`, t.url && `Follow it here: ${t.url}`].filter(Boolean).join(" ");
 
 const COPY: Record<OrderEmail, (o: Order) => { subject: string; text: string }> = {
   order_placed: (o) => ({ subject: `We've received your order ${o.number}`, text: "Thank you for your order. We'll confirm it shortly, and you pay when it arrives." }),
   payment_received: (o) => ({ subject: `Payment received for order ${o.number}`, text: "Thank you. Your payment is in and your order is confirmed." }),
+  payment_failed: (o) => ({ subject: `The payment for order ${o.number} didn't go through`, text: "Your payment wasn't completed, so the order isn't confirmed yet. Open your order to try again before the time to pay runs out. If you have already paid, you can ignore this message." }),
+  confirmed: (o) => ({ subject: `Order ${o.number} is confirmed`, text: "Your order is confirmed. We'll prepare it next." }),
   processing: (o) => ({ subject: `We're preparing order ${o.number}`, text: "Your pieces are being prepared for dispatch." }),
-  shipped: (o) => ({ subject: `Order ${o.number} is on its way`, text: "Your order has left our studio." }),
+  shipped: (o) => ({ subject: `Order ${o.number} is on its way`, text: `Your order has left our studio. ${trackingText(o)}`.trim() }),
   delivered: (o) => ({ subject: `Order ${o.number} was delivered`, text: "We hope you love it. You can leave a review from the product page." }),
-  cancelled: (o) => ({ subject: `Order ${o.number} was cancelled`, text: o.paymentStatus === "refund_due" ? "Your order was cancelled. We'll refund your payment." : "Your order was cancelled. You haven't been charged." }),
+  cancelled: (o) => ({ subject: `Order ${o.number} was cancelled`, text: `Your order was cancelled. ${o.cancelReason === "store" && o.cancelNote ? `Reason: ${o.cancelNote}. ` : ""}${o.paymentStatus === "refund_due" ? "We'll refund your payment." : "You haven't been charged."}` }),
   returned: (o) => ({ subject: `We've received your return for order ${o.number}`, text: "Your return is recorded." }),
+  refund_started: (o) => ({ subject: `Your refund for order ${o.number} has started`, text: "We've started your refund. We'll tell you when it's done." }),
   refunded: (o) => ({ subject: `Refund for order ${o.number}`, text: "Your refund has been issued. Banks can take a few working days to show it." }),
   admin_new_order: (o) => ({ subject: `New order ${o.number}: ${formatPrice(o.total)}`, text: `${o.customerName} placed an order (${o.paymentMethod === "cod" ? "cash on delivery" : "paid online"}).` }),
 };
@@ -45,9 +50,20 @@ const send = (to: string, subject: string, body: { text: string; html: string },
     signal: AbortSignal.timeout(15_000),
   });
 
+/** Customers can turn these off in their account. Emails about money and cancellations always go out. */
+const OPTIONAL: OrderEmail[] = ["confirmed", "processing", "shipped", "delivered"];
+
+async function unwanted(orderId: string) {
+  const { data, error } = await serverDb().from("orders").select("profiles(user_preferences(order_updates))").eq("id", orderId).maybeSingle();
+  if (error) throw new Error(error.message);
+  const prefs = (data?.profiles as unknown as { user_preferences: { order_updates: boolean } | { order_updates: boolean }[] | null } | null)?.user_preferences;
+  return (Array.isArray(prefs) ? prefs[0] : prefs)?.order_updates === false;
+}
+
 /** Sends one order email at most once. Never throws: a mail problem must not affect the order. */
 export async function notifyOrder(orderId: string, kind: OrderEmail) {
   try {
+    if (OPTIONAL.includes(kind) && (await unwanted(orderId))) return;
     const db = serverDb();
     const claimed = await db.from("notifications").upsert({ order_id: orderId, kind, status: emailReady() ? "sending" : "not_configured" }, { onConflict: "order_id,kind", ignoreDuplicates: true }).select("kind");
     if (claimed.error) throw new Error(claimed.error.message);
@@ -83,8 +99,9 @@ export async function notifyRestock(productId: string) {
     const db = serverDb();
     const { data, error } = await db.from("restock_requests").select("user_id, profiles!inner(email)").eq("product_id", productId).limit(200);
     if (error) throw new Error(error.message);
-    const { settings, catalog } = await getContent();
-    const product = catalog.products.find((p) => p.id === productId);
+    const { settings, catalog, soldOut = [] } = await getContent();
+    // Just restocked: the shop's own copy may still count it as sold out.
+    const product = [...catalog.products, ...soldOut].find((p) => p.id === productId);
     if (!product) return;
     const href = `${await siteOrigin()}/product/${product.slug}`;
     const text = `${product.name} is back in stock.`;

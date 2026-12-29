@@ -5,8 +5,8 @@ import { must, serverDb } from "@/server/db";
 import { toFailure } from "@/server/failure";
 import { apiError, notAllowed } from "@/server/http";
 import { logError } from "@/server/log";
-import { notifyOrder } from "@/server/notify";
-import { ensureCaptured, toPaise, webhookSignatureValid, type RazorpayPayment } from "@/server/razorpay";
+import { notifyOrder, type OrderEmail } from "@/server/notify";
+import { ensureCaptured, toPaise, webhookSignatureValid, type RazorpayPayment, type RefundStatus } from "@/server/razorpay";
 
 /*
  * Razorpay webhook: the reliable record of a payment, even if the customer closes the page.
@@ -15,10 +15,14 @@ import { ensureCaptured, toPaise, webhookSignatureValid, type RazorpayPayment } 
  */
 interface Event {
   event: string;
-  payload: { payment?: { entity: RazorpayPayment }; refund?: { entity: { id: string; amount: number } } };
+  payload: { payment?: { entity: RazorpayPayment }; refund?: { entity: { id: string; amount: number; status?: RefundStatus } } };
 }
 
-const HANDLED = ["payment.authorized", "payment.captured", "payment.failed", "order.paid", "refund.processed"];
+const HANDLED = ["payment.authorized", "payment.captured", "payment.failed", "order.paid", "refund.created", "refund.processed", "refund.failed"];
+/** What Razorpay says about the refund itself counts more than the event's name: "created" may already be processed. */
+const REFUND_EVENT: Record<RefundStatus, string> = { pending: "refund.created", processed: "refund.processed", failed: "refund.failed" };
+/** Emails for the customer and the team, once per order each. */
+const EMAILS: Record<string, OrderEmail[]> = { confirmed: ["payment_received", "admin_new_order"], failed: ["payment_failed"], refund_started: ["refund_started"], refunded: ["refunded"] };
 
 export const GET = notAllowed("POST");
 export const PUT = GET;
@@ -37,7 +41,8 @@ export async function POST(request: Request) {
     return apiError(400, "The body is not valid JSON.");
   }
   let payment = event.payload?.payment?.entity;
-  if (!HANDLED.includes(event.event) || !payment) return Response.json({ outcome: "ignored" });
+  const refund = event.payload?.refund?.entity;
+  if (!HANDLED.includes(event.event) || !payment || (event.event.startsWith("refund.") && !refund)) return Response.json({ outcome: "ignored" });
 
   try {
     const db = serverDb();
@@ -51,29 +56,32 @@ export async function POST(request: Request) {
       if (payment.status !== "captured") return Response.json({ outcome: "ignored" });
       type = "payment.captured";
     }
-    const amount = type === "refund.processed" ? (event.payload.refund?.entity.amount ?? 0) : payment.amount;
+    if (refund?.status && type.startsWith("refund.")) type = REFUND_EVENT[refund.status] ?? type;
+    const isRefund = type.startsWith("refund.");
+    const amount = isRefund ? refund!.amount : payment.amount;
     const outcome = must(
       await db.rpc("process_payment_event", {
         // Without an event id, the event and its subject identify it.
-        p_event_id: request.headers.get("x-razorpay-event-id") ?? `${event.event}:${event.payload.refund?.entity.id ?? payment.id}`,
+        p_event_id: request.headers.get("x-razorpay-event-id") ?? `${event.event}:${isRefund ? refund!.id : payment.id}`,
         p_type: type,
         p_provider_order_id: payment.order_id ?? "",
         p_provider_payment_id: payment.id,
         p_amount: amount / 100,
         p_currency: payment.currency,
         p_method: payment.method ?? "",
-        p_reason: payment.error_description ?? "",
+        p_reason: isRefund ? "" : (payment.error_description ?? ""),
+        p_refund_id: isRefund ? refund!.id : "",
       }),
       "payment event",
     ) as string;
 
-    if (outcome === "confirmed" || outcome === "refunded") {
-      revalidateTag(INVENTORY_TAG, { expire: 0 });
-      const column = type === "refund.processed" ? "provider_payment_id" : "provider_order_id";
-      const { data: row, error } = await db.from("payments").select("order_id, status").eq(column, type === "refund.processed" ? payment.id : payment.order_id).maybeSingle();
+    if (outcome === "confirmed") revalidateTag(INVENTORY_TAG, { expire: 0 });
+    if (outcome === "refund_failed") after(() => logError({ source: "payment", route: "refund", status: 502, code: "BAD_GATEWAY", error: "Razorpay reported that a refund failed. Start it again from the order." }));
+    if (EMAILS[outcome]) {
+      const { data: row, error } = await db.from("payments").select("order_id, status").eq(isRefund ? "provider_payment_id" : "provider_order_id", isRefund ? payment.id : payment.order_id).maybeSingle();
       if (error) after(() => logError({ source: "payment", route: "order for email", status: 502, code: "BAD_GATEWAY", error: error.message }));
-      else if (row && outcome === "confirmed") after(() => Promise.all([notifyOrder(row.order_id, "payment_received"), notifyOrder(row.order_id, "admin_new_order")]));
-      else if (row?.status === "refunded") after(() => notifyOrder(row.order_id, "refunded"));
+      // Part of the money back isn't "your refund has been issued" yet.
+      else if (row && (outcome !== "refunded" || row.status === "refunded")) after(() => Promise.all(EMAILS[outcome].map((kind) => notifyOrder(row.order_id, kind))));
     }
     return Response.json({ outcome });
   } catch (e) {

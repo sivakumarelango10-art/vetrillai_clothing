@@ -4,8 +4,8 @@ import { BANNER_TYPES, type CmsPage, type SiteContent } from "./schema";
 /**
  * What an administrator may save while some sections are hidden from them: `next`, with everything that
  * belongs to a hidden section put back to how it is in `stored`. The parts another, visible screen
- * is responsible for still go through: a deleted product leaves its lists, the product editor sets
- * collections, Promotional banners shows and hides banners, and Coupons renames a campaign's code.
+ * is responsible for still go through: a deleted product leaves its lists,
+ * Promotional banners shows and hides banners, and Coupons renames a campaign's code.
  */
 export function keepHidden(next: SiteContent, stored: SiteContent, hidden: ReadonlySet<AdminSection>): SiteContent {
   if (!hidden.size) return next;
@@ -40,13 +40,6 @@ export function keepHidden(next: SiteContent, stored: SiteContent, hidden: Reado
     footer: pick("website/footer", next.footer, stored.footer),
     theme: { ...theme, layout: { ...theme.layout, introAnimation: effects.introAnimation, customCursor: effects.customCursor, grain: effects.grain } },
     badges: pick("badges", next.badges, stored.badges),
-    catalog: {
-      ...next.catalog,
-      categories: pick("categories", next.catalog.categories, stored.catalog.categories),
-      collections: off("collections")
-        ? stored.catalog.collections.map((c) => ({ ...c, productIds: next.catalog.collections.find((x) => x.slug === c.slug)?.productIds ?? c.productIds }))
-        : next.catalog.collections,
-    },
     marketing: {
       coupons: pick("marketing/coupons", next.marketing.coupons, stored.marketing.coupons),
       campaigns: off("marketing/campaigns")

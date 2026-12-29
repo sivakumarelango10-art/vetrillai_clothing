@@ -59,7 +59,7 @@ test("the developer's switches change an open admin panel at once, without a rel
   const dev = await open(browser, DEVELOPER);
   await menu(dev).getByRole("link", { name: "Section visibility" }).click();
   await expect(dev.getByRole("heading", { level: 1, name: "Section visibility" })).toBeVisible();
-  expect(await dev.getByRole("switch").count()).toBe(30);
+  expect(await dev.getByRole("switch").count()).toBe(27);
   await expect(dev.getByText("Always shown")).toHaveCount(4);
   await dev.getByRole("switch", { name: "Show Homepage builder to administrators" }).click();
   await expect(dev.getByText("Homepage builder shown to administrators")).toBeVisible();

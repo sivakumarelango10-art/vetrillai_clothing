@@ -287,12 +287,16 @@ describe.skipIf(!isLocal)("commerce database", () => {
 
     it("allows only sensible status changes and restocks once", async () => {
       await setStock(10);
-      const move = async (id: string, from: string, to: string, restock = false) => (await one<{ r: string }>("select set_order_status($1, $2, $3, '', $4, $5, 'admin') r", [id, from, to, restock, admin])).r;
+      const move = async (id: string, from: string, to: string, restock = false) => (await one<{ r: string }>("select set_order_status($1, $2, $3, $6, $4, $5, 'admin') r", [id, from, to, restock, admin, to === "cancelled" ? "Out of fabric" : ""])).r;
       const cod = await order(await newUser(), { payment: "cod", quantity: 2 });
       expect(await stock()).toBe(8);
       expect(await move(cod.id, "pending", "delivered")).toBe("not_allowed");
       expect(await move(cod.id, "confirmed", "processing")).toBe("stale");
       for (const [from, to] of [["pending", "confirmed"], ["confirmed", "processing"], ["processing", "shipped"], ["shipped", "delivered"]]) expect(await move(cod.id, from, to)).toBe("ok");
+      // Handing over the parcel says nothing about the cash.
+      expect(await orderRow(cod.id)).toEqual({ status: "delivered", payment_status: "pending" });
+      expect(await one("select mark_cod_paid($1, $2, 'admin') r", [cod.id, admin])).toEqual({ r: true });
+      expect(await one("select mark_cod_paid($1, $2, 'admin') r", [cod.id, admin])).toEqual({ r: false });
       expect(await orderRow(cod.id)).toEqual({ status: "delivered", payment_status: "paid" });
       expect(await move(cod.id, "delivered", "returned", true)).toBe("ok");
       expect(await stock()).toBe(10);
@@ -312,6 +316,81 @@ describe.skipIf(!isLocal)("commerce database", () => {
       expect(await cancel(bala)).toBe(false);
       expect(await cancel(anna)).toBe(true);
       expect(await cancel(anna)).toBe(false);
+    });
+
+    it("needs a reason to cancel, keeps it, and stops there", async () => {
+      await setStock(5);
+      const o = await order(anna, { payment: "cod", quantity: 3 });
+      const cancel = async (note: string) => (await one<{ r: string }>("select set_order_status($1, 'pending', 'cancelled', $2, false, $3, 'admin') r", [o.id, note, admin])).r;
+      expect(await cancel("  ")).toBe("reason_required");
+      expect(await stock()).toBe(2);
+      // Two administrators at the same moment: one of them wins, and the pieces come back once.
+      expect((await Promise.all([cancel("Colour ran out"), cancel("Colour ran out")])).sort()).toEqual(["ok", "stale"]);
+      expect(await stock()).toBe(5);
+      expect(await one("select cancel_reason, cancel_note, payment_status, stock_held from orders where id = $1", [o.id])).toEqual({ cancel_reason: "store", cancel_note: "Colour ran out", payment_status: "void", stock_held: false });
+      for (const to of ["confirmed", "processing", "shipped", "delivered", "pending"]) {
+        expect((await one<{ r: string }>("select set_order_status($1, 'cancelled', $2, 'x', false, $3, 'admin') r", [o.id, to, admin])).r).toBe("not_allowed");
+      }
+      expect((await one<{ r: boolean }>("select private.move_stock($1, 1, 'cancelled') r", [o.id])).r).toBe(false);
+      expect(await stock()).toBe(5);
+    });
+
+    it("takes cash with the delivery only when somebody says so", async () => {
+      await setStock(5);
+      const o = await order(anna, { payment: "cod" });
+      const move = async (from: string, to: string, cash = false, tracking: string | null = null) => (await one<{ r: string }>("select set_order_status($1, $2, $3, '', false, $4, 'admin', $5, $6) r", [o.id, from, to, admin, cash, tracking])).r;
+      expect((await one<{ r: boolean }>("select mark_cod_paid($1, $2, 'admin') r", [o.id, admin])).r).toBe(false);
+      await move("pending", "confirmed");
+      await move("confirmed", "processing");
+      expect(await move("processing", "shipped", false, JSON.stringify({ courier: "Test Courier", number: "T1", url: "https://track.example/T1" }))).toBe("ok");
+      expect(await one("select courier, tracking_number, tracking_url from orders where id = $1", [o.id])).toEqual({ courier: "Test Courier", tracking_number: "T1", tracking_url: "https://track.example/T1" });
+      expect(await move("shipped", "delivered", true)).toBe("ok");
+      expect((await orderRow(o.id)).payment_status).toBe("paid");
+      expect((await pool.query("select provider, status, method, actor_id from payment_attempts where order_id = $1", [o.id])).rows).toEqual([{ provider: "cod", status: "paid", method: "cash", actor_id: admin }]);
+    });
+
+    it("stores tracking from packing on, and only secure links", async () => {
+      await setStock(5);
+      const o = await order(anna, { payment: "cod" });
+      const track = (url: string) => one<{ r: string }>("select set_order_tracking($1, $2, $3, 'admin') r", [o.id, JSON.stringify({ courier: "Test Courier", number: "T2", url }), admin]);
+      expect((await track("https://track.example/T2")).r).toBe("not_allowed");
+      await pool.query("select set_order_status($1, 'pending', 'confirmed', '', false, $2, 'admin'), set_order_status($1, 'confirmed', 'processing', '', false, $2, 'admin')", [o.id, admin]);
+      expect((await track("https://track.example/T2")).r).toBe("ok");
+      await expect(track("javascript:alert(1)")).rejects.toThrow(/tracking_url/);
+      await expect(track("http://track.example")).rejects.toThrow(/tracking_url/);
+    });
+
+    it("writes down every change of the stock: how much, why, for which order and by whom", async () => {
+      // Unpaid orders of an earlier run may have expired since; they would give their pieces back below.
+      await pool.query("select release_expired_orders()");
+      await setStock(9);
+      const since = (await one<{ id: string }>("select max(id) id from stock_movements")).id;
+      const buyer = await newUser();
+      const o = await order(buyer, { payment: "cod", quantity: 2 });
+      await pool.query("select cancel_my_order($1, $2, 'Wrong size')", [buyer, o.id]);
+      const late = await order(buyer);
+      await pool.query("update orders set expires_at = now() - interval '1 minute' where id = $1", [late.id]);
+      await pool.query("select release_expired_orders()");
+      await pool.query("select set_inventory($1, 12, 9, $2, 'admin')", [item.inventoryId, admin]);
+      await setStock(4);
+      const { email } = await one<{ email: string }>("select email from profiles where id = $1", [admin]);
+      const { rows } = await pool.query("select previous, quantity, change, kind, order_id, actor, option from stock_movements where inventory_id = $1 and id > $2 order by id", [item.inventoryId, since]);
+      expect(rows.map((r) => [r.previous, r.quantity, r.change, r.kind, r.order_id, r.actor])).toEqual([
+        [9, 7, -2, "sale", o.id, "Customer"],
+        [7, 9, 2, "cancelled", o.id, "Customer"],
+        [9, 8, -1, "sale", late.id, "Customer"],
+        [8, 9, 1, "expired", late.id, "System"],
+        [9, 12, 3, "adjusted", null, email],
+        [12, 4, -8, "other", null, "System"],
+      ]);
+      expect(rows[0].option).toContain(item.size);
+      expect(await one("select cancel_note from orders where id = $1", [o.id])).toEqual({ cancel_note: "Wrong size" });
+    });
+
+    it("counts the orders for the administrator", async () => {
+      const s = (await one<{ s: Record<string, number> }>("select admin_order_stats() s")).s;
+      expect(s.total).toBe(s.pending + s.confirmed + s.processing + s.shipped + s.delivered + s.cancelled + s.returned);
+      expect(s.total).toBe(s.cod + s.razorpay);
     });
 
     it("doesn't overwrite stock that changed while the admin was looking", async () => {
@@ -382,6 +461,14 @@ describe.skipIf(!isLocal)("commerce database", () => {
       expect((await orderRow(o.id)).payment_status).toBe("paid");
     });
 
+    it("a failure reported after the order was cancelled changes nothing and asks nobody to try again", async () => {
+      const u = await newUser();
+      const o = await onlineOrder(u);
+      expect((await one<{ ok: boolean }>("select cancel_my_order($1, $2) as ok", [u, o.id])).ok).toBe(true);
+      expect(await event("payment.failed", o.rzp, o.pay, o.total)).toBe("ignored");
+      expect(await orderRow(o.id)).toEqual({ status: "cancelled", payment_status: "void" });
+    });
+
     it("returns held stock when nobody pays, and handles money that arrives late", async () => {
       await setStock(2);
       const [late, tooLate] = [await onlineOrder(await newUser()), await onlineOrder(await newUser())];
@@ -396,6 +483,84 @@ describe.skipIf(!isLocal)("commerce database", () => {
       expect(await orderRow(tooLate.id)).toEqual({ status: "cancelled", payment_status: "refund_due" });
       expect(await event("refund.processed", "", tooLate.pay, tooLate.total)).toBe("refunded");
       expect((await orderRow(tooLate.id)).payment_status).toBe("refunded");
+    });
+
+    it("keeps every try to pay", async () => {
+      await setStock(10);
+      const buyer = await newUser();
+      const o = await onlineOrder(buyer);
+      const tries = async () => (await pool.query("select status, provider_payment_id as pay, reason from payment_attempts where order_id = $1 order by id", [o.id])).rows;
+      const open = () => pool.query("select start_payment_attempt($1)", [o.id]);
+      await open();
+      await open();
+      expect(await tries()).toHaveLength(1);
+      await pool.query("select close_payment_attempt($1, $2)", [bala, o.id]);
+      expect((await tries())[0].status).toBe("started");
+      await pool.query("select close_payment_attempt($1, $2)", [buyer, o.id]);
+      await open();
+      const failed = `pay_${randomUUID()}`;
+      await event("payment.failed", o.rzp, failed, o.total);
+      expect(await event("payment.captured", o.rzp, o.pay, o.total)).toBe("confirmed");
+      // Reported again by the browser, and a second payment for the same order.
+      await pool.query("select confirm_payment($1, $2, $3, 'INR', 'upi')", [o.rzp, o.pay, o.total]);
+      const twice = `pay_${randomUUID()}`;
+      expect(await event("payment.captured", o.rzp, twice, o.total)).toBe("duplicate_payment");
+      expect((await tries()).map((t) => [t.status, t.pay])).toEqual([["cancelled", null], ["failed", failed], ["paid", o.pay], ["duplicate", twice]]);
+      expect(await stock()).toBe(9);
+      // Giving the second payment back leaves the order paid.
+      expect((await one<{ r: string }>("select record_refund($1, 'rfnd_twice', $2, 'processed') r", [twice, o.total])).r).toBe("refunded");
+      expect(await orderRow(o.id)).toEqual({ status: "confirmed", payment_status: "paid" });
+    });
+
+    it("counts a refund only when Razorpay has processed it, and only once", async () => {
+      await setStock(10);
+      const o = await onlineOrder(await newUser());
+      await event("payment.captured", o.rzp, o.pay, o.total);
+      await pool.query("select set_order_status($1, 'confirmed', 'cancelled', 'Fabric fault', false, $2, 'admin')", [o.id, admin]);
+      expect(await orderRow(o.id)).toEqual({ status: "cancelled", payment_status: "refund_due" });
+      expect(await stock()).toBe(10);
+      const id = `rfnd_${randomUUID()}`;
+      const refund = async (status: string, ref = id) => (await one<{ r: string }>("select record_refund($1, $2, $3, $4, '', $5, 'admin') r", [o.pay, ref, o.total, status, admin])).r;
+      expect(await refund("pending")).toBe("refund_started");
+      expect((await orderRow(o.id)).payment_status).toBe("refund_due");
+      expect(await refund("failed")).toBe("refund_failed");
+      expect((await orderRow(o.id)).payment_status).toBe("refund_due");
+      const second = `rfnd_${randomUUID()}`;
+      const hook = async (type: string) => (await one<{ r: string }>("select process_payment_event($1, $2, '', $3, $4, 'INR', '', '', $5) r", [randomUUID(), type, o.pay, o.total, second])).r;
+      expect(await hook("refund.processed")).toBe("refunded");
+      // The other messages about it arrive late and twice.
+      expect(await hook("refund.processed")).toBe("repeated");
+      expect(await hook("refund.created")).toBe("repeated");
+      expect(await refund("processed", second)).toBe("repeated");
+      expect((await orderRow(o.id)).payment_status).toBe("refunded");
+      expect(await one("select refunded_amount::float a, status from payments where order_id = $1", [o.id])).toEqual({ a: o.total, status: "refunded" });
+      expect((await one<{ r: string }>("select record_refund('pay_nobody', 'rfnd_x', 10, 'processed') r")).r).toBe("unknown_payment");
+    });
+
+    it("tells the customer once about each step, and nobody else", async () => {
+      await setStock(10);
+      const buyer = await newUser();
+      const o = await onlineOrder(buyer);
+      await event("payment.failed", o.rzp, `pay_${randomUUID()}`, o.total);
+      await event("payment.failed", o.rzp, `pay_${randomUUID()}`, o.total);
+      await event("payment.captured", o.rzp, o.pay, o.total);
+      await event("order.paid", o.rzp, o.pay, o.total);
+      await pool.query("select set_order_status($1, 'confirmed', 'cancelled', 'Fabric fault', false, $2, 'admin')", [o.id, admin]);
+      for (const status of ["pending", "pending", "processed", "processed"]) await pool.query("select record_refund($1, $2, $3, $4)", [o.pay, `rfnd_${o.id}`, o.total, status]);
+      const sql = "select kind from customer_notifications where order_id = $1 order by id";
+      const mine = await as(buyer, sql, [o.id]);
+      expect(mine.rows.map((r) => r.kind).sort()).toEqual(["cancelled", "confirmed", "payment_failed", "payment_received", "placed", "refund_completed", "refund_started"]);
+      expect((await as(bala, sql, [o.id])).count).toBe(0);
+      expect((await as(null, sql, [o.id])).error).toMatch(/permission denied/);
+      for (const table of ["payment_attempts", "refunds"]) {
+        expect((await as(buyer, `select status from ${table} where order_id = $1`, [o.id])).count, table).toBeGreaterThan(0);
+        expect((await as(bala, `select status from ${table} where order_id = $1`, [o.id])).count, table).toBe(0);
+        expect((await as(buyer, `select actor_id from ${table}`)).error, table).toMatch(/permission denied/);
+        expect((await as(buyer, `delete from ${table}`)).error, table).toMatch(/permission denied/);
+      }
+      expect((await as(buyer, "select id from stock_movements")).count).toBe(0);
+      expect((await as(buyer, "select actor_id from order_status_history")).error).toMatch(/permission denied/);
+      expect((await as(buyer, "update customer_notifications set read_at = now()")).error).toMatch(/permission denied/);
     });
   });
 

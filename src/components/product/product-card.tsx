@@ -105,7 +105,7 @@ export function ProductCard({ product, priority = false, className, sizes = DEFA
                   <p className="mb-2 text-center text-[11px] font-semibold tracking-[0.12em] text-taupe uppercase">Select size</p>
                   <div className="grid grid-cols-3 gap-1.5">
                     {product.sizes.map((s) => (
-                      <button key={s} type="button" onClick={() => quickAdd(s)} disabled={!colorInStock(product, s)} className="h-11 border border-ink/15 text-[13px] font-medium transition-colors hover:border-ink hover:bg-ink hover:text-ivory disabled:pointer-events-none disabled:text-ink/30 disabled:line-through">
+                      <button key={s} type="button" aria-label={colorInStock(product, s) ? s : `${s} (out of stock)`} onClick={() => quickAdd(s)} disabled={!colorInStock(product, s)} className="h-11 border border-ink/15 text-[13px] font-medium transition-colors hover:border-ink hover:bg-ink hover:text-ivory disabled:pointer-events-none disabled:text-ink/30 disabled:line-through">
                         {s}
                       </button>
                     ))}

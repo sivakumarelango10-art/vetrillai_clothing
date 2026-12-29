@@ -7,7 +7,7 @@ import Link from "next/link";
 import { useState } from "react";
 import { toast } from "sonner";
 import { colorInStock } from "@/cms/catalog";
-import { useCatalog } from "@/cms/client/site-context";
+import { useKnownProducts } from "@/cms/client/site-context";
 import { cn } from "@/lib/utils";
 import { useCart } from "@/stores/cart";
 import { useUI } from "@/stores/ui";
@@ -59,12 +59,12 @@ function WishlistItem({ product }: { product: Product }) {
       </Link>
       <Price price={product.price} salePrice={product.salePrice} className="mt-1" />
       {soldOut ? (
-        <p className="mt-3 text-xs text-taupe">Sold out — we&apos;ll restock soon.</p>
+        <p className="mt-3 text-xs text-taupe">Out of stock. We&apos;ll keep it here for you.</p>
       ) : (
         <>
           <div className="mt-3 flex flex-wrap gap-1.5" role="group" aria-label="Size">
             {product.sizes.map((s) => (
-              <button key={s} onClick={() => setSize(s)} disabled={!colorInStock(product, s)} aria-pressed={size === s} className={cn("disabled:pointer-events-none disabled:text-ink/30 disabled:line-through h-8 min-w-9 touch:h-11 touch:min-w-11 border px-2 text-xs transition-colors", size === s ? "border-ink bg-ink text-ivory" : "border-ink/15 hover:border-ink")}>
+              <button key={s} aria-label={colorInStock(product, s) ? s : `${s} (out of stock)`} onClick={() => setSize(s)} disabled={!colorInStock(product, s)} aria-pressed={size === s} className={cn("disabled:pointer-events-none disabled:text-ink/30 disabled:line-through h-8 min-w-9 touch:h-11 touch:min-w-11 border px-2 text-xs transition-colors", size === s ? "border-ink bg-ink text-ivory" : "border-ink/15 hover:border-ink")}>
                 {s}
               </button>
             ))}
@@ -82,7 +82,7 @@ export function WishlistView({ compact = false }: { compact?: boolean }) {
   const hydrated = useUI((s) => s.hydrated);
   const ids = useWishlist((s) => s.ids);
   const clear = useWishlist((s) => s.clear);
-  const { products } = useCatalog();
+  const products = useKnownProducts();
   const list = ids.map((id) => products.find((p) => p.id === id)).filter((p): p is Product => Boolean(p));
 
   if (!hydrated) {

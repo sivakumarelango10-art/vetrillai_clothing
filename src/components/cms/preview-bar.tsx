@@ -19,7 +19,7 @@ export function PreviewBar() {
   );
   if (!preview || framed) return null;
   return (
-    <div role="status" className="fixed inset-x-3 bottom-3 z-[95] mx-auto flex max-w-xl items-center gap-3 rounded-full bg-[#111] px-4 py-2 text-[13px] text-white shadow-2xl sm:inset-x-auto sm:right-5 sm:left-auto">
+    <div role="status" data-preview-bar className="fixed inset-x-3 bottom-3 z-[95] mx-auto flex max-w-xl items-center gap-3 rounded-full bg-[#111] px-4 py-2 text-[13px] text-white shadow-2xl sm:inset-x-auto sm:right-5 sm:left-auto">
       <Eye className="size-4 shrink-0" />
       <span className="flex-1 truncate">Previewing the draft — visitors still see the published site.</span>
       <Link href="/admin" className="inline-flex min-h-9 items-center gap-1.5 rounded-full bg-white/10 px-3 hover:bg-white/20">

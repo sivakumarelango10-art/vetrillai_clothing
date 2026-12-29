@@ -1,6 +1,6 @@
 "use client";
 
-import { CircleCheck, Download, Layers, Plus, RefreshCw } from "lucide-react";
+import { CircleCheck, Download, History, Layers, Plus, RefreshCw } from "lucide-react";
 import Image from "next/image";
 import Link from "next/link";
 import { useMemo, useState } from "react";
@@ -8,24 +8,27 @@ import { categoryName, deriveStock, withStock } from "@/cms/catalog";
 import type { CmsProduct } from "@/cms/schema";
 import { stockPerSize, toRestock } from "@/cms/sizes";
 import { downloadCsv } from "@/lib/csv";
-import { formatDate } from "@/lib/format";
+import { countOf, formatDate } from "@/lib/format";
 import { cn } from "@/lib/utils";
 import { AdminButton, AdminPageHeader } from "../admin-ui";
 import { useEditor } from "../cms/editor-store";
-import { EmptyState, FilterSelect, Notice, Pagination, SearchInput, useTable } from "../cms/ui";
+import { EmptyState, FilterSelect, Notice, Pagination, Pill, SearchInput, useTable } from "../cms/ui";
 import { useStock } from "./live";
+import { useRead } from "./read";
 import { StockPill } from "./products-table";
+import { StockHistory } from "./stock-history";
 import { AddSize, Availability, RemoveSize, SizeChip, StockLoading, StockStepper, pieces, sizeList, stockId, useSizes } from "./size-stock";
 
-type Filter = "all" | "low" | "out";
+type Filter = "all" | "low" | "out" | "waiting";
 type Sort = "name" | "stock";
 /** Products on one page: all of them for now, without slowing the screen down once there are hundreds. */
 const PAGE = 50;
 
-function ProductStock({ product, category, low, lowSize }: { product: CmsProduct; category: string; low: number; lowSize: number }) {
+function ProductStock({ product, category, low, lowSize, waitlist }: { product: CmsProduct; category: string; low: number; lowSize: number; waitlist: number }) {
   const update = useEditor((s) => s.update);
   const { stock } = useStock();
   const [adding, setAdding] = useState(false);
+  const [history, setHistory] = useState(false);
   const [saved, setSaved] = useState(false);
   const patch = (p: Partial<CmsProduct>) => {
     setSaved(false);
@@ -50,6 +53,7 @@ function ProductStock({ product, category, low, lowSize }: { product: CmsProduct
             {product.sku && <span className="font-mono"> · {product.sku}</span>}
           </p>
         </div>
+        {waitlist > 0 && <Pill tone="outline">{countOf(waitlist, "customer")} waiting</Pill>}
         <StockPill product={status} />
         <span className="rounded-full bg-[#111] px-3 py-1.5 text-xs font-medium text-white tabular-nums">Total: {s.total.toLocaleString("en-IN")}</span>
       </div>
@@ -58,7 +62,10 @@ function ProductStock({ product, category, low, lowSize }: { product: CmsProduct
         <h3 className="inline-flex items-center gap-2 text-sm font-medium text-[#444]">
           <Layers className="size-4" aria-hidden /> {s.shared ? "One number for all sizes" : "Stock per size"}
         </h3>
-        <span className="flex gap-2">
+        <span className="flex flex-wrap gap-2">
+          <AdminButton variant="outline" className="h-9 px-3" onClick={() => setHistory(true)}>
+            <History /> History
+          </AdminButton>
           {s.shared && product.sizes.length > 0 && (
             <AdminButton variant="outline" className="h-9 px-3" onClick={s.split}>
               Set stock per size
@@ -112,6 +119,7 @@ function ProductStock({ product, category, low, lowSize }: { product: CmsProduct
         ) : null}
       </p>
       {s.dialog}
+      {history && <StockHistory product={product} onClose={() => setHistory(false)} />}
     </section>
   );
 }
@@ -122,6 +130,8 @@ export function InventoryScreen() {
   const threshold = badges.lowStockThreshold;
   const update = useEditor((s) => s.update);
   const { stock, error, at, refresh } = useStock();
+  // Customers who asked to hear when a sold-out piece is back.
+  const { data: waitlist } = useRead("waitlist", null);
   const [q, setQ] = useState("");
   const [filter, setFilter] = useState<Filter>("all");
   const [sort, setSort] = useState<Sort>("name");
@@ -133,7 +143,7 @@ export function InventoryScreen() {
   const term = q.trim().toLowerCase();
   const list = products.filter(
     (p) =>
-      (filter === "all" || (filter === "out" ? sizeOut(p) : low.has(p.id))) &&
+      (filter === "all" || (filter === "out" ? sizeOut(p) : filter === "waiting" ? Boolean(waitlist?.[p.id]) : low.has(p.id))) &&
       `${p.name} ${p.sku} ${categoryName(catalog, p.category)} ${p.variants.map((v) => v.sku).join(" ")}`.toLowerCase().includes(term),
   );
   const ordered = list.toSorted((a, b) => (sort === "stock" ? a.stock - b.stock : 0) || a.name.localeCompare(b.name));
@@ -195,10 +205,10 @@ export function InventoryScreen() {
           <div className="min-w-56 flex-1">
             <SearchInput value={q} onChange={(v) => (setQ(v), table.setPage(1))} placeholder="Search by product, category or SKU" />
           </div>
-          <FilterSelect label="Stock level" value={filter} onChange={(v) => (setFilter(v), table.setPage(1))} options={[{ value: "all", label: "Any stock level" }, { value: "low", label: "Running low" }, { value: "out", label: "A size is out of stock" }]} />
+          <FilterSelect label="Stock level" value={filter} onChange={(v) => (setFilter(v), table.setPage(1))} options={[{ value: "all", label: "Any stock level" }, { value: "low", label: "Running low" }, { value: "out", label: "A size is out of stock" }, { value: "waiting", label: "Customers are waiting" }]} />
           <FilterSelect label="Sort by" value={sort} onChange={setSort} options={[{ value: "name", label: "Name" }, { value: "stock", label: "Lowest stock first" }]} />
         </div>
-        {at === 0 ? <StockLoading /> : ordered.length === 0 ? <EmptyState title="Nothing matches" /> : table.rows.map((p) => <ProductStock key={p.id} product={raw.get(p.id)!} category={categoryName(catalog, p.category)} low={threshold} lowSize={badges.lowStockPerSize} />)}
+        {at === 0 ? <StockLoading /> : ordered.length === 0 ? <EmptyState title="Nothing matches" /> : table.rows.map((p) => <ProductStock key={p.id} product={raw.get(p.id)!} category={categoryName(catalog, p.category)} low={threshold} lowSize={badges.lowStockPerSize} waitlist={waitlist?.[p.id] ?? 0} />)}
         {at > 0 && <Pagination table={table} />}
       </div>
     </>

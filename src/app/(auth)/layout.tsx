@@ -2,11 +2,13 @@ import { ArrowLeft, Lock } from "lucide-react";
 import Image from "next/image";
 import Link from "next/link";
 import { Suspense } from "react";
+import { getContent } from "@/cms/content";
 import { AuthTabs } from "@/components/account/auth-tabs";
 import { AuthVisual } from "@/components/account/auth-visual";
 import { SITE } from "@/constants/site";
 
-export default function AuthLayout({ children }: { children: React.ReactNode }) {
+export default async function AuthLayout({ children }: { children: React.ReactNode }) {
+  const { whatsapp } = (await getContent()).settings.store;
   return (
     <div className="grid min-h-dvh bg-ivory lg:grid-cols-[1.05fr_1fr]">
       <AuthVisual />
@@ -39,7 +41,7 @@ export default function AuthLayout({ children }: { children: React.ReactNode }) 
           </span>
           <Link href="/privacy-policy" className="inline-flex min-h-11 min-w-11 items-center justify-center hover:text-ink">Privacy</Link>
           <Link href="/terms" className="inline-flex min-h-11 min-w-11 items-center justify-center hover:text-ink">Terms</Link>
-          <Link href="/contact" className="inline-flex min-h-11 min-w-11 items-center justify-center hover:text-ink">Help</Link>
+          <a href={whatsapp} target="_blank" rel="noreferrer" className="inline-flex min-h-11 min-w-11 items-center justify-center hover:text-ink">Help</a>
         </footer>
       </div>
     </div>

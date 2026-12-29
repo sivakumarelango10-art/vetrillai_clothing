@@ -26,7 +26,7 @@ vi.mock("next/server", () => ({ after: vi.fn() }));
 
 import { POST } from "@/app/api/webhooks/razorpay/route";
 import { verifyPayment } from "@/server/payments";
-import { checkoutSignatureValid, toPaise, webhookSignatureValid } from "@/server/razorpay";
+import { checkoutSignatureValid, refundPayment, toPaise, webhookSignatureValid } from "@/server/razorpay";
 
 const sign = (text: string, secret: string) => createHmac("sha256", secret).update(text).digest("hex");
 const payment = { id: "pay_1", order_id: "order_1", amount: 149900, currency: "INR", status: "captured", method: "upi" };
@@ -78,12 +78,29 @@ describe("payment webhook", () => {
     expect(await (await send({ event: "invoice.paid", payload: {} })).json()).toEqual({ outcome: "ignored" });
     expect(db.rpc).not.toHaveBeenCalled();
   });
+  it("a refund counts as done only when Razorpay says it was processed", async () => {
+    const refund = (event: string, status?: string) => send({ event, payload: { payment: { entity: payment }, refund: { entity: { id: "rfnd_1", amount: 149900, status } } } }, { id: `evt_${event}_${status}` });
+    for (const [event, status, type] of [["refund.created", "pending", "refund.created"], ["refund.created", "processed", "refund.processed"], ["refund.processed", undefined, "refund.processed"], ["refund.failed", "failed", "refund.failed"]] as const) {
+      await refund(event, status);
+      expect(db.rpc).toHaveBeenLastCalledWith("process_payment_event", expect.objectContaining({ p_type: type, p_refund_id: "rfnd_1", p_provider_payment_id: "pay_1", p_amount: 1499 }));
+    }
+  });
   it("asks for the event again when the database fails, without leaking why", async () => {
     db.rpc.mockResolvedValue({ data: null, error: { message: "secret detail" } });
     const res = await send({ event: "payment.captured", payload: { payment: { entity: payment } } });
     expect(res.status).toBe(500);
     expect(await res.text()).not.toContain("secret detail");
   });
+});
+
+it("pressing refund twice sends the same key, a try after a failed refund a new one", async () => {
+  const fetcher = vi.fn<(url: string, init: RequestInit) => Promise<Response>>(async () => Response.json({ id: "rfnd_1", status: "pending" }));
+  vi.stubGlobal("fetch", fetcher);
+  for (const failed of [0, 0, 1]) await refundPayment("pay_1", 1499, failed);
+  const keys = fetcher.mock.calls.map(([, init]) => new Headers(init.headers).get("x-refund-idempotency"));
+  expect(keys[0]).toBe(keys[1]);
+  expect(keys[2]).not.toBe(keys[0]);
+  expect(keys[0]!.length).toBeGreaterThanOrEqual(10);
 });
 
 describe("payment check after checkout", () => {

@@ -1,9 +1,9 @@
 import { expect, test } from "@playwright/test";
-import { BUYER, OWNER, PRODUCT, signIn } from "./helpers";
+import { BUYER, OWNER, PRODUCT, signIn, sql } from "./helpers";
 
 const PUBLIC = ["/", "/shop", `/product/${PRODUCT.slug}`, "/collections/linen-and-light", "/cart", "/wishlist", "/about", "/contact", "/faq", "/login", "/register", "/forgot-password", "/terms"];
-const ACCOUNT = ["/account", "/account/orders", "/account/addresses", "/account/settings", "/checkout"];
-const ADMIN = ["", "/analytics", "/products", "/products/vt-000", "/badges", "/categories", "/collections", "/inventory", "/orders", "/customers", "/reviews", "/messages", "/website/homepage", "/website/pages", "/website/header", "/website/footer", "/website/design", "/website/media", "/website/versions", "/marketing/campaigns", "/marketing/coupons", "/marketing/banners", "/marketing/announcements", "/content/faq", "/content/policies", "/settings/store", "/settings/payments", "/settings/errors", "/settings/account"].map((p) => `/admin${p}`);
+const ACCOUNT = ["/account", "/account/orders", "/account/notifications", "/account/addresses", "/account/settings", "/checkout"];
+const ADMIN = ["", "/analytics", "/products", "/products/vt-000", "/products/new", "/products?view=categories", "/products?view=collections", "/badges", "/inventory", "/orders", "/customers", "/reviews", "/website/homepage", "/website/pages", "/website/header", "/website/footer", "/website/design", "/website/media", "/website/versions", "/marketing/campaigns", "/marketing/coupons", "/marketing/banners", "/marketing/announcements", "/content/faq", "/content/policies", "/settings/store", "/settings/payments", "/settings/errors", "/settings/account"].map((p) => `/admin${p}`);
 
 for (const [name, email, paths] of [["public", "", PUBLIC], ["account", BUYER, ACCOUNT], ["admin", OWNER, ADMIN]] as const) {
   test(`${name} pages load without errors or sideways scrolling`, async ({ page }, info) => {
@@ -27,6 +27,9 @@ for (const [name, email, paths] of [["public", "", PUBLIC], ["account", BUYER, A
   });
 }
 
+// More sign-ins than one person may try in ten minutes.
+test.beforeEach(() => sql("truncate private.rate_limits"));
+
 test("the menu, search and bag open at the first tap, also right after the page loads, and close on another page", async ({ page, isMobile }) => {
   for (const [button, close] of [...(isMobile ? [["Open menu", "Close menu"]] : []), ["Search", "Close search"], [/^Shopping bag/, "Close bag"]] as const) {
     await page.goto("/shop");
@@ -45,4 +48,23 @@ test("the menu, search and bag open at the first tap, also right after the page 
   await page.locator("[role=dialog] a[href^='/product/']").first().click();
   await expect(page).toHaveURL(/\/product\//);
   await expect(page.getByRole("button", { name: "Close search" })).toHaveCount(0);
+});
+
+test("an order fits the screen, for the customer and in the admin panel", async ({ browser }, info) => {
+  test.setTimeout(90_000);
+  const orders = await sql<{ id: string; status: string }>("select distinct on (status) id, status from public.orders where status in ('delivered', 'cancelled') order by status, created_at");
+  expect(orders.map((o) => o.status)).toEqual(["cancelled", "delivered"]);
+  for (const [email, path, name] of [[BUYER, "/account/orders/", "customer"], [OWNER, "/admin/orders?open=", "admin"]] as const) {
+    const page = await (await browser.newContext(info.project.use)).newPage();
+    await signIn(page, email);
+    for (const o of orders) {
+      await page.goto(`${path}${o.id}`);
+      const box = name === "admin" ? page.getByRole("dialog") : page.locator("main");
+      await expect(box.getByText(o.status === "delivered" ? "Delivered" : "Cancelled").first()).toBeVisible();
+      const over = await box.evaluate((el) => Math.max(el.scrollWidth - el.clientWidth, document.documentElement.scrollWidth - document.documentElement.clientWidth));
+      expect(over, `${name} ${o.status}`).toBeLessThanOrEqual(1);
+      await page.waitForTimeout(800);
+      await page.screenshot({ path: `test-results/shots/${info.project.name}_${name}_${o.status}.png`, fullPage: name === "customer" });
+    }
+  }
 });

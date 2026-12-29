@@ -132,13 +132,13 @@ export function AccountOverview({ user, orders }: { user: CurrentUser; orders: O
 
 /* ----------------------------- Orders ----------------------------- */
 export function OrdersList({ orders }: { orders: OrderCardData[] }) {
-  const [tab, setTab] = useState<"all" | "active" | "delivered">("all");
-  const filtered = orders.filter((o) => (tab === "all" ? true : tab === "delivered" ? o.status === "delivered" : !["delivered", "cancelled", "returned"].includes(o.status)));
+  const [tab, setTab] = useState<"all" | "active" | "delivered" | "cancelled">("all");
+  const filtered = orders.filter((o) => (tab === "all" ? true : tab === "delivered" || tab === "cancelled" ? o.status === tab : !["delivered", "cancelled", "returned"].includes(o.status)));
   return (
     <div>
-      <div className="mb-6 flex gap-2">
-        {(["all", "active", "delivered"] as const).map((t) => (
-          <button key={t} onClick={() => setTab(t)} className={cn("relative min-h-11 px-4 py-2 text-sm capitalize transition-colors", tab === t ? "text-ivory" : "text-ink/70 hover:text-ink")}>
+      <div className="mb-6 flex flex-wrap gap-x-1 gap-y-2 sm:gap-x-2">
+        {(["all", "active", "delivered", "cancelled"] as const).map((t) => (
+          <button key={t} type="button" aria-pressed={tab === t} onClick={() => setTab(t)} className={cn("relative min-h-11 px-4 py-2 text-sm capitalize transition-colors", tab === t ? "text-ivory" : "text-ink/70 hover:text-ink")}>
             {tab === t && <motion.span layoutId="orders-tab" className="absolute inset-0 rounded-full bg-ink" />}
             <span className="relative">{t}</span>
           </button>
@@ -255,7 +255,7 @@ const pwSchema = z
   .refine((d) => d.next === d.confirm, { path: ["confirm"], message: "Passwords don't match" });
 
 const PREFERENCES: { key: keyof NotificationPreferences; label: string; desc: string }[] = [
-  { key: "orderUpdates", label: "Order updates", desc: "Emails when your order is confirmed, shipped and delivered" },
+  { key: "orderUpdates", label: "Order updates", desc: "Emails when your order is confirmed, processed, dispatched and delivered" },
   { key: "newDrops", label: "New drops", desc: "Be first to know when a new batch lands" },
   { key: "restockAlerts", label: "Restock alerts", desc: "When a sold-out piece you asked about is back" },
 ];

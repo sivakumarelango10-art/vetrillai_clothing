@@ -2,7 +2,7 @@
 
 import { useEffect, useMemo, useState } from "react";
 import { availableFor, effectivePrice } from "@/cms/catalog";
-import { useCatalog, useSettings } from "@/cms/client/site-context";
+import { useKnownProducts, useSettings } from "@/cms/client/site-context";
 import type { Quote } from "@/lib/checkout-messages";
 import { computeTotals, quoteTotals, type Totals } from "@/lib/pricing";
 import { call } from "@/lib/call";
@@ -19,7 +19,7 @@ export interface BagItem extends CartItem {
 /** The bag with today's names, prices and stock instead of the ones saved when it was filled. */
 export function useBag(): BagItem[] {
   const items = useCart((s) => s.items);
-  const { products } = useCatalog();
+  const products = useKnownProducts();
   return useMemo(() => {
     const byId = new Map(products.map((p) => [p.id, p]));
     return items.map((i) => {

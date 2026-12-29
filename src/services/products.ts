@@ -17,6 +17,11 @@ export async function getProductBySlug(slug: string): Promise<Product | undefine
   return (await getContent()).catalog.products.find((p) => p.slug === slug);
 }
 
+/** A published product without a single piece left. No list shows it, but its own address explains that. */
+export async function getSoldOutBySlug(slug: string): Promise<Product | undefined> {
+  return (await getContent()).soldOut?.find((p) => p.slug === slug);
+}
+
 export async function getProductSlugs(): Promise<string[]> {
   const slugs = (await getContent()).catalog.products.map((p) => p.slug);
   return slugs.length ? slugs : ["__none__"];

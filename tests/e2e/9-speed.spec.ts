@@ -1,5 +1,5 @@
 import { expect, test, type Page } from "@playwright/test";
-import { BUYER, DEVELOPER, OWNER, PRODUCT, signIn } from "./helpers";
+import { BUYER, DEVELOPER, OWNER, PRODUCT, signIn, sql } from "./helpers";
 
 /* Admin screens load side by side, show what they already know, and survive a new version of the site. */
 
@@ -15,6 +15,9 @@ async function hold(page: Page, ...names: string[]) {
 }
 const figures = (page: Page) => page.getByText("Average paid order", { exact: true });
 const go = (page: Page, name: string) => page.getByRole("navigation").getByRole("link", { name, exact: true }).first().click();
+
+// More sign-ins than one person may try in ten minutes.
+test.beforeEach(() => sql("truncate private.rate_limits"));
 
 test("a slow request doesn't hold up the screen that is open", async ({ page }) => {
   await signIn(page, OWNER);

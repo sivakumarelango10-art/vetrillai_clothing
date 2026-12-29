@@ -29,7 +29,8 @@ export async function GET(request: Request) {
     const refused = result?.error;
     if (refused) after(() => logError({ source: "auth", route: "callback", status: 401, code: "INVALID_LINK", error: refused.code }));
     const user = result?.data.user;
-    if (user) target = landingPath(await completeSignIn(user), type === "recovery" ? "/reset-password" : params.get("next"));
+    const next = params.get("next");
+    if (user) target = landingPath(await completeSignIn(user), type === "recovery" && !next?.startsWith("/reset-password") ? "/reset-password" : next);
     // The visitor pressed Cancel on Google's page.
     else if (params.get("error") === "access_denied" && !params.get("error_code")) target = "/login";
   } catch (e) {

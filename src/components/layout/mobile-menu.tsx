@@ -8,6 +8,7 @@ import { useRouter } from "next/navigation";
 import { useState } from "react";
 import { useSite } from "@/cms/client/site-context";
 import { useEscape, useFocusTrap, useLockScroll } from "@/hooks/use-overlay";
+import { newTab } from "@/lib/utils";
 import { useCart } from "@/stores/cart";
 import { useSession, useUI } from "@/stores/ui";
 import { useWishlist } from "@/stores/wishlist";
@@ -85,7 +86,7 @@ export function MobileMenu() {
                 <ul>
                   {primary.map((l, i) => (
                     <motion.li key={l.href} initial={{ opacity: 0, x: -16 }} animate={{ opacity: 1, x: 0 }} transition={{ delay: 0.08 + i * 0.04, duration: 0.45, ease: EASE }} className="border-b border-ink/8">
-                      <Link href={l.href} className="flex min-h-14 items-center justify-between font-display text-[1.65rem] leading-none text-ink active:text-olive">
+                      <Link href={l.href} {...newTab(l.href)} className="flex min-h-14 items-center justify-between font-display text-[1.65rem] leading-none text-ink active:text-olive">
                         {l.label}
                         <ChevronRight className="size-4 text-taupe" />
                       </Link>
@@ -132,7 +133,7 @@ export function MobileMenu() {
               </motion.ul>
 
               <div className="grid grid-cols-2 gap-x-4 gap-y-1 px-5 py-6 text-[13px] text-ink/70">
-                <Link href="/contact" className="flex min-h-11 items-center">Contact us</Link>
+                <a href={site.settings.store.whatsapp} target="_blank" rel="noreferrer" className="flex min-h-11 items-center">Contact us</a>
                 <Link href="/faq" className="flex min-h-11 items-center">FAQ</Link>
                 <Link href="/shipping-policy" className="flex min-h-11 items-center">Shipping</Link>
                 <Link href="/returns" className="flex min-h-11 items-center">Returns</Link>

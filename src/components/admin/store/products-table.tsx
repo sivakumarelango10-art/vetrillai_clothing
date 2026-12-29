@@ -7,12 +7,13 @@ import { useRouter } from "next/navigation";
 import { useState } from "react";
 import { toast } from "sonner";
 import { categoryName, deriveStock, discountPercent, effectivePrice, withStock } from "@/cms/catalog";
-import { newId, productSchema, type CmsProduct } from "@/cms/schema";
+import { categorySchema, newId, productSchema, type CmsProduct } from "@/cms/schema";
 import { formatPrice, storeDay } from "@/lib/format";
 import { AdminButton, AdminPageHeader, Panel } from "../admin-ui";
 import { useEditor } from "../cms/editor-store";
 import { ainput, alabel } from "../cms/fields";
 import { useStock } from "./live";
+import { CreateDialog } from "./taxonomy";
 import { ConfirmDialog, EmptyState, FilterSelect, IconBtn, Pagination, Pill, ROW_LINK, SearchInput, TableWrap, Th, uniqueSlug, useTable } from "../cms/ui";
 
 const STOCK_LABEL = { in_stock: "In stock", low_stock: "Low stock", out_of_stock: "Out of stock" } as const;
@@ -204,6 +205,7 @@ export function NewProduct() {
   const [name, setName] = useState("");
   const [category, setCategory] = useState(catalog.categories[0]?.slug ?? "");
   const [price, setPrice] = useState("");
+  const [adding, setAdding] = useState(false);
   const amount = Number(price);
   const valid = name.trim().length >= 2 && category !== "" && amount > 0;
   return (
@@ -234,6 +236,9 @@ export function NewProduct() {
               ))}
             </select>
           </label>
+          <button type="button" onClick={() => setAdding(true)} className="-mt-2 inline-flex min-h-9 items-center gap-1.5 text-xs font-medium underline underline-offset-2 touch:min-h-11">
+            <Plus className="size-3.5" /> Add a category
+          </button>
           <label className="block">
             <span className={alabel}>Price (₹)</span>
             <input required type="number" min={1} step="any" inputMode="decimal" value={price} onChange={(e) => setPrice(e.target.value)} className={ainput} />
@@ -248,6 +253,19 @@ export function NewProduct() {
           </div>
         </form>
       </Panel>
+      {adding && (
+        <CreateDialog
+          kind="category"
+          max={60}
+          taken={catalog.categories.map((c) => c.slug)}
+          onClose={() => setAdding(false)}
+          onCreate={(slug, label) => {
+            update((c) => ({ ...c, catalog: { ...c.catalog, categories: [...c.catalog.categories, categorySchema.parse({ slug, name: label })] } }));
+            setCategory(slug);
+            setAdding(false);
+          }}
+        />
+      )}
     </div>
   );
 }

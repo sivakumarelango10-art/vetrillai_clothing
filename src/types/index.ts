@@ -176,6 +176,45 @@ export interface OrderSummary {
   total: number;
 }
 
+export interface Tracking {
+  courier: string;
+  number: string;
+  /** A secure address on the courier's website, or empty. */
+  url: string;
+}
+
+/** One try to pay, or cash that was handed over. */
+export interface PaymentAttempt {
+  status: "started" | "cancelled" | "failed" | "paid" | "duplicate" | "mismatch";
+  amount: number;
+  method: string;
+  reason: string;
+  date: string;
+  /** The payment provider's number. Only filled in for staff. */
+  reference: string;
+}
+
+export interface Refund {
+  status: "pending" | "processed" | "failed";
+  amount: number;
+  date: string;
+  processedAt: string;
+  reference: string;
+}
+
+export interface StockMovement {
+  id: number;
+  option: string;
+  previous: number;
+  quantity: number;
+  change: number;
+  kind: "opening" | "sale" | "cancelled" | "expired" | "returned" | "late_payment" | "adjusted" | "other";
+  orderId: string;
+  orderNumber: string;
+  actor: string;
+  date: string;
+}
+
 export interface Order extends OrderSummary {
   customerPhone: string;
   delivery: "standard" | "priority";
@@ -189,7 +228,32 @@ export interface Order extends OrderSummary {
   expiresAt: string;
   address: AddressFields;
   timeline: { status: OrderStatus; date: string; note: string }[];
-  payment: { method: string; refunded: number; failureReason: string; providerId: string };
+  /** What ended a cancelled order, and why in words. */
+  cancelReason: "" | "expired" | "customer" | "store";
+  cancelNote: string;
+  tracking: Tracking;
+  attempts: PaymentAttempt[];
+  refunds: Refund[];
+  /** The provider's references and the failure reason are only filled in for staff. */
+  payment: { method: string; refunded: number; paidAt: string; failureReason: string; providerId: string; providerOrderId: string };
+}
+
+/** What the admin panel shows on top: who did what, and what the order did to the stock. */
+export interface StaffOrder extends Order {
+  timeline: { status: OrderStatus; date: string; note: string; by: string }[];
+  stock: StockMovement[];
+}
+
+export type NoticeKind = "placed" | "confirmed" | "processing" | "dispatched" | "delivered" | "cancelled" | "returned" | "payment_received" | "payment_failed" | "refund_started" | "refund_completed";
+
+/** A message in the customer's account. */
+export interface OrderNotice {
+  id: number;
+  kind: NoticeKind;
+  orderId: string;
+  orderNumber: string;
+  date: string;
+  read: boolean;
 }
 
 export interface CustomerRow {

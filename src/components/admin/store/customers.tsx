@@ -1,17 +1,19 @@
 "use client";
 
+import { Download } from "lucide-react";
 import { useState } from "react";
 import { toast } from "sonner";
 import { Dialog, DialogDescription, DialogHeader, DialogTitle } from "@/components/ui/dialog";
 import { isStaff } from "@/lib/admin-sections";
-import { formatDate, formatPrice } from "@/lib/format";
-import { setCustomerStatusAction } from "@/server/actions/admin";
+import { downloadCsv } from "@/lib/csv";
+import { formatDate, formatPrice, storeDay } from "@/lib/format";
+import { exportSubscribersAction, setCustomerStatusAction } from "@/server/actions/admin";
 import type { CustomerRow } from "@/types";
 import { AdminLink } from "../access";
 import { AdminButton, AdminPageHeader, Panel } from "../admin-ui";
 import { AdminDialogContent, EmptyState, FilterSelect, formatDateTime, Loading, Notice, Pagination, Pill, ROW_LINK, SearchInput, TableWrap, Th } from "../cms/ui";
 import { attempt, useDebounced } from "./live";
-import { OrderPill } from "./orders";
+import { OrderPill } from "./order-dialog";
 import { useRead } from "./read";
 
 const AccountPill = ({ c }: { c: CustomerRow }) => (isStaff(c.role) ? <Pill tone="solid">{c.role === "developer" ? "Developer" : "Administrator"}</Pill> : c.status === "suspended" ? <Pill tone="danger">Suspended</Pill> : <Pill>Active</Pill>);
@@ -94,6 +96,23 @@ function CustomerDialog({ customer: c, onClose, onChanged }: { customer: Custome
   );
 }
 
+/** The addresses people left in the newsletter form. */
+function NewsletterExport() {
+  const { data: count } = useRead("subscribers", null);
+  const [busy, setBusy] = useState(false);
+  const save = async () => {
+    setBusy(true);
+    const res = await attempt(exportSubscribersAction());
+    if (res) downloadCsv("newsletter.csv", [["Email", "Subscribed on"], ...res.data.map((r) => [r.email, storeDay(r.date)])]);
+    setBusy(false);
+  };
+  return (
+    <AdminButton variant="outline" disabled={!count || busy} onClick={() => void save()}>
+      <Download /> Newsletter emails{count !== null && ` (${count.toLocaleString("en-IN")})`}
+    </AdminButton>
+  );
+}
+
 export function CustomersScreen() {
   const [q, setQ] = useState("");
   const [status, setStatus] = useState<"all" | "active" | "suspended">("all");
@@ -105,7 +124,7 @@ export function CustomersScreen() {
   const open = data?.rows.find((c) => c.id === openId);
   return (
     <>
-      <AdminPageHeader title="Customers" description="Everyone with an account. Spending counts paid orders." />
+      <AdminPageHeader title="Customers" description="Everyone with an account. Spending counts paid orders." actions={<NewsletterExport />} />
       <Panel>
         <div className="flex flex-wrap gap-2">
           <div className="min-w-56 flex-1">

@@ -69,7 +69,7 @@ function Row({ item, count, handle, onEdit, onToggle, onDelete }: { item: { name
 }
 
 /** Asks for the name first, because the web address is made from it and then stays the same. */
-function CreateDialog({ kind, max, taken, onClose, onCreate }: { kind: "category" | "collection"; max: number; taken: string[]; onClose: () => void; onCreate: (slug: string, name: string) => void }) {
+export function CreateDialog({ kind, max, taken, onClose, onCreate }: { kind: "category" | "collection"; max: number; taken: string[]; onClose: () => void; onCreate: (slug: string, name: string) => void }) {
   const [name, setName] = useState("");
   const slug = uniqueSlug(slugify(name) || kind, taken);
   return (

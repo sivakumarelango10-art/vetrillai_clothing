@@ -6,7 +6,7 @@ import type { Role } from "@/types";
  * (the database refuses them too, see supabase/migrations/0005_developer_role.sql).
  */
 export const HIDEABLE_SECTIONS = [
-  "badges", "categories", "collections", "inventory", "orders", "reviews", "messages",
+  "badges", "inventory", "orders", "reviews",
   "website/homepage", "website/pages", "website/header", "website/footer", "website/design", "website/media", "website/preview", "website/versions",
   "marketing/campaigns", "marketing/coupons", "marketing/banners", "marketing/announcements",
   "content/testimonials", "content/social", "content/faq", "content/policies",

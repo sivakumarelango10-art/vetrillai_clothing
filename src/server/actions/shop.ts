@@ -6,7 +6,7 @@ import { z } from "zod";
 import { getContent, INVENTORY_TAG } from "@/cms/content";
 import { isStaff } from "@/lib/admin-sections";
 import { couponMessage, quoteMessage, type Quote, type QuoteProblem } from "@/lib/checkout-messages";
-import { addressSchema, checkoutSchema, contactSchema, emailField, profileSchema, quoteSchema, reviewSchema, savedAddressSchema } from "@/lib/schemas";
+import { addressSchema, checkoutSchema, emailField, profileSchema, quoteSchema, reviewSchema, savedAddressSchema } from "@/lib/schemas";
 import type { Address, NotificationPreferences } from "@/types";
 import { createClient } from "@/utils/supabase/server";
 import { myAddresses } from "../account";
@@ -29,8 +29,8 @@ const needDb = () => {
 };
 
 async function nameOf() {
-  const { catalog } = await getContent();
-  const names = new Map(catalog.products.map((p) => [p.id, p.name]));
+  const { catalog, soldOut = [] } = await getContent();
+  const names = new Map([...catalog.products, ...soldOut].map((p) => [p.id, p.name]));
   return ({ productId: id }: { productId: string }) => names.get(id) ?? "One of your pieces";
 }
 
@@ -132,13 +132,35 @@ export async function verifyPaymentAction(input: z.input<typeof paymentInput>) {
   });
 }
 
-export async function cancelOrderAction(orderId: string) {
+/** The customer closed the payment window without paying. The order stays open until the hold on its pieces ends. */
+export async function closePaymentAction(orderId: string) {
+  return action("closePayment", async () => {
+    needDb();
+    const user = await requireUser();
+    await rateLimit("account", user.id);
+    const { error } = await serverDb().rpc("close_payment_attempt", { p_user: user.id, p_order: uuid.parse(orderId) });
+    check(error, "close payment");
+  });
+}
+
+/** Marks messages as read up to the newest one on the customer's screen. */
+export async function readNoticesAction(upTo: number) {
+  return action("readNotices", async () => {
+    needDb();
+    const user = await requireUser();
+    await rateLimit("account", user.id);
+    const { error } = await serverDb().from("customer_notifications").update({ read_at: new Date().toISOString() }).eq("user_id", user.id).is("read_at", null).lte("id", z.number().int().positive().parse(upTo));
+    check(error, "read notifications");
+  });
+}
+
+export async function cancelOrderAction(orderId: string, reason = "") {
   return action("cancelOrder", async () => {
     needDb();
     const user = await requireUser();
     await rateLimit("account", user.id);
     const id = uuid.parse(orderId);
-    const done = must(await serverDb().rpc("cancel_my_order", { p_user: user.id, p_order: id }), "cancel order");
+    const done = must(await serverDb().rpc("cancel_my_order", { p_user: user.id, p_order: id, p_note: z.string().trim().max(300, "Keep the reason under 300 characters").parse(reason) }), "cancel order");
     if (!done) throw new UserError("This order can't be cancelled online any more. Please contact us.");
     updateTag(INVENTORY_TAG);
     after(() => notifyOrder(id, "cancelled"));
@@ -289,17 +311,6 @@ export async function requestRestockAction(id: string) {
     const { user, db } = await account();
     const { error } = await db.from("restock_requests").upsert({ user_id: user.id, product_id: pid }, { onConflict: "user_id,product_id", ignoreDuplicates: true });
     check(error, "restock request");
-  });
-}
-
-export async function sendMessageAction(input: z.input<typeof contactSchema>) {
-  return action("sendMessage", async () => {
-    needDb();
-    const v = contactSchema.parse(input);
-    await rateLimit("contact", v.email);
-    const user = await getUser();
-    const { error } = await serverDb().from("contact_messages").insert({ user_id: user?.id ?? null, name: v.name, email: v.email, phone: v.phone, topic: v.topic, order_number: v.orderNumber, message: v.message });
-    check(error, "contact message");
   });
 }
 

@@ -1,7 +1,7 @@
 "use client";
 
 import { call } from "@/lib/call";
-import { startPaymentAction, verifyPaymentAction } from "@/server/actions/shop";
+import { closePaymentAction, startPaymentAction, verifyPaymentAction } from "@/server/actions/shop";
 
 /* Razorpay's own payment window. Card details are typed into Razorpay's page and never reach this site. */
 
@@ -59,7 +59,11 @@ export async function payForOrder(orderId: string, store: { name: string }): Pro
       rzp.on("payment.failed", (r) => (failure = r.error?.description ?? ""));
       rzp.open();
     });
-    if (!response) return { status: "closed", message: failure || "Payment wasn't completed." };
+    if (!response) {
+      // Only for the payment history: the order stays open and can be paid whether or not this arrives.
+      void call(closePaymentAction(orderId));
+      return { status: "closed", message: failure || "Payment wasn't completed. You haven't been charged." };
+    }
     const checked = await call(verifyPaymentAction({ orderId: response.razorpay_order_id, paymentId: response.razorpay_payment_id, signature: response.razorpay_signature }));
     // The webhook settles a payment this check couldn't, so never tell someone who paid to pay again.
     if (!checked.ok) return { status: "error", message: checked.error };

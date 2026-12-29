@@ -3,6 +3,7 @@
 import { create } from "zustand";
 import { persist } from "zustand/middleware";
 import { availableFor } from "@/cms/catalog";
+import { MAX_PER_ITEM, orderable } from "@/lib/quantity";
 import type { CartItem, Product, Size } from "@/types";
 
 /*
@@ -17,7 +18,8 @@ interface CartState {
   /** Returns how many pieces were added (0 when no more are available). */
   addItem: (product: Product, opts: { size: Size; color?: string; quantity?: number }) => number;
   removeItem: (key: string) => void;
-  updateQuantity: (key: string, quantity: number) => void;
+  /** Keeps the number between 1 and what is available. */
+  updateQuantity: (key: string, quantity: number, available?: number) => void;
   clear: () => void;
   /** Puts removed lines back (undo), unless the piece was added again meanwhile. */
   restore: (removed: CartItem[]) => void;
@@ -37,8 +39,8 @@ export const useCart = create<CartState>()(
         const colorName = color || product.colors[0]?.name || "Default";
         const key = lineKey(product.id, size, colorName);
         const existing = get().items.find((i) => i.key === key);
-        const max = Math.min(10, availableFor(product, size, colorName));
-        const total = Math.min(max, (existing?.quantity ?? 0) + quantity);
+        const max = orderable(availableFor(product, size, colorName));
+        const total = Math.min(max, (existing?.quantity ?? 0) + Math.max(1, Math.trunc(quantity) || 1));
         const added = total - (existing?.quantity ?? 0);
         if (added <= 0) return 0;
         const item: CartItem = {
@@ -57,12 +59,7 @@ export const useCart = create<CartState>()(
         return added;
       },
       removeItem: (key) => set({ items: get().items.filter((i) => i.key !== key) }),
-      updateQuantity: (key, quantity) =>
-        set({
-          items: get()
-            .items.map((i) => (i.key === key ? { ...i, quantity: Math.max(0, Math.min(10, quantity)) } : i))
-            .filter((i) => i.quantity > 0),
-        }),
+      updateQuantity: (key, quantity, available = MAX_PER_ITEM) => set({ items: get().items.map((i) => (i.key === key ? { ...i, quantity: Math.max(1, Math.min(orderable(available), Math.trunc(quantity) || 1)) } : i)) }),
       clear: () => set({ items: [], coupon: null, couponNote: "" }),
       restore: (removed) => set({ items: [...get().items, ...removed.filter((r) => !get().items.some((i) => i.key === r.key))] }),
       applyCoupon: (coupon) => set({ coupon, couponNote: "" }),

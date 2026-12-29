@@ -623,14 +623,14 @@ export const SECTION_META: Record<SectionType, { label: string; description: str
     ],
   },
   contact: {
-    label: "Contact details & form",
-    description: "Contact channels with the enquiry form.",
+    label: "Contact details",
+    description: "Contact channels with a button that opens WhatsApp.",
     category: "Social & engagement",
     icon: "MessageCircle",
     fields: [
       ...headingFields(false),
       { kind: "textarea", key: "intro", label: "Introduction" },
-      { kind: "toggle", key: "showForm", label: "Show enquiry form" },
+      { kind: "toggle", key: "showForm", label: "Show the WhatsApp button" },
       {
         kind: "list",
         key: "channels",

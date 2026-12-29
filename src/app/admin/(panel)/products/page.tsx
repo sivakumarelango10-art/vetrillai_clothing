@@ -1,8 +1,8 @@
 import type { Metadata } from "next";
-import { ProductsTable } from "@/components/admin/store/products-table";
+import { ProductsScreen } from "@/components/admin/store/products-screen";
 
 export const metadata: Metadata = { title: "Products" };
 
 export default function Page() {
-  return <ProductsTable />;
+  return <ProductsScreen />;
 }

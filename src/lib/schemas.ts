@@ -51,6 +51,20 @@ export const checkoutSchema = quoteSchema.extend({
   saveAddress: z.boolean().default(false),
 });
 
+/** Only secure links: an address like "javascript:" must never become a button for customers. */
+export const trackingSchema = z
+  .object({
+    courier: z.string().trim().max(60, "Keep the courier's name under 60 characters").default(""),
+    number: z.string().trim().max(60, "Keep the tracking number under 60 characters").default(""),
+    url: z
+      .string()
+      .trim()
+      .max(500, "This link is too long")
+      .refine((v) => !v || (/^https:\/\/[^\s/]+\.[^\s]+$/.test(v) && URL.canParse(v)), "Enter the full link, starting with https://")
+      .default(""),
+  })
+  .refine((v) => Boolean(v.courier) || !(v.number || v.url), { path: ["courier"], message: "Enter the courier's name" });
+
 export const reviewSchema = z.object({
   productId: z.string().min(1).max(100),
   rating: z.number().int().min(1, "Choose a rating").max(5),
@@ -58,13 +72,4 @@ export const reviewSchema = z.object({
   body: z.string().trim().min(20, "Tell us a little more (20+ characters)").max(2000),
   author: z.string().trim().min(2, "Enter your name").max(60),
   size: z.string().trim().max(10).default(""),
-});
-
-export const contactSchema = z.object({
-  name: z.string().trim().min(2, "Please tell us your name").max(120),
-  email: emailField,
-  phone: optionalPhone,
-  topic: z.string().trim().min(1, "Choose a topic").max(60),
-  orderNumber: z.string().trim().max(30),
-  message: z.string().trim().min(15, "A few more words, please (15+ characters)").max(4000),
 });

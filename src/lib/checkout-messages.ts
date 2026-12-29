@@ -1,4 +1,4 @@
-import { formatPrice } from "./format";
+import { countOf, formatPrice } from "./format";
 import type { Basket } from "./schemas";
 
 /* What the database's pricing answers mean, in words. */
@@ -58,8 +58,8 @@ export function quoteMessage(p: QuoteProblem, names: (key: Pick<Basket[number], 
         .map((x) => {
           const what = `${names(x)} (${x.size}${x.color === "Default" ? "" : `, ${x.color}`})`;
           if (x.reason === "quantity") return `${what}: order 1 to 10 pieces.`;
-          if (x.reason === "stock" && x.available > 0) return `${what}: only ${x.available} left.`;
-          return `${what} is sold out. Please remove it from your bag.`;
+          if (x.reason === "stock" && x.available > 0) return `${what}: only ${countOf(x.available, "piece")} available. Please lower the quantity.`;
+          return `${what} is out of stock. Please remove it from your bag.`;
         })
         .join(" ");
     case "coupon":

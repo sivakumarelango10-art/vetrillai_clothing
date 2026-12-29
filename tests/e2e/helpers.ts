@@ -36,12 +36,20 @@ export async function direct(email?: string) {
 export const formReady = (page: Page) =>
   page.waitForFunction(() => [...document.querySelectorAll("main form")].some((f) => (f as HTMLElement).offsetParent && Object.keys(f).some((k) => k.startsWith("__reactProps"))));
 
+/** A field by its label. After following a link, the page before is still in the document, hidden. */
+export const field = (page: Page, label: string) => page.getByLabel(label, { exact: true }).filter({ visible: true });
+
+/** Fills in the sign-in form that is open. */
+export async function fillSignIn(page: Page, email: string) {
+  await formReady(page);
+  await field(page, "Email address").fill(email);
+  await field(page, "Password").fill(PASSWORD);
+  await page.getByRole("button", { name: "Sign in", exact: true }).click();
+}
+
 export async function signIn(page: Page, email: string, next = "") {
   await page.goto(`/login${next ? `?next=${encodeURIComponent(next)}` : ""}`);
-  await formReady(page);
-  await page.getByLabel("Email address").fill(email);
-  await page.getByLabel("Password", { exact: true }).fill(PASSWORD);
-  await page.getByRole("button", { name: "Sign in", exact: true }).click();
+  await fillSignIn(page, email);
   await expect(page).not.toHaveURL(/\/login/);
 }
 

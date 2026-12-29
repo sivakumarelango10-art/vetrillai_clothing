@@ -22,6 +22,8 @@ export default async function setup() {
   // The older tests use every screen; 6-developer.spec.ts hides them itself.
   await sql("update public.admin_sections set hidden = false");
   await sql("delete from public.orders");
+  // Their events too: the same event id counts once, also across runs.
+  await sql("delete from public.payment_events");
   await sql("delete from auth.users where email = any($1)", [[OWNER, DEVELOPER, BUYER, OTHER]]);
   await sql("update public.product_inventory set quantity = 20 where id = $1", [PRODUCT.id]);
   await fetch(`${process.env.MAILPIT_URL}/api/v1/messages`, { method: "DELETE" });

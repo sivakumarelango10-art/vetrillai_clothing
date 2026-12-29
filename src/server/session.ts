@@ -3,7 +3,7 @@ import { forbidden, redirect } from "next/navigation";
 import { cache } from "react";
 import { isSupabaseConfigured } from "@/utils/supabase/config";
 import { createClient } from "@/utils/supabase/server";
-import { isStaff, type AdminSection } from "@/lib/admin-sections";
+import { HIDEABLE_SECTIONS, isStaff, type AdminSection } from "@/lib/admin-sections";
 import type { CurrentUser } from "@/types";
 import { serviceError } from "./db";
 
@@ -66,7 +66,8 @@ export async function requireDeveloperPage(): Promise<CurrentUser> {
 export const readHiddenSections = cache(async (): Promise<AdminSection[]> => {
   const { data, error } = await (await createClient()).from("admin_sections").select("section").eq("hidden", true);
   if (error) throw serviceError("admin sections", error.message);
-  return data.map((r) => r.section as AdminSection);
+  // The table may still name sections that no longer exist.
+  return HIDEABLE_SECTIONS.filter((s) => data.some((r) => r.section === s));
 });
 
 /** Sections this person may not use. Developers may use all of them. */

@@ -27,6 +27,8 @@ export async function startPayment(userId: string, orderId: string): Promise<Raz
     const created = await createRazorpayOrder({ id: o.id, number: o.number, total: Number(o.total), currency: o.currency });
     rzp = must(await db.rpc("attach_provider_order", { p_order: o.id, p_provider_order_id: created.id }), "attach payment") as string;
   }
+  const tried = await db.rpc("start_payment_attempt", { p_order: o.id });
+  if (tried.error) throw new Error(`payment attempt: ${tried.error.message}`);
   return { key: publicKeyId(), orderId: rzp, amount: toPaise(Number(o.total)), currency: o.currency, number: o.number, prefill: { name: o.customer_name, email: o.email, contact: `+91${o.phone}` } };
 }
 

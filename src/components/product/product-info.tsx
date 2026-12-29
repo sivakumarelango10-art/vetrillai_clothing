@@ -5,20 +5,20 @@ import { Check, ChevronDown, Leaf, MapPin, Package, RotateCcw, Share2, ShieldChe
 import { useRouter } from "next/navigation";
 import { useEffect, useRef, useState } from "react";
 import { toast } from "sonner";
-import { useCatalog, useSettings } from "@/cms/client/site-context";
+import { useBadges, useCatalog, useSettings } from "@/cms/client/site-context";
 import { availableFor, categoryName, sortSizes } from "@/cms/catalog";
 import { countOf } from "@/lib/format";
 import { cn } from "@/lib/utils";
-import { call, showError } from "@/lib/call";
-import { requestRestockAction } from "@/server/actions/shop";
-import { useCart } from "@/stores/cart";
-import { useSession, useUI } from "@/stores/ui";
+import { limitText, orderable } from "@/lib/quantity";
+import { lineKey, useCart } from "@/stores/cart";
+import { useUI } from "@/stores/ui";
 import { useRecentlyViewed } from "@/stores/wishlist";
 import type { Product, Size } from "@/types";
-import { QuantityStepper } from "../cart/cart-parts";
 import { EASE } from "../motion/reveal";
 import { Instagram } from "../shared/icons";
 import { LuxeButton } from "../shared/luxe-button";
+import { QuantityStepper } from "../shared/quantity-stepper";
+import { NotifyMe } from "./notify-me";
 import { Price, ProductBadges, StockLabel, WishlistButton } from "./product-bits";
 import { SizeGuide } from "./size-guide";
 
@@ -102,13 +102,15 @@ export function ProductInfo({ product }: { product: Product }) {
   const [added, setAdded] = useState(false);
   const [stickyVisible, setStickyVisible] = useState(false);
   const ctaRef = useRef<HTMLDivElement>(null);
-  const [waiting, setWaiting] = useState<"idle" | "busy" | "done">("idle");
-  const userId = useSession((s) => s.userId);
+  const lowStock = useBadges().lowStockThreshold;
   const soldOut = product.stockStatus === "out_of_stock";
   const colorName = color || "Default";
   const left = size ? availableFor(product, size, colorName) : null;
-  const maxQty = Math.max(1, Math.min(10, left ?? product.stock));
-  const quantity = Math.min(qty, maxQty);
+  // Pieces of this size that are in the bag already count too: together they can't be more than there are.
+  const inBag = useCart((s) => (hydrated && size ? (s.items.find((i) => i.key === lineKey(product.id, size, colorName))?.quantity ?? 0) : 0));
+  const canAdd = left === null ? 1 : orderable(left) - inBag;
+  const quantity = Math.max(1, Math.min(qty, canAdd));
+  const limit = left === null ? "Choose a size first." : `${limitText(left)}${inBag ? ` ${inBag === orderable(left) ? "They're" : `${inBag} of them ${inBag === 1 ? "is" : "are"}`} already in your bag.` : ""}`;
 
   useEffect(() => {
     if (hydrated) pushRecent(product.slug);
@@ -161,17 +163,10 @@ export function ProductInfo({ product }: { product: Product }) {
 
   const buyNow = () => {
     if (!requireSize() || !size) return;
-    addItem(product, { size, color, quantity });
+    // Pressing it again (after going back from the sign-in page, say) doesn't add the same pieces twice.
+    if (!inBag) addItem(product, { size, color, quantity });
+    else if (inBag < quantity) useCart.getState().updateQuantity(lineKey(product.id, size, colorName), quantity, left ?? 0);
     router.push("/checkout");
-  };
-
-  const notifyMe = async () => {
-    if (!userId) return router.push(`/login?next=${encodeURIComponent(`/product/${product.slug}`)}`);
-    setWaiting("busy");
-    const r = await call(requestRestockAction(product.id));
-    setWaiting(r.ok ? "done" : "idle");
-    if (r.ok) toast.success("You're on the waitlist", { description: "We'll get in touch when this piece is back." });
-    else showError(r);
   };
 
   const share = async () => {
@@ -236,41 +231,45 @@ export function ProductInfo({ product }: { product: Product }) {
           </div>
           <motion.div className={cn("grid gap-2", product.sizes.some((s) => s.length > 4) ? "grid-cols-3" : "grid-cols-6")} animate={sizeError ? { x: [0, -8, 8, -5, 5, 0] } : { x: 0 }} transition={{ duration: 0.45 }}>
             {sortSizes(product.sizes).map((s) => {
-              const available = availableFor(product, s, colorName) > 0;
+              const pieces = availableFor(product, s, colorName);
+              const available = pieces > 0;
               const on = size === s;
               return (
-                <button
-                  key={s}
-                  disabled={!available}
-                  onClick={() => {
-                    setSize(s);
-                    setSizeError(false);
-                  }}
-                  aria-pressed={on}
-                  aria-label={`Size ${s}${available ? "" : " (unavailable)"}`}
-                  className={cn(
-                    "relative h-12 overflow-hidden border text-sm transition-colors duration-300",
-                    on ? "border-ink text-ivory" : "border-ink/15 hover:border-ink",
-                    !available && "cursor-not-allowed text-ink/25 hover:border-ink/15",
-                    sizeError && !on && available && "border-destructive/50",
-                  )}
-                >
-                  {on && <motion.span layoutId={`size-${product.id}`} className="absolute inset-0 -z-0 bg-ink" transition={{ type: "spring", stiffness: 400, damping: 32 }} />}
-                  <span className="relative">{s}</span>
-                  {!available && <span aria-hidden className="absolute top-1/2 left-1/2 h-px w-[140%] -translate-x-1/2 -translate-y-1/2 -rotate-[28deg] bg-ink/20" />}
-                </button>
+                <div key={s} className="min-w-0 text-center">
+                  <button
+                    type="button"
+                    disabled={!available}
+                    onClick={() => {
+                      setSize(s);
+                      setSizeError(false);
+                    }}
+                    aria-pressed={on}
+                    aria-label={`Size ${s}${available ? "" : " (out of stock)"}`}
+                    className={cn(
+                      "relative h-12 w-full overflow-hidden border text-sm transition-colors duration-300",
+                      on ? "border-ink text-ivory" : "border-ink/15 hover:border-ink",
+                      !available && "cursor-not-allowed text-ink/25 hover:border-ink/15",
+                      sizeError && !on && available && "border-destructive/50",
+                    )}
+                  >
+                    {on && <motion.span layoutId={`size-${product.id}`} className="absolute inset-0 -z-0 bg-ink" transition={{ type: "spring", stiffness: 400, damping: 32 }} />}
+                    <span className="relative">{s}</span>
+                    {!available && <span aria-hidden className="absolute top-1/2 left-1/2 h-px w-[140%] -translate-x-1/2 -translate-y-1/2 -rotate-[28deg] bg-ink/20" />}
+                  </button>
+                  {(!available || (product.variants.length > 0 && pieces < lowStock)) && <p className={cn("mt-1 text-[11px] leading-tight", available ? "text-clay" : "text-taupe")}>{available ? `${pieces} left` : "Out of stock"}</p>}
+                </div>
               );
             })}
           </motion.div>
           <p className="mt-2 text-xs text-taupe">Model is 5&apos;4&quot; and wears size S.</p>
         </div>
 
-        <StockLabel product={product} />
+        <StockLabel product={product} chosen={size && left !== null ? { size, left } : undefined} />
 
         {/* actions */}
         <div ref={ctaRef} className="space-y-3">
           <div className="flex gap-3">
-            <QuantityStepper value={quantity} onChange={setQty} max={maxQty} />
+            <QuantityStepper value={quantity} onChange={setQty} available={canAdd} message={limit} disabled={soldOut || left === 0} />
             <LuxeButton className="flex-1" size="md" onClick={add} disabled={soldOut} aria-live="polite">
               <AnimatePresence mode="wait" initial={false}>
                 {added ? (
@@ -279,12 +278,15 @@ export function ProductInfo({ product }: { product: Product }) {
                   </motion.span>
                 ) : (
                   <motion.span key="add" initial={{ y: 14, opacity: 0 }} animate={{ y: 0, opacity: 1 }} exit={{ y: -14, opacity: 0 }}>
-                    {soldOut ? "Sold out" : "Add to bag"}
+                    {soldOut ? "Out of stock" : "Add to bag"}
                   </motion.span>
                 )}
               </AnimatePresence>
             </LuxeButton>
           </div>
+          <p role="status" className="text-xs text-taupe empty:hidden">
+            {!soldOut && (left === null ? "Choose a size to see how many pieces you can order." : left > 0 && quantity >= canAdd && limit)}
+          </p>
           <div className="flex gap-3">
             <LuxeButton variant="olive" className="flex-1" onClick={buyNow} disabled={soldOut}>
               Buy it now
@@ -292,9 +294,7 @@ export function ProductInfo({ product }: { product: Product }) {
             <WishlistButton product={product} variant="inline" />
           </div>
           {soldOut && (
-            <LuxeButton variant="outline" full onClick={notifyMe} disabled={waiting !== "idle"}>
-              {waiting === "done" ? "You're on the waitlist" : waiting === "busy" ? "One moment…" : userId ? "Notify me when available" : "Sign in to join the waitlist"}
-            </LuxeButton>
+            <NotifyMe product={product} full />
           )}
         </div>
 
@@ -369,6 +369,7 @@ export function ProductInfo({ product }: { product: Product }) {
             animate={{ y: 0 }}
             exit={{ y: "110%" }}
             transition={{ duration: 0.5, ease: EASE }}
+            data-bottom-bar
             className="fixed inset-x-0 bottom-0 z-40 border-t border-ink/10 bg-ivory/95 px-4 pt-3 pb-[max(0.75rem,env(safe-area-inset-bottom))] backdrop-blur-lg lg:hidden"
           >
             <div className="flex items-center gap-3">

@@ -1,12 +1,13 @@
 import { Suspense } from "react";
 import { AccountShell } from "@/components/account/account-shell";
+import { unreadNotices } from "@/server/orders";
 import { requireUserPage } from "@/server/session";
 
 /* Every account page is private: the session is checked here and again by each page's own data. */
 
 async function Private({ children }: { children: React.ReactNode }) {
   const user = await requireUserPage("/account");
-  return <AccountShell user={user}>{children}</AccountShell>;
+  return <AccountShell user={user} unread={await unreadNotices(user.id)}>{children}</AccountShell>;
 }
 
 export default function AccountLayout({ children }: { children: React.ReactNode }) {

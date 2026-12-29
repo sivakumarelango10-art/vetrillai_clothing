@@ -4,7 +4,7 @@ import { ArrowUpRight, Mail, MapPin, Phone, Truck } from "lucide-react";
 import Image from "next/image";
 import Link from "next/link";
 import { useSite } from "@/cms/client/site-context";
-import { cn } from "@/lib/utils";
+import { cn, newTab } from "@/lib/utils";
 import { Marquee } from "../motion/effects";
 import { NewsletterForm } from "../forms/newsletter-form";
 import { SocialIcon } from "../shared/icons";
@@ -58,7 +58,7 @@ export function Footer() {
               <ul className="space-y-3 touch:space-y-0">
                 {col.links.map((l) => (
                   <li key={l.id}>
-                    <Link href={l.href} className="group inline-flex items-center text-sm text-ivory/75 transition-colors hover:text-ivory touch:min-h-11 touch:min-w-11">
+                    <Link href={l.href} {...newTab(l.href)} className="group inline-flex items-center text-sm text-ivory/75 transition-colors hover:text-ivory touch:min-h-11 touch:min-w-11">
                       <span className="link-underline">{l.label}</span>
                     </Link>
                   </li>
@@ -113,7 +113,7 @@ export function Footer() {
           <p>{f.copyright}</p>
           <div className="flex flex-wrap items-center gap-x-5 gap-y-2">
             {f.legalLinks.map((l) => (
-              <Link key={l.id} href={l.href} className="inline-flex items-center hover:text-ivory touch:min-h-11 touch:min-w-11">
+              <Link key={l.id} href={l.href} {...newTab(l.href)} className="inline-flex items-center hover:text-ivory touch:min-h-11 touch:min-w-11">
                 {l.label}
               </Link>
             ))}

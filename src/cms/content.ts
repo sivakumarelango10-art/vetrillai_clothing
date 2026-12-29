@@ -5,7 +5,7 @@ import { withLiveData } from "@/server/live-data";
 import { getRepository } from "./repository";
 import { siteContentSchema, type SiteContent } from "./schema";
 import { buildSeedContent, seedHelpContent } from "./seed";
-import { forStorefront } from "./storefront-view";
+import { forStorefront, type StorefrontContent } from "./storefront-view";
 
 export { INVENTORY_TAG, REVIEWS_TAG } from "@/server/live-data";
 export const CMS_TAG = "cms";
@@ -28,7 +28,7 @@ let lastGood: SiteContent | null = null;
  * (publishing calls updateTag). In Draft Mode — enabled only for signed-in
  * admins via /api/preview — the cache is bypassed and the draft is returned.
  */
-export async function getSiteContent(): Promise<{ content: SiteContent; preview: boolean }> {
+export async function getSiteContent(): Promise<{ content: StorefrontContent; preview: boolean }> {
   "use cache";
   cacheTag(CMS_TAG);
   // Publishing invalidates immediately; the short lifetime lets schedules and campaigns start and end on time.

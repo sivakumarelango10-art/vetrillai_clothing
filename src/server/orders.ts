@@ -1,7 +1,8 @@
 import "server-only";
 import type { SupabaseClient } from "@supabase/supabase-js";
 import { createClient } from "@/utils/supabase/server";
-import type { AddressFields, Order, OrderLine, OrderSummary } from "@/types";
+import { fromStoreTime } from "@/lib/format";
+import type { AddressFields, Order, OrderLine, OrderNotice, OrderSummary, PaymentAttempt, Refund, StaffOrder, StockMovement } from "@/types";
 import { must, serverDb } from "./db";
 import { UserError } from "./session";
 
@@ -9,7 +10,10 @@ type Row = Record<string, never> & Record<string, unknown>;
 
 const SUMMARY = "id, number, user_id, customer_name, email, created_at, status, payment_status, payment_method, total";
 const ITEMS = "order_items(product_id, slug, name, sku, image, size, color, quantity, unit_price)";
-const DETAIL = `${SUMMARY}, phone, delivery, subtotal, discount, shipping, fees, coupon_code, expires_at, shipping_address, ${ITEMS}, order_status_history(id, status, note, created_at)`;
+const DETAIL = `${SUMMARY}, phone, delivery, subtotal, discount, shipping, fees, coupon_code, expires_at, cancel_reason, cancel_note, courier, tracking_number, tracking_url, shipping_address, ${ITEMS}`;
+/** What customers may read about their own payments; the database refuses them everything else. */
+const MINE = "order_status_history(id, status, note, created_at), payments(method, refunded_amount, captured_at), payment_attempts(id, status, amount, method, reason, created_at), refunds(id, status, amount, created_at, processed_at, provider_refund_id)";
+const STAFF = "order_status_history(id, status, note, created_at, actor_id), payments(method, refunded_amount, captured_at, failure_reason, provider_payment_id, provider_order_id), payment_attempts(id, status, amount, method, reason, created_at, provider_payment_id), refunds(id, status, amount, created_at, processed_at, provider_refund_id)";
 
 const line = (i: Row): OrderLine => ({ productId: String(i.product_id), slug: String(i.slug), name: String(i.name), sku: String(i.sku), image: String(i.image), size: String(i.size), color: String(i.color), quantity: Number(i.quantity), price: Number(i.unit_price) });
 
@@ -26,9 +30,12 @@ export const toSummary = (r: Row): OrderSummary => ({
   total: Number(r.total),
 });
 
-function toOrder(r: Row, providerId = ""): Order {
+const byId = (rows: unknown) => [...((rows ?? []) as Row[])].sort((a, b) => Number(a.id) - Number(b.id));
+const toAttempt = (a: Row): PaymentAttempt => ({ status: a.status as PaymentAttempt["status"], amount: Number(a.amount), method: String(a.method), reason: String(a.reason), date: String(a.created_at), reference: String(a.provider_payment_id ?? "") });
+const toRefund = (x: Row): Refund => ({ status: x.status as Refund["status"], amount: Number(x.amount), date: String(x.created_at), processedAt: String(x.processed_at ?? ""), reference: String(x.provider_refund_id ?? "") });
+
+function toOrder(r: Row): Order {
   const pay = (Array.isArray(r.payments) ? r.payments[0] : r.payments) as Row | undefined;
-  const history = (r.order_status_history ?? []) as { id: number; status: Order["status"]; note: string; created_at: string }[];
   return {
     ...toSummary(r),
     customerPhone: String(r.phone),
@@ -41,8 +48,20 @@ function toOrder(r: Row, providerId = ""): Order {
     couponCode: (r.coupon_code as string | null) ?? "",
     expiresAt: (r.expires_at as string | null) ?? "",
     address: r.shipping_address as AddressFields,
-    timeline: [...history].sort((a, b) => a.id - b.id).map((h) => ({ status: h.status, date: h.created_at, note: h.note })),
-    payment: { method: String(pay?.method ?? ""), refunded: Number(pay?.refunded_amount ?? 0), failureReason: String(pay?.failure_reason ?? ""), providerId },
+    timeline: byId(r.order_status_history).map((h) => ({ status: h.status as Order["status"], date: String(h.created_at), note: String(h.note) })),
+    cancelReason: r.cancel_reason as Order["cancelReason"],
+    cancelNote: String(r.cancel_note),
+    tracking: { courier: String(r.courier), number: String(r.tracking_number), url: String(r.tracking_url) },
+    attempts: byId(r.payment_attempts).map(toAttempt),
+    refunds: byId(r.refunds).map(toRefund),
+    payment: {
+      method: String(pay?.method ?? ""),
+      refunded: Number(pay?.refunded_amount ?? 0),
+      paidAt: String(pay?.captured_at ?? ""),
+      failureReason: String(pay?.failure_reason ?? ""),
+      providerId: String(pay?.provider_payment_id ?? ""),
+      providerOrderId: String(pay?.provider_order_id ?? ""),
+    },
   };
 }
 
@@ -58,31 +77,80 @@ export async function myOrders(userId: string, limit = 50): Promise<(OrderSummar
 export async function myOrder(userId: string, id: string): Promise<Order | null> {
   if (!isId(id)) return null;
   const db = (await createClient()) as SupabaseClient;
-  const { data, error } = await db.from("orders").select(`${DETAIL}, payments(method, refunded_amount)`).eq("id", id).eq("user_id", userId).maybeSingle();
+  const { data, error } = await db.from("orders").select(`${DETAIL}, ${MINE}`).eq("id", id).eq("user_id", userId).maybeSingle();
   if (error) throw new Error(`my order: ${error.message}`);
   return data ? toOrder(data as unknown as Row) : null;
 }
 
-/** Any order, with its payment reference. Only for server code that has checked for an administrator, and for emails. */
-export async function orderForStaff(id: string): Promise<Order | null> {
+async function anyOrder(id: string): Promise<Row | null> {
   if (!isId(id)) return null;
-  const { data, error } = await serverDb().from("orders").select(`${DETAIL}, payments(method, refunded_amount, failure_reason, provider_payment_id)`).eq("id", id).maybeSingle();
+  const { data, error } = await serverDb().from("orders").select(`${DETAIL}, ${STAFF}`).eq("id", id).maybeSingle();
   if (error) throw new Error(`order: ${error.message}`);
-  if (!data) return null;
-  const pay = (data as unknown as { payments: { provider_payment_id: string | null } | { provider_payment_id: string | null }[] }).payments;
-  return toOrder(data as unknown as Row, (Array.isArray(pay) ? pay[0] : pay)?.provider_payment_id ?? "");
+  return data as unknown as Row | null;
 }
 
-export async function mustOrder(id: string): Promise<Order> {
-  const order = await orderForStaff(id);
-  if (!order) throw new UserError("Order not found.");
-  return order;
+/** Any order, with its payment references. Only for server code that has checked for an administrator, and for emails. */
+export async function orderForStaff(id: string): Promise<Order | null> {
+  const row = await anyOrder(id);
+  return row && toOrder(row);
 }
 
-export async function listOrders(f: { search: string; status: string; payment: string; page: number; pageSize: number; customerId?: string }): Promise<{ rows: OrderSummary[]; total: number }> {
+const MOVEMENT = "id, option, previous, quantity, change, kind, order_id, actor, created_at, orders(number)";
+const toMovement = (m: Row): StockMovement => ({
+  id: Number(m.id),
+  option: String(m.option),
+  previous: Number(m.previous),
+  quantity: Number(m.quantity),
+  change: Number(m.change),
+  kind: m.kind as StockMovement["kind"],
+  orderId: String(m.order_id ?? ""),
+  orderNumber: String((m.orders as { number: string } | null)?.number ?? ""),
+  actor: String(m.actor),
+  date: String(m.created_at),
+});
+
+/** Everything the admin panel shows about an order. The caller must have checked for an administrator. */
+export async function mustOrder(id: string): Promise<StaffOrder> {
+  const [row, moved] = await Promise.all([anyOrder(id), isId(id) ? serverDb().from("stock_movements").select(MOVEMENT).eq("order_id", id).order("id") : null]);
+  if (!row || !moved) throw new UserError("Order not found.");
+  const order = toOrder(row);
+  const history = byId(row.order_status_history);
+  const people = [...new Set(history.map((h) => h.actor_id as string | null).filter((a) => a !== null))];
+  const names = new Map(people.length ? must(await serverDb().from("profiles").select("id, email").in("id", people), "order history").map((p) => [p.id as string, p.email as string]) : []);
+  const by = (actor: string | null) => (!actor ? "System" : actor === order.customerId ? "Customer" : (names.get(actor) ?? "Former account"));
+  return { ...order, timeline: order.timeline.map((t, i) => ({ ...t, by: by(history[i].actor_id as string | null) })), stock: (must(moved, "order stock") as unknown as Row[]).map(toMovement) };
+}
+
+/** What happened to a product's stock, newest first. The caller must have checked for an administrator. */
+export async function stockHistory(productId: string, page: number, pageSize: number): Promise<{ rows: StockMovement[]; total: number }> {
+  const { data, count, error } = await serverDb().from("stock_movements").select(MOVEMENT, { count: "exact" }).eq("product_id", productId).order("id", { ascending: false }).range((page - 1) * pageSize, page * pageSize - 1);
+  if (error && error.code !== "PGRST103") throw new Error(`stock history: ${error.message}`);
+  return { rows: ((data ?? []) as unknown as Row[]).map(toMovement), total: count ?? 0 };
+}
+
+/** Messages in the customer's account. Row level security limits this to their own. */
+export async function myNotices(userId: string): Promise<OrderNotice[]> {
+  const db = (await createClient()) as SupabaseClient;
+  const rows = must(await db.from("customer_notifications").select("id, kind, order_id, created_at, read_at, orders(number)").eq("user_id", userId).order("created_at", { ascending: false }).order("id", { ascending: false }).limit(50), "my notifications") as unknown as Row[];
+  return rows.map((n) => ({ id: Number(n.id), kind: n.kind as OrderNotice["kind"], orderId: String(n.order_id), orderNumber: String((n.orders as { number: string } | null)?.number ?? ""), date: String(n.created_at), read: n.read_at !== null }));
+}
+
+export async function unreadNotices(userId: string): Promise<number> {
+  const db = (await createClient()) as SupabaseClient;
+  const { count, error } = await db.from("customer_notifications").select("id", { count: "exact", head: true }).eq("user_id", userId).is("read_at", null);
+  if (error) throw new Error(`unread notifications: ${error.message}`);
+  return count ?? 0;
+}
+
+export async function listOrders(f: { search: string; status: string; payment: string; method?: string; from?: string; to?: string; page: number; pageSize: number; customerId?: string }): Promise<{ rows: OrderSummary[]; total: number }> {
   let q = serverDb().from("orders").select(SUMMARY, { count: "exact" });
   if (f.status !== "all") q = q.eq("status", f.status);
-  if (f.payment !== "all") q = q.eq("payment_status", f.payment);
+  if (f.payment === "unpaid") q = q.in("payment_status", ["pending", "failed"]);
+  else if (f.payment !== "all") q = q.eq("payment_status", f.payment);
+  if (f.method && f.method !== "all") q = q.eq("payment_method", f.method);
+  // Whole days on the store's clock, both ends included.
+  if (f.from) q = q.gte("created_at", fromStoreTime(`${f.from}T00:00`));
+  if (f.to) q = q.lt("created_at", new Date(Date.parse(fromStoreTime(`${f.to}T00:00`)) + 86400_000).toISOString());
   if (f.customerId) q = q.eq("user_id", f.customerId);
   // Only letters, digits and the characters emails use: commas and brackets have a meaning in the filter.
   const term = f.search.replace(/[^\p{L}\p{N}@.+\- ]/gu, "").trim().slice(0, 80);

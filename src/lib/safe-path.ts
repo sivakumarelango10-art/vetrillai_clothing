@@ -14,9 +14,13 @@ export function safePath(next: string | null | undefined, fallback: string): str
   }
 }
 
-/** Where to go after signing in. Each role has its own start page: asking for the other one's leads to theirs. */
+/**
+ * Where to go after signing in: customers to the homepage, staff to the admin panel. Somebody who was sent to
+ * sign in from a particular page (a product, the checkout, one of their orders) goes back to exactly that page.
+ * The account page itself doesn't count: the header's account button is just how people sign in.
+ */
 export function landingPath(role: Role, next?: string | null) {
-  const home = isStaff(role) ? "/admin" : "/account";
+  const home = isStaff(role) ? "/admin" : "/";
   const path = safePath(next, home);
-  return (isStaff(role) ? /^\/account\/?([?#]|$)/ : /^\/admin(\/|\?|$)/).test(path) ? home : path;
+  return /^\/account\/?([?#]|$)/.test(path) || (!isStaff(role) && /^\/admin(\/|\?|$)/.test(path)) ? home : path;
 }

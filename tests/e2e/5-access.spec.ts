@@ -77,7 +77,7 @@ test("admin requests replayed by a customer or a visitor are refused", async ({ 
   await expect(admin.getByText("Draft saved", { exact: true })).toBeVisible();
   const reads = [...new Map(calls.filter((c) => !c.action).map((c) => [c.url, c])).values()];
   const unique = [...new Map(calls.filter((c) => c.action && c.url.includes("/admin")).map((c) => [c.action, c])).values()];
-  expect(reads.map((c) => c.url.split("/").pop()).sort()).toEqual(["customers", "dashboard", "errors", "history", "media", "orders", "sections", "stock"]);
+  expect(reads.map((c) => c.url.split("/").pop()).sort()).toEqual(["customers", "dashboard", "errors", "history", "media", "orderStats", "orders", "sections", "stock", "subscribers"]);
   expect(unique.length).toBeGreaterThan(0);
 
   const customer = await (await browser.newContext()).newPage();
@@ -142,18 +142,16 @@ test("unknown pages answer 404 with a way back", async ({ page }) => {
 });
 
 test("a lost connection keeps what was typed and says what to do", async ({ page, context }) => {
-  await page.goto("/contact");
-  await formReady(page);
-  const form = page.locator("main form").first();
-  await form.getByLabel("Name").fill("Test Person");
-  await form.getByLabel("Email").fill("person@example.com");
-  await form.getByLabel("Topic").selectOption("Sizing help");
-  await form.getByLabel(/Message/i).fill("A question about sizes, please.");
+  await signIn(page, BUYER);
+  await page.goto("/account");
+  await page.getByRole("button", { name: "Edit", exact: true }).click();
+  const form = page.getByRole("dialog");
+  await form.getByLabel("Full name").fill("Test Person");
   await context.setOffline(true);
   await expect(page.getByText(/You're offline\. Some things/)).toBeVisible();
-  await form.getByRole("button", { name: /send/i }).click();
+  await form.getByRole("button", { name: /save/i }).click();
   await expect(page.getByText(/You're offline\. Check/)).toBeVisible();
-  await expect(form.getByLabel("Name")).toHaveValue("Test Person");
+  await expect(form.getByLabel("Full name")).toHaveValue("Test Person");
   await context.setOffline(false);
   await expect(page.getByText(/You're offline\. Some things/)).toBeHidden();
 });

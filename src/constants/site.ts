@@ -6,11 +6,10 @@ export const SITE = {
   description:
     "Vetrillai Clothing — handpicked kurtis, maxi dresses and co-ord sets in breathable cotton, linen and handloom. Crafted for elegance; stylish, comfortable and affordable.",
   url: process.env.NEXT_PUBLIC_SITE_URL ?? "https://vetrillai-clothing.vercel.app",
-  instagram: "https://www.instagram.com/vetrillai_clothing/",
+  instagram: "https://www.instagram.com/vetrillai_clothing?lqvp=cWF0ZGMzMWJtbjhs",
   instagramHandle: "@vetrillai_clothing",
   email: "hello@vetrillai.in",
-  phone: "+91 00000 00000",
-  whatsapp: "https://wa.me/910000000000",
+  whatsapp: "https://wa.me/918610788698",
   address: "Tamil Nadu, India",
   dispatch: "Dispatch in 10–12 days",
   logo: {

@@ -1,7 +1,7 @@
 "use client";
 
 import { motion } from "motion/react";
-import { Heart, LayoutDashboard, LayoutGrid, LogOut, MapPin, Package, Settings } from "lucide-react";
+import { Bell, Heart, LayoutDashboard, LayoutGrid, LogOut, MapPin, Package, Settings } from "lucide-react";
 import Link from "next/link";
 import { usePathname } from "next/navigation";
 import { useEffect, useRef } from "react";
@@ -14,12 +14,13 @@ import { LuxeButton } from "../shared/luxe-button";
 const NAV = [
   { href: "/account", label: "Overview", icon: LayoutGrid },
   { href: "/account/orders", label: "Orders", icon: Package },
+  { href: "/account/notifications", label: "Notifications", icon: Bell },
   { href: "/account/addresses", label: "Addresses", icon: MapPin },
   { href: "/account/wishlist", label: "Wishlist", icon: Heart },
   { href: "/account/settings", label: "Settings", icon: Settings },
 ];
 
-export function AccountShell({ user, children }: { user: CurrentUser; children: React.ReactNode }) {
+export function AccountShell({ user, unread, children }: { user: CurrentUser; unread: number; children: React.ReactNode }) {
   const pathname = usePathname();
   const nav = isStaff(user.role) ? [{ href: "/admin", label: "Admin panel", icon: LayoutDashboard }, ...NAV.slice(1)] : NAV;
   const tabs = useRef<HTMLElement>(null);
@@ -52,6 +53,12 @@ export function AccountShell({ user, children }: { user: CurrentUser; children: 
                 {active && <motion.span layoutId="account-nav" className="absolute inset-0 -z-0 bg-ink" transition={{ type: "spring", stiffness: 380, damping: 34 }} />}
                 <n.icon className="relative size-4" />
                 <span className="relative">{n.label}</span>
+                {n.href === "/account/notifications" && unread > 0 && (
+                  <span className="relative inline-flex h-5 min-w-5 items-center justify-center rounded-full bg-clay px-1.5 text-[11px] text-ivory tabular-nums">
+                    {unread > 99 ? "99+" : unread}
+                    <span className="sr-only"> new</span>
+                  </span>
+                )}
               </Link>
             );
           })}

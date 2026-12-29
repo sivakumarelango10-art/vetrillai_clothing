@@ -5,7 +5,8 @@ import { after } from "next/server";
 import { z } from "zod";
 import { INVENTORY_TAG, REVIEWS_TAG } from "@/cms/content";
 import { HIDEABLE_SECTIONS, isStaff, type AdminSection } from "@/lib/admin-sections";
-import type { ActionResult, CurrentUser, Order, OrderStatus, OrderSummary, Role } from "@/types";
+import { trackingSchema } from "@/lib/schemas";
+import type { ActionResult, CurrentUser, OrderStatus, OrderSummary, Role, StaffOrder } from "@/types";
 import { adminGate, needStoreDb } from "../admin-gate";
 import { ORDER_STATUSES, orderFilter } from "../admin-reads";
 import { must, serverDb } from "../db";
@@ -22,10 +23,10 @@ import { AuthError, UserError } from "../session";
 const SECTION: Record<string, AdminSection> = {
   exportOrders: "orders",
   setOrderStatus: "orders",
+  saveTracking: "orders",
+  collectCash: "orders",
   refundOrder: "orders",
   moderateReview: "reviews",
-  handleMessage: "messages",
-  exportSubscribers: "messages",
 };
 
 function admin<T>(name: string, run: (user: CurrentUser) => Promise<T>): Promise<ActionResult<T>> {
@@ -66,13 +67,24 @@ export async function exportOrdersAction(filter: Omit<z.input<typeof orderFilter
   });
 }
 
-const EMAIL_FOR: Partial<Record<OrderStatus, OrderEmail>> = { processing: "processing", shipped: "shipped", delivered: "delivered", cancelled: "cancelled", returned: "returned" };
-const statusChange = z.object({ id: uuid, from: z.enum(ORDER_STATUSES), to: z.enum(ORDER_STATUSES), note: z.string().trim().max(300).default(""), restock: z.boolean().default(false) });
+const EMAIL_FOR: Partial<Record<OrderStatus, OrderEmail>> = { confirmed: "confirmed", processing: "processing", shipped: "shipped", delivered: "delivered", cancelled: "cancelled", returned: "returned" };
+const statusChange = z
+  .object({
+    id: uuid,
+    from: z.enum(ORDER_STATUSES),
+    to: z.enum(ORDER_STATUSES),
+    note: z.string().trim().max(300, "Keep the message under 300 characters").default(""),
+    restock: z.boolean().default(false),
+    /** "The cash was handed over", with a delivery. */
+    cash: z.boolean().default(false),
+    tracking: trackingSchema.optional(),
+  })
+  .refine((v) => v.to !== "cancelled" || v.note, { path: ["note"], message: "Enter why you're cancelling. The customer sees this." });
 
 export async function setOrderStatusAction(input: z.input<typeof statusChange>) {
-  return admin<Order>("setOrderStatus", async (user) => {
+  return admin<StaffOrder>("setOrderStatus", async (user) => {
     const v = statusChange.parse(input);
-    const res = must(await serverDb().rpc("set_order_status", { p_order: v.id, p_from: v.from, p_to: v.to, p_note: v.note, p_restock: v.restock, p_actor: user.id, p_actor_label: user.email }), "order status") as string;
+    const res = must(await serverDb().rpc("set_order_status", { p_order: v.id, p_from: v.from, p_to: v.to, p_note: v.note, p_restock: v.restock, p_actor: user.id, p_actor_label: user.email, p_cash: v.cash, p_tracking: v.tracking ?? null }), "order status") as string;
     if (res === "stale") throw new UserError("This order changed while you had it open. Close it and open it again.");
     if (res === "unpaid") throw new UserError("This order hasn't been paid yet. It is confirmed automatically once the payment arrives.");
     if (res === "not_found") throw new UserError("Order not found.");
@@ -84,27 +96,51 @@ export async function setOrderStatusAction(input: z.input<typeof statusChange>) 
   });
 }
 
+/** Courier, number and link, from packing on. Saving empty fields takes them away again. */
+export async function saveTrackingAction(id: string, input: z.input<typeof trackingSchema>) {
+  return admin<StaffOrder>("saveTracking", async (user) => {
+    const oid = uuid.parse(id);
+    const res = must(await serverDb().rpc("set_order_tracking", { p_order: oid, p_tracking: trackingSchema.parse(input), p_actor: user.id, p_actor_label: user.email }), "tracking") as string;
+    if (res === "not_allowed") throw new UserError("Tracking can be added once the order is being processed.");
+    if (res !== "ok") throw new UserError("Order not found.");
+    return mustOrder(oid);
+  });
+}
+
+/** Cash for a cash-on-delivery order has been handed over. */
+export async function collectCashAction(id: string) {
+  return admin<StaffOrder>("collectCash", async (user) => {
+    const oid = uuid.parse(id);
+    const done = must(await serverDb().rpc("mark_cod_paid", { p_order: oid, p_actor: user.id, p_actor_label: user.email }), "cash collected");
+    if (!done) throw new UserError("This order isn't waiting for cash any more. Close it and open it again.");
+    return mustOrder(oid);
+  });
+}
+
 /** Refunds the full online payment through Razorpay, or records a cash refund that was paid by hand. */
 export async function refundOrderAction(id: string) {
-  return admin<{ order: Order; pending: boolean }>("refundOrder", async (user) => {
+  return admin<{ order: StaffOrder; pending: boolean }>("refundOrder", async (user) => {
     const order = await mustOrder(uuid.parse(id));
     if (order.paymentStatus !== "refund_due") throw new UserError("No refund is due for this order.");
     const db = serverDb();
     let pending = false;
     if (order.paymentMethod === "cod") {
-      must(await db.rpc("mark_cod_refunded", { p_order: order.id, p_actor: user.id, p_actor_label: user.email }), "cash refund");
+      const done = must(await db.rpc("mark_cod_refunded", { p_order: order.id, p_actor: user.id, p_actor_label: user.email }), "cash refund");
+      if (!done) throw new UserError("This refund was already recorded.");
     } else {
       if (!razorpayStatus().ready) throw new UserError("Razorpay isn't configured on this server.");
-      const refund = await refundPayment(order.payment.providerId, order.total).catch((e) => {
+      if (order.refunds.some((r) => r.status === "pending")) throw new UserError("A refund is already on its way. It's marked as done here once Razorpay confirms it.");
+      const refund = await refundPayment(order.payment.providerId, order.total, order.refunds.filter((r) => r.status === "failed").length).catch((e) => {
         after(() => logError({ source: "payment", route: "refund", status: 502, code: "BAD_GATEWAY", error: e }));
         throw new UserError("Razorpay didn't accept the refund. Check the payment in your Razorpay dashboard.");
       });
-      must(await db.from("audit_logs").insert({ actor_id: user.id, actor: user.email, action: "order.refund", resource_type: "order", resource_id: order.id, detail: `${order.number}: ${refund.id} ${refund.status}` }).select("id"), "audit refund");
+      // Also reported by the webhook, in any order: the refund's number makes sure it counts once.
+      must(await db.rpc("record_refund", { p_provider_payment_id: order.payment.providerId, p_provider_refund_id: refund.id, p_amount: order.total, p_status: refund.status, p_actor: user.id, p_actor_label: user.email }), "record refund");
+      if (refund.status === "failed") throw new UserError("Razorpay couldn't make this refund. Check the payment in your Razorpay dashboard, then try again.");
       // Banks confirm some refunds later; then the webhook completes it.
       pending = refund.status !== "processed";
-      if (!pending) must(await db.rpc("process_payment_event", { p_event_id: `refund:${refund.id}`, p_type: "refund.processed", p_provider_order_id: "", p_provider_payment_id: order.payment.providerId, p_amount: order.total, p_currency: "INR", p_method: "", p_reason: "" }), "record refund");
     }
-    if (!pending) after(() => notifyOrder(order.id, "refunded"));
+    after(() => notifyOrder(order.id, pending ? "refund_started" : "refunded"));
     return { order: await mustOrder(order.id), pending };
   });
 }
@@ -164,13 +200,7 @@ export async function moderateReviewAction(id: string, status: "approved" | "rej
   });
 }
 
-/* ------------------------------ Inbox ------------------------------ */
-
-export async function handleMessageAction(id: string, handled: boolean) {
-  return admin("handleMessage", async () => {
-    must(await serverDb().from("contact_messages").update({ status: z.boolean().parse(handled) ? "handled" : "new" }).eq("id", uuid.parse(id)).select("id"), "message");
-  });
-}
+/* ------------------------------ Newsletter ------------------------------ */
 
 export async function exportSubscribersAction() {
   return admin<{ email: string; date: string }[]>("exportSubscribers", async (user) => {

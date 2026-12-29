@@ -447,15 +447,12 @@
   .sec-heading { font-size: calc(var(--hs-d) * var(--heading-scale, 1)); }
 }
 
-/* Printing an order from the admin prints only the packing slip. */
-@media print {
-  body:has(.print-slip) > :not(:has(.print-slip)) {
-    display: none;
-  }
-  .print-slip {
-    position: static !important;
-    max-height: none !important;
-    transform: none !important;
-    box-shadow: none !important;
-  }
+/* The round button in the corner, above whatever bar is open at the bottom of the screen. */
+.floating-corner {
+  right: max(1rem, env(safe-area-inset-right));
+  bottom: max(1rem, env(safe-area-inset-bottom));
+}
+body:has([data-preview-bar]) .floating-corner { bottom: 4.75rem; }
+@media (max-width: 1023px) {
+  body:has([data-bottom-bar]) .floating-corner { bottom: calc(5.5rem + env(safe-area-inset-bottom)); }
 }

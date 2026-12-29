@@ -35,9 +35,11 @@ export async function call<T>(request: Promise<ActionResult<T>>, seconds = 45): 
 /** One look for every failed action: what went wrong, what helps, and the reference for the error log. */
 export function showError(result: Failed, title?: string) {
   const reference = result.reference && `Reference ${result.reference}`;
+  // Where it happened: the page may already have moved on to the sign-in page when the button is pressed.
+  const signIn = `/login?next=${encodeURIComponent(window.location.pathname + window.location.search)}`;
   toast.error(title ?? result.error, {
     description: [title && result.error, result.issues?.slice(0, 3).join(" · "), reference].filter(Boolean).join(" · ") || undefined,
-    ...(result.code === "UNAUTHENTICATED" && { duration: 15_000, action: { label: "Sign in", onClick: () => leaveFor(`/login?next=${encodeURIComponent(window.location.pathname + window.location.search)}`) } }),
+    ...(result.code === "UNAUTHENTICATED" && { duration: 15_000, action: { label: "Sign in", onClick: () => leaveFor(signIn) } }),
     ...(result.code === OUTDATED && { id: OUTDATED, duration: 30_000, action: { label: "Reload", onClick: () => window.location.reload() } }),
   });
 }

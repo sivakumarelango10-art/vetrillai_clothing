@@ -45,9 +45,12 @@ export const createRazorpayOrder = (o: { id: string; number: string; total: numb
 
 export const fetchPayment = (id: string) => call<RazorpayPayment>(`/payments/${encodeURIComponent(id)}`);
 
-export const refundPayment = (paymentId: string, amount: number) =>
+export type RefundStatus = "pending" | "processed" | "failed";
+
+/** `failedBefore` is how many refunds of this payment have failed: only then may the same payment be refunded anew. */
+export const refundPayment = (paymentId: string, amount: number, failedBefore = 0) =>
   // One full refund per payment, even if the button is pressed twice.
-  call<{ id: string; status: string }>(`/payments/${encodeURIComponent(paymentId)}/refund`, { method: "POST", body: { amount: toPaise(amount) }, headers: { "X-Refund-Idempotency": `refund-${paymentId}` } });
+  call<{ id: string; status: RefundStatus }>(`/payments/${encodeURIComponent(paymentId)}/refund`, { method: "POST", body: { amount: toPaise(amount) }, headers: { "X-Refund-Idempotency": `refund-${paymentId}${failedBefore ? `-${failedBefore}` : ""}` } });
 
 /** Money is only ours once captured. Accounts set to manual capture leave payments "authorized". */
 export async function ensureCaptured(p: RazorpayPayment): Promise<RazorpayPayment> {

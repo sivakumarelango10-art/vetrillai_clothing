@@ -8,7 +8,7 @@ import { useState } from "react";
 import { toast } from "sonner";
 import { deriveStock, discountPercent, effectivePrice, resolveBadges, withStock } from "@/cms/catalog";
 import type { Field } from "@/cms/fields";
-import type { CmsProduct } from "@/cms/schema";
+import { categorySchema, collectionSchema, type CmsProduct } from "@/cms/schema";
 import { MAX_VARIANTS } from "@/cms/sizes";
 import { formatPrice } from "@/lib/format";
 import { cn } from "@/lib/utils";
@@ -18,10 +18,11 @@ import { useEditor } from "../cms/editor-store";
 import { AdminSwitch, ColorInput, FieldList, UploadingPhoto, ainput, alabel } from "../cms/fields";
 import { PHOTO_TYPES, UploadButton } from "../cms/upload-button";
 import { useDropUpload, useUploads } from "../cms/use-media";
-import { EmptyState, IconBtn, SortableList } from "../cms/ui";
+import { EmptyState, IconBtn, Pill, SortableList } from "../cms/ui";
 import { useStock } from "./live";
 import { DeleteProductDialog, PublishPill, StockPill, duplicateProduct } from "./products-table";
 import { AddSize, Availability, RemoveSize, SizeChip, StockLoading, StockStepper, pieces, sizeList, stockId, useSizes } from "./size-stock";
+import { CreateDialog } from "./taxonomy";
 
 /** A function gets the newest product, for changes that arrive later (uploads). */
 type Patch = (p: Partial<CmsProduct> | ((current: CmsProduct) => Partial<CmsProduct>)) => void;
@@ -270,8 +271,8 @@ const SEO: Field[] = [
   { kind: "image", key: "seo.ogImage", label: "Social sharing image", help: "Empty uses the main photo.", aspect: "16/9" },
   { kind: "url", key: "seo.canonical", label: "Canonical address (advanced)", placeholder: "Leave empty in most cases" },
 ];
+const CATEGORY: Field[] = [{ kind: "categories", key: "category", label: "Category" }];
 const ORGANISE: Field[] = [
-  { kind: "categories", key: "category", label: "Category" },
   { kind: "text", key: "sku", label: "SKU", max: 60 },
   { kind: "stringList", key: "tags", label: "Tags", itemLabel: "Tag", max: 30 },
   { kind: "range", key: "popularity", label: "Popularity", min: 0, max: 100, help: "Higher products come first in the shop. From 85 they also appear in Trending." },
@@ -301,10 +302,27 @@ function Toggle({ label, help, checked, onChange }: { label: string; help?: stri
   );
 }
 
+/** Adds a category or collection without leaving the product, or opens the list of them. */
+function Grouping({ kind, onAdd }: { kind: "category" | "collection"; onAdd: () => void }) {
+  const link = "inline-flex min-h-9 items-center gap-1.5 text-xs font-medium underline underline-offset-2 touch:min-h-11";
+  const many = kind === "category" ? "categories" : "collections";
+  return (
+    <div className="flex flex-wrap gap-x-4">
+      <button type="button" onClick={onAdd} className={link}>
+        <Plus className="size-3.5" /> Add a {kind}
+      </button>
+      <Link href={`/admin/products?view=${many}`} className={link}>
+        Manage {many}
+      </Link>
+    </div>
+  );
+}
+
 export function ProductEditor({ productId }: { productId: string }) {
   const product = useEditor((s) => s.content.catalog.products.find((p) => p.id === productId));
   const all = useEditor((s) => s.content.catalog.products);
-  const collections = useEditor((s) => s.content.catalog.collections);
+  const { categories, collections } = useEditor((s) => s.content.catalog);
+  const [adding, setAdding] = useState<"category" | "collection" | null>(null);
   const badges = useEditor((s) => s.content.badges);
   const update = useEditor((s) => s.update);
   const router = useRouter();
@@ -370,15 +388,20 @@ export function ProductEditor({ productId }: { productId: string }) {
             </div>
           </Panel>
           <Panel title="Organise">
+            <FieldList fields={CATEGORY} value={value} onChange={bound} />
+            <div className="mt-1 mb-4">
+              <Grouping kind="category" onAdd={() => setAdding("category")} />
+            </div>
             <FieldList fields={ORGANISE} value={value} onChange={bound} />
             <fieldset className="mt-4">
               <legend className={alabel}>Collections</legend>
               {collections.map((c) => (
                 <label key={c.slug} className="flex min-h-9 items-center gap-2.5 text-sm touch:min-h-11">
-                  <input type="checkbox" className="size-4 accent-black" checked={c.productIds.includes(productId)} onChange={(e) => toggleCollection(c.slug, e.target.checked)} /> {c.name}
+                  <input type="checkbox" className="size-4 accent-black" checked={c.productIds.includes(productId)} onChange={(e) => toggleCollection(c.slug, e.target.checked)} /> {c.name} {!c.visible && <Pill>Hidden</Pill>}
                 </label>
               ))}
             </fieldset>
+            <Grouping kind="collection" onAdd={() => setAdding("collection")} />
           </Panel>
           <Panel title="Merchandising & badges">
             <div className="space-y-4">
@@ -407,6 +430,25 @@ export function ProductEditor({ productId }: { productId: string }) {
           </Panel>
         </div>
       </div>
+      {adding && (
+        <CreateDialog
+          kind={adding}
+          max={adding === "category" ? 60 : 80}
+          taken={(adding === "category" ? categories : collections).map((c) => c.slug)}
+          onClose={() => setAdding(null)}
+          onCreate={(slug, name) => {
+            // The product goes straight into it. A new collection stays hidden until it has its pictures.
+            update((c) => ({
+              ...c,
+              catalog:
+                adding === "category"
+                  ? { ...c.catalog, categories: [...c.catalog.categories, categorySchema.parse({ slug, name })], products: c.catalog.products.map((p) => (p.id === productId ? { ...p, category: slug } : p)) }
+                  : { ...c.catalog, collections: [...c.catalog.collections, collectionSchema.parse({ slug, name, visible: false, productIds: [productId] })] },
+            }));
+            setAdding(null);
+          }}
+        />
+      )}
       <DeleteProductDialog product={removing ? product : null} onClose={() => setRemoving(false)} onDeleted={() => router.push("/admin/products")} />
     </>
   );

@@ -14,7 +14,8 @@ import { CartLine, FreeShippingMeter } from "./cart-parts";
 import { CouponField } from "./coupon-field";
 import { useBag, useQuote, type BagQuote } from "./use-bag";
 
-export function OrderSummary({ cta = true, price }: { cta?: boolean; price: BagQuote }) {
+/** `fees` names what the total for extras is made of. `children` stands under the total. */
+export function OrderSummary({ cta = true, price, fees = [], children }: { cta?: boolean; price: BagQuote; fees?: { label: string; amount: number }[]; children?: React.ReactNode }) {
   const coupon = useCart((s) => s.coupon);
   const t = price.totals;
   return (
@@ -49,11 +50,14 @@ export function OrderSummary({ cta = true, price }: { cta?: boolean; price: BagQ
           <dt className="text-taupe">Shipping</dt>
           <dd>{t.shipping === 0 ? "Complimentary" : formatPrice(t.shipping)}</dd>
         </div>
-        {t.fees > 0 && (
-          <div className="flex justify-between">
-            <dt className="text-taupe">Fees</dt>
-            <dd className="tabular-nums">{formatPrice(t.fees)}</dd>
-          </div>
+        {(fees.reduce((n, f) => n + f.amount, 0) === t.fees ? fees : [{ label: "Fees", amount: t.fees }]).map(
+          (f) =>
+            f.amount > 0 && (
+              <div key={f.label} className="flex justify-between">
+                <dt className="text-taupe">{f.label}</dt>
+                <dd className="tabular-nums">{formatPrice(f.amount)}</dd>
+              </div>
+            ),
         )}
         <div aria-busy={price.loading} className="flex items-baseline justify-between border-t border-ink/10 pt-4">
           <dt className="eyebrow">{cta ? "Estimated total" : "Total"}</dt>
@@ -69,13 +73,14 @@ export function OrderSummary({ cta = true, price }: { cta?: boolean; price: BagQ
       {cta && (
         <>
           <LuxeLink href="/checkout" full size="lg" className="mt-6">
-            <Lock /> Proceed to checkout
+            <Lock /> Continue to checkout
           </LuxeLink>
           <LuxeLink href="/shop" variant="link" className="mt-4 w-full justify-center">
             Continue shopping
           </LuxeLink>
         </>
       )}
+      {children}
     </div>
   );
 }

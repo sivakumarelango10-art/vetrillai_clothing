@@ -11,7 +11,7 @@ import { AdminPageHeader, Panel, RevenueChart, StatCard } from "./admin-ui";
 import { useEditor } from "./cms/editor-store";
 import { EmptyState, Loading, Notice, Pill, formatDateTime } from "./cms/ui";
 import { useStock } from "./store/live";
-import { PaymentPill } from "./store/orders";
+import { PaymentPill } from "./store/order-dialog";
 import { useRead } from "./store/read";
 
 const SHORTCUTS = [
@@ -48,7 +48,6 @@ export function AdminDashboard() {
         { n: data.toShip, label: data.toShip === 1 ? "order to ship" : "orders to ship", href: "/admin/orders" },
         { n: data.refundsDue, label: data.refundsDue === 1 ? "refund due" : "refunds due", href: "/admin/orders" },
         { n: data.pendingReviews, label: data.pendingReviews === 1 ? "review to check" : "reviews to check", href: "/admin/reviews" },
-        { n: data.newMessages, label: data.newMessages === 1 ? "new message" : "new messages", href: "/admin/messages" },
       ].filter((t) => t.n > 0 && can(t.href))
     : [];
   const campaigns = content.marketing.campaigns.filter((c) => ["live", "scheduled"].includes(campaignStatus(c, now)));

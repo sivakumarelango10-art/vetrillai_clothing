@@ -75,18 +75,20 @@ export async function resendConfirmationAction(address: string, next?: string) {
   });
 }
 
-export async function requestPasswordResetAction(address: string) {
+/** `next`: the page to go on to once the new password is set. */
+export async function requestPasswordResetAction(address: string, next?: string) {
   return action("requestPasswordReset", async () => {
     ready();
     const email = emailField.parse(address);
     await rateLimit("password_reset", email);
-    const { error } = await (await authClient()).auth.resetPasswordForEmail(email, { redirectTo: await callback("/reset-password") });
+    const onward = safePath(nextField.parse(next), "");
+    const { error } = await (await authClient()).auth.resetPasswordForEmail(email, { redirectTo: await callback(`/reset-password${onward && `?next=${encodeURIComponent(onward)}`}`) });
     if (error) throw authProblem(error, "password reset");
   });
 }
 
 /** From the emailed link: the recovery session itself is the proof. */
-export async function resetPasswordAction(password: string) {
+export async function resetPasswordAction(password: string, goOnTo?: string) {
   return action<{ redirectTo: string }>("resetPassword", async () => {
     ready();
     const next = passwordField.parse(password);
@@ -101,7 +103,7 @@ export async function resetPasswordAction(password: string) {
     const { error } = await supabase.auth.updateUser({ password: next });
     if (error) throw authProblem(error, "reset password");
     await supabase.auth.signOut({ scope: "others" });
-    return { redirectTo: landingPath(user.role) };
+    return { redirectTo: landingPath(user.role, nextField.parse(goOnTo)) };
   });
 }
 

@@ -1,5 +1,5 @@
 import { expect, test } from "@playwright/test";
-import { BUYER, OTHER, OWNER, PASSWORD, direct, formReady, mailLink, signIn, sql } from "./helpers";
+import { BUYER, OTHER, OWNER, PASSWORD, direct, field, fillSignIn, formReady, mailLink, signIn, sql } from "./helpers";
 
 test("signed-out visitors are sent to the one login page and back", async ({ page }) => {
   for (const path of ["/admin", "/admin/orders", "/account", "/checkout"]) {
@@ -31,7 +31,8 @@ test("registering needs a confirmed email, and the configured owner becomes the 
 
 test("a customer signs in, stays signed in, and never reaches the admin panel", async ({ page }) => {
   await signIn(page, BUYER, "/admin/orders");
-  await expect(page).toHaveURL(/\/account$/);
+  await expect(page).toHaveURL(/localhost:3006\/$/);
+  await page.goto("/account");
   await page.reload();
   await expect(page).toHaveURL(/\/account$/);
   expect((await page.goto("/admin/customers"))?.status()).toBe(403);
@@ -42,6 +43,19 @@ test("a customer signs in, stays signed in, and never reaches the admin panel", 
   await expect(page).not.toHaveURL(/\/account/);
   await page.goto("/account");
   await expect(page).toHaveURL(/\/login/);
+});
+
+test("a customer who signs in or registers starts on the homepage", async ({ page }) => {
+  await page.goto("/");
+  await page.locator("header").getByRole("link", { name: "Account" }).click();
+  await expect(page).toHaveURL(/\/login\?next=%2Faccount$/);
+  await fillSignIn(page, BUYER);
+  await expect(page).toHaveURL(/localhost:3006\/$/);
+  // The same button now opens the account, and the sign-in page has nothing left to ask.
+  await page.locator("header").getByRole("link", { name: "Account" }).click();
+  await expect(page).toHaveURL(/\/account$/);
+  await page.goto("/login");
+  await expect(page).toHaveURL(/localhost:3006\/$/);
 });
 
 test("an administrator who uses the store's account icon gets the admin panel", async ({ page }) => {
@@ -68,12 +82,16 @@ test("a wrong password doesn't say whether the account exists, and links can't l
   }
   expect(messages[0]).toBe(messages[1]);
   await signIn(page, BUYER, "https://evil.example");
-  await expect(page).toHaveURL(/localhost:3006\/account$/);
+  await expect(page).toHaveURL(/localhost:3006\/$/);
 });
 
 test("password reset by email", async ({ page }) => {
-  await page.goto("/forgot-password");
-  await page.getByLabel("Email address").fill(OTHER);
+  // On the way to paying: the new password leads back to the checkout.
+  await page.goto("/login?next=/checkout");
+  await page.getByRole("link", { name: "Forgot password?" }).click();
+  await expect(page).toHaveURL(/\/forgot-password\?next=%2Fcheckout$/);
+  await formReady(page);
+  await field(page, "Email address").fill(OTHER);
   await page.getByRole("button", { name: "Send reset link" }).click();
   await expect(page.getByRole("heading", { name: "Check your inbox" })).toBeVisible();
   await page.goto(await mailLink(OTHER));
@@ -81,7 +99,7 @@ test("password reset by email", async ({ page }) => {
   await page.getByLabel("New password", { exact: true }).fill(`${PASSWORD}x`);
   await page.getByLabel("Confirm new password").fill(`${PASSWORD}x`);
   await page.getByRole("button", { name: "Update password" }).click();
-  await expect(page).toHaveURL(/\/account/);
+  await expect(page).toHaveURL(/\/checkout$/);
 });
 
 test("the database itself refuses customers", async () => {
@@ -103,7 +121,7 @@ test("the database itself refuses customers", async () => {
 
 test("submitting before the page's scripts arrive never puts personal details in the address", async ({ page }) => {
   await page.route("**/_next/static/chunks/*.js", () => {}); // a connection that stalls
-  for (const path of ["/login", "/register", "/forgot-password", "/contact"]) {
+  for (const path of ["/login", "/register", "/forgot-password"]) {
     await page.goto(path, { waitUntil: "commit" });
     const form = page.locator('main form:has(input[name="email"])').first();
     await expect(form).toBeAttached();

@@ -11,7 +11,8 @@ export const metadata: Metadata = {
 };
 
 export default async function FaqPage() {
-  const faqs = (await getContent()).library.faq.filter((g) => g.items.length > 0);
+  const { library, settings } = await getContent();
+  const faqs = library.faq.filter((g) => g.items.length > 0);
   const jsonLd = {
     "@context": "https://schema.org",
     "@type": "FAQPage",
@@ -29,7 +30,7 @@ export default async function FaqPage() {
           <p className="font-display text-3xl">Still have a question?</p>
           <p className="mt-1 text-sm text-taupe">Our team replies within one working day.</p>
         </div>
-        <LuxeLink href="/contact">Contact us</LuxeLink>
+        <LuxeLink href={settings.store.whatsapp}>Contact us</LuxeLink>
       </div>
     </div>
   );

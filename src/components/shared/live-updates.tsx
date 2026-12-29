@@ -3,7 +3,7 @@
 import { usePathname, useRouter } from "next/navigation";
 import { useCallback, useEffect, useRef } from "react";
 import { toast } from "sonner";
-import { useCatalog } from "@/cms/client/site-context";
+import { useCatalog, useSite } from "@/cms/client/site-context";
 import { useRealtime, type LiveEvent } from "@/hooks/use-realtime";
 import { STATUS_LABEL } from "@/lib/order-status";
 import { useCart } from "@/stores/cart";
@@ -35,6 +35,7 @@ export function LiveUpdates() {
   const userId = useSession((s) => s.userId);
   const setUserId = useSession((s) => s.setUserId);
   const { products } = useCatalog();
+  const { soldOut } = useSite();
   const refresh = useSoftRefresh();
 
   // Signing in and out happens on the server, so look again after every page change.
@@ -63,6 +64,8 @@ export function LiveUpdates() {
     if (e.event === "content") return refresh(1200);
     if (e.event !== "inventory") return;
     const id = String(e.payload.productId ?? "");
+    // A sold-out piece is on no list, so any page may have to show it again once it's restocked.
+    if (soldOut?.some((p) => p.id === id)) return refresh(1000, 900);
     const slug = products.find((p) => p.id === id)?.slug;
     const visible = slug && (pathname === `/product/${slug}` || document.querySelector(`main a[href="/product/${CSS.escape(slug)}"]`));
     if (visible || useCart.getState().items.some((i) => i.productId === id)) refresh(1000, 900); // the stock cache is cleared just after the event
@@ -71,7 +74,8 @@ export function LiveUpdates() {
 
   const onMine = (e: LiveEvent) => {
     if (e.event === "order") {
-      const label = STATUS_LABEL[e.payload.status as OrderStatus];
+      const what = String(e.payload.what ?? "status");
+      const label = what === "status" ? STATUS_LABEL[e.payload.status as OrderStatus] : { payment: "Payment updated", refund: "Refund updated", tracking: "Tracking details updated" }[what];
       if (label && e.payload.status !== "pending") toast(`Order ${String(e.payload.number)}`, { id: `order-${String(e.payload.id)}`, description: label });
     }
     if (pathname.startsWith("/account") || e.event === "account") refresh(200);

@@ -4,14 +4,16 @@ import Link from "next/link";
 import { notFound } from "next/navigation";
 import { ProductRail } from "@/components/home/product-rail";
 import { ProductGallery } from "@/components/product/product-gallery";
+import { NotifyMe } from "@/components/product/notify-me";
 import { ProductInfo } from "@/components/product/product-info";
 import { RecentlyViewed } from "@/components/product/recently-viewed";
 import { Reviews } from "@/components/product/reviews";
+import { LuxeLink } from "@/components/shared/luxe-button";
 import { categoryName } from "@/cms/catalog";
 import { getContent } from "@/cms/content";
 import { getReviews } from "@/server/live-data";
-import { getProductBySlug, getProductSlugs, getRelatedProducts } from "@/services/products";
-import type { ReviewSummary } from "@/types";
+import { getProductBySlug, getProductSlugs, getRelatedProducts, getSoldOutBySlug } from "@/services/products";
+import type { Product, ReviewSummary } from "@/types";
 
 const SITE_URL = process.env.NEXT_PUBLIC_SITE_URL ?? "https://vetrillai-clothing.vercel.app";
 
@@ -26,7 +28,10 @@ export async function generateStaticParams() {
 export async function generateMetadata({ params }: { params: Promise<{ slug: string }> }): Promise<Metadata> {
   const { slug } = await params;
   const product = await getProductBySlug(slug);
-  if (!product) return { title: "Product not found" };
+  if (!product) {
+    const soldOut = await getSoldOutBySlug(slug);
+    return soldOut ? { title: `${soldOut.name} is out of stock`, robots: { index: false } } : { title: "Product not found" };
+  }
   const price = product.salePrice ?? product.price;
   const image = product.seo.ogImage;
   return {
@@ -42,10 +47,34 @@ export async function generateMetadata({ params }: { params: Promise<{ slug: str
   };
 }
 
+/** For an old link, a bag or a wishlist: every list of the shop leaves this piece out until a size is back. */
+function SoldOut({ product, related }: { product: Product; related: Product[] }) {
+  return (
+    <>
+      <div className="container-luxe flex min-h-[55svh] flex-col items-center justify-center py-20 text-center">
+        <p className="eyebrow text-olive">Out of stock</p>
+        <h1 className="display-md mt-4">{product.name}</h1>
+        <p className="mt-4 max-w-md text-sm text-taupe">Every size of this piece is sold. It comes back to the shop as soon as we have it again, and we can let you know.</p>
+        <div className="mt-8 flex flex-wrap justify-center gap-3">
+          <NotifyMe product={{ id: product.id, slug: product.slug }} />
+          <LuxeLink href="/shop">See what&apos;s in stock</LuxeLink>
+        </div>
+      </div>
+      <div className="bg-paper">
+        <ProductRail eyebrow="In stock now" title="You may also love" products={related} href="/shop" />
+      </div>
+    </>
+  );
+}
+
 export default async function ProductPage({ params }: { params: Promise<{ slug: string }> }) {
   const { slug } = await params;
   const product = await getProductBySlug(slug);
-  if (!product) notFound();
+  if (!product) {
+    const soldOut = await getSoldOutBySlug(slug);
+    if (!soldOut) notFound();
+    return <SoldOut product={soldOut} related={await getRelatedProducts(soldOut, 8)} />;
+  }
   const related = await getRelatedProducts(product, 8);
   const { catalog, settings } = await getContent();
   // Reviews are an extra: when they can't be read, the product must still open and sell.

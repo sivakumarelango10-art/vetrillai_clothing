@@ -25,6 +25,7 @@ export default defineConfig({
   projects: [
     { name: "desktop", testIgnore: /pages/, use: { ...devices["Desktop Chrome"], channel: "chrome", viewport: { width: 1360, height: 850 } } },
     { name: "pages-desktop", testMatch: /pages/, use: { ...devices["Desktop Chrome"], channel: "chrome" }, dependencies: ["desktop"] },
+    { name: "pages-tablet", testMatch: /pages/, use: { ...devices["Galaxy Tab S4"], channel: "chrome" }, dependencies: ["desktop"] },
     { name: "pages-mobile", testMatch: /pages/, use: { ...devices["Pixel 7"], channel: "chrome" }, dependencies: ["desktop"] },
   ],
   webServer: { command: "npx next start -p 3006", url: "http://localhost:3006/login", reuseExistingServer: false, stdout: "pipe", stderr: "pipe" },

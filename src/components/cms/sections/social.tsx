@@ -1,16 +1,15 @@
 "use client";
 
 import { AnimatePresence, motion, useReducedMotion } from "motion/react";
-import { Clock, Mail, MapPin, MessageCircle, Phone, Quote } from "lucide-react";
+import { Clock, Mail, MapPin, Phone, Quote } from "lucide-react";
 import Image from "next/image";
 import { useEffect, useState } from "react";
 import { useSite } from "@/cms/client/site-context";
 import type { Section } from "@/cms/schema";
-import { cn } from "@/lib/utils";
-import { ContactForm } from "../../forms/contact-form";
+import { cn, newTab } from "@/lib/utils";
 import { NewsletterForm } from "../../forms/newsletter-form";
 import { EASE, Reveal, SplitText, Stagger, StaggerItem } from "../../motion/reveal";
-import { Instagram } from "../../shared/icons";
+import { Instagram, WhatsApp } from "../../shared/icons";
 import { LuxeLink } from "../../shared/luxe-button";
 import { Headline, SectionShell, resolveTone } from "../shell";
 
@@ -136,10 +135,11 @@ export function NewsletterSection({ section }: { section: Section<"newsletter"> 
 
 /* ------------------------------------ Contact ------------------------------------ */
 
-const CHANNEL_ICON = { instagram: Instagram, whatsapp: MessageCircle, email: Mail, phone: Phone, address: MapPin, hours: Clock } as const;
+const CHANNEL_ICON = { instagram: Instagram, whatsapp: WhatsApp, email: Mail, phone: Phone, address: MapPin, hours: Clock } as const;
 
 export function ContactSection({ section }: { section: Section<"contact"> }) {
   const s = section.settings;
+  const { whatsapp } = useSite().settings.store;
   return (
     <SectionShell section={section}>
       <div className="container-luxe grid gap-16 lg:grid-cols-12">
@@ -150,6 +150,7 @@ export function ContactSection({ section }: { section: Section<"contact"> }) {
           <ul className="mt-12 space-y-6">
             {s.channels.map((c, i) => {
               const Icon = CHANNEL_ICON[c.kind];
+              const href = c.href || (c.kind === "whatsapp" ? whatsapp : "");
               return (
                 <li key={c.id}>
                   <Reveal delay={i * 0.06} className="flex items-start gap-4">
@@ -158,8 +159,8 @@ export function ContactSection({ section }: { section: Section<"contact"> }) {
                     </span>
                     <div>
                       <p className="eyebrow">{c.label}</p>
-                      {c.href ? (
-                        <a href={c.href} target={c.href.startsWith("http") ? "_blank" : undefined} rel="noreferrer" className="link-underline mt-0.5 inline-flex min-h-11 items-center text-sm text-ink/80">
+                      {href ? (
+                        <a href={href} {...newTab(href)} className="link-underline mt-0.5 inline-flex min-h-11 items-center text-sm text-ink/80">
                           {c.value}
                         </a>
                       ) : (
@@ -174,8 +175,13 @@ export function ContactSection({ section }: { section: Section<"contact"> }) {
         </div>
         {s.showForm && (
           <div className="lg:col-span-6 lg:col-start-7">
-            <Reveal>
-              <ContactForm />
+            <Reveal className="border border-ink/10 bg-paper p-8 sm:p-12">
+              <WhatsApp className="size-9 text-olive" />
+              <h2 className="mt-5 font-display text-3xl leading-tight">Chat with us on WhatsApp</h2>
+              <p className="mt-3 text-sm text-ink/70">For sizing, delivery and order questions. Have your order number ready if it&apos;s about an order.</p>
+              <LuxeLink href={whatsapp} size="lg" className="mt-8 max-sm:w-full">
+                <WhatsApp /> Open WhatsApp
+              </LuxeLink>
             </Reveal>
           </div>
         )}

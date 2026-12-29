@@ -56,7 +56,9 @@ describe("saving with hidden sections", () => {
 
   it("changes nothing at all when everything that can be hidden is hidden", () => {
     const kept = keepHidden(tampered(), stored, new Set(HIDEABLE_SECTIONS));
-    expect(kept).toEqual(stored);
+    // Categories and collections belong to Products, which nobody can hide.
+    const { categories, collections } = tampered().catalog;
+    expect(kept).toEqual({ ...stored, catalog: { ...stored.catalog, categories, collections } });
     expect(validateContent(kept).ok).toBe(true);
   });
   it("lets everything through when nothing is hidden", () => {
@@ -90,7 +92,7 @@ describe("saving with hidden sections", () => {
     next.catalog.collections.forEach((c) => (c.productIds = c.productIds.filter((id) => id !== gone)));
     const banner = next.pages[0].sections.at(-1)!;
     banner.visible = !banner.visible;
-    const hidden = new Set<AdminSection>([...WEBSITE, "collections"]);
+    const hidden = new Set<AdminSection>(WEBSITE);
     const kept = keepHidden(next, stored, hidden);
     const list = kept.pages[0].sections.at(-2)!;
     expect(list.type === "products" && list.settings.productIds).toEqual([stays]);

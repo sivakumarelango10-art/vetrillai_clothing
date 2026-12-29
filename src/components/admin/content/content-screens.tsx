@@ -3,6 +3,7 @@
 import { useState } from "react";
 import type { Field } from "@/cms/fields";
 import { newId } from "@/cms/schema";
+import { SITE } from "@/constants/site";
 import { AdminPageHeader, Panel } from "../admin-ui";
 import { useContentSlice } from "../cms/editor-store";
 import { FieldList } from "../cms/fields";
@@ -140,8 +141,8 @@ export const StoreSettings = () => (
         { kind: "text", key: "tagline", label: "Tagline", max: 80 },
         { kind: "text", key: "email", label: "Email", max: 120 },
         { kind: "text", key: "phone", label: "Phone", max: 40 },
-        { kind: "url", key: "whatsapp", label: "WhatsApp link", placeholder: "https://wa.me/91…" },
-        { kind: "url", key: "instagram", label: "Instagram link" },
+        { kind: "url", key: "whatsapp", label: "WhatsApp link", help: "Every contact link on the store opens this conversation. Empty uses the store's own number.", placeholder: SITE.whatsapp },
+        { kind: "url", key: "instagram", label: "Instagram link", help: "Also the round button in the corner of the store.", placeholder: SITE.instagram },
         { kind: "text", key: "instagramHandle", label: "Instagram handle", max: 60 },
         { kind: "text", key: "address", label: "Address", max: 160 },
         { kind: "text", key: "hours", label: "Opening hours", max: 80 },

@@ -8,7 +8,7 @@ import { usePathname } from "next/navigation";
 import { useEffect, useState } from "react";
 import { useCatalog, useSite } from "@/cms/client/site-context";
 import type { NavItem } from "@/cms/schema";
-import { cn } from "@/lib/utils";
+import { cn, newTab } from "@/lib/utils";
 import { useCart } from "@/stores/cart";
 import { useUI } from "@/stores/ui";
 import { useWishlist } from "@/stores/wishlist";
@@ -32,7 +32,7 @@ export function AnnouncementBar() {
       <AnimatePresence mode="wait" initial={false}>
         <motion.p key={msg.id} initial={{ y: 14, opacity: 0 }} animate={{ y: 0, opacity: 1 }} exit={{ y: -14, opacity: 0 }} transition={{ duration: 0.55, ease: EASE }} className="line-clamp-2 text-center text-[11px] leading-[15px] tracking-[0.08em] text-balance uppercase sm:tracking-[0.22em]">
           {msg.href ? (
-            <Link href={msg.href} className="underline-offset-4 hover:underline">
+            <Link href={msg.href} {...newTab(msg.href)} className="underline-offset-4 hover:underline">
               {msg.text}
             </Link>
           ) : (
@@ -72,8 +72,7 @@ function NavLinkItem({ item, open, onOpen, onClose }: { item: NavItem; open: str
     return (
       <Link
         href={item.href || "/"}
-        target={item.external ? "_blank" : undefined}
-        rel={item.external ? "noreferrer" : undefined}
+        {...(item.external ? { target: "_blank", rel: "noreferrer" } : newTab(item.href))}
         className="nav-link link-underline py-2"
         aria-current={pathname === item.href ? "page" : undefined}
         onMouseEnter={onClose}
@@ -110,7 +109,7 @@ function NavLinkItem({ item, open, onOpen, onClose }: { item: NavItem; open: str
                 .filter((c) => c.visible)
                 .map((c) => (
                   <li key={c.id}>
-                    <Link href={c.href} className="flex min-h-10 items-center px-4 text-sm hover:bg-sand">
+                    <Link href={c.href} {...newTab(c.href)} className="flex min-h-10 items-center px-4 text-sm hover:bg-sand">
                       {c.label}
                     </Link>
                   </li>

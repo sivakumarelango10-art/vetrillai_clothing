@@ -126,20 +126,24 @@ export function WishlistButton({ product, className, variant = "floating" }: { p
   );
 }
 
-export function StockLabel({ product }: { product: Product }) {
+/** For the whole piece, or for the chosen size once there is one. */
+export function StockLabel({ product, chosen }: { product: Product; chosen?: { size: string; left: number } }) {
+  const threshold = useBadges().lowStockThreshold;
   const dispatch = useSettings().commerce.dispatchText;
   const map = {
     in_stock: { dot: "bg-olive", text: `In stock — ${dispatch.charAt(0).toLowerCase()}${dispatch.slice(1)}` },
-    low_stock: { dot: "bg-clay", text: `Only ${product.stock} left in this batch` },
-    out_of_stock: { dot: "bg-taupe", text: "Sold out — join the waitlist below" },
-  }[product.stockStatus];
+    low_stock: { dot: "bg-clay", text: chosen ? `Only ${chosen.left} left in size ${chosen.size}` : `Only ${product.stock} left in this batch` },
+    out_of_stock: { dot: "bg-taupe", text: chosen ? `Size ${chosen.size} is out of stock` : "Out of stock. Join the waitlist below" },
+  };
+  const status = !chosen ? product.stockStatus : chosen.left <= 0 ? "out_of_stock" : chosen.left < threshold ? "low_stock" : "in_stock";
+  const { dot, text } = map[status];
   return (
     <p className="flex items-center gap-2.5 text-sm text-ink/80">
       <span className="relative flex size-2">
-        {product.stockStatus !== "out_of_stock" && <span className={cn("absolute inline-flex size-full animate-ping rounded-full opacity-60", map.dot)} />}
-        <span className={cn("relative inline-flex size-2 rounded-full", map.dot)} />
+        {status !== "out_of_stock" && <span className={cn("absolute inline-flex size-full animate-ping rounded-full opacity-60", dot)} />}
+        <span className={cn("relative inline-flex size-2 rounded-full", dot)} />
       </span>
-      {map.text}
+      {text}
     </p>
   );
 }

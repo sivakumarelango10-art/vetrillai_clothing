@@ -4,6 +4,7 @@ import { toPublicContent } from "@/cms/public";
 import { PreviewBar } from "@/components/cms/preview-bar";
 import { Footer } from "@/components/layout/footer";
 import { AnnouncementBar, Header } from "@/components/layout/header";
+import { InstagramButton } from "@/components/layout/instagram-button";
 import { LazyPanels } from "@/components/layout/lazy-panels";
 import { CustomCursor, ScrollProgress } from "@/components/motion/effects";
 import { Preloader } from "@/components/motion/preloader";
@@ -29,6 +30,7 @@ export default async function StoreLayout({ children }: { children: React.ReactN
           {children}
         </main>
         <Footer />
+        <InstagramButton />
         <LazyPanels />
         <PreviewBar />
         {!preview && <LiveUpdates />}

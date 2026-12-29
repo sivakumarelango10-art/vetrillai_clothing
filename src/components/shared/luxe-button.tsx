@@ -1,7 +1,7 @@
 import { cva, type VariantProps } from "class-variance-authority";
 import Link from "next/link";
 import { forwardRef } from "react";
-import { cn } from "@/lib/utils";
+import { cn, newTab } from "@/lib/utils";
 
 const luxeButton = cva(
   "group/lb relative isolate inline-flex items-center justify-center gap-2.5 overflow-hidden whitespace-nowrap rounded-[var(--btn-radius)] [font-family:var(--font-button)] text-[12px] font-semibold tracking-[var(--btn-tracking)] [text-transform:var(--btn-transform)] transition-[color,border-color,transform,opacity] duration-500 ease-[var(--ease-luxe)] active:scale-[0.98] disabled:pointer-events-none disabled:opacity-50 [&_svg]:size-4 [&_svg]:shrink-0",
@@ -78,7 +78,7 @@ export function LuxeLink({
   ...props
 }: Common & { href: string } & Omit<React.AnchorHTMLAttributes<HTMLAnchorElement>, "href">) {
   return (
-    <Link href={href} className={cn(luxeButton({ variant, size, full }), className)} {...props}>
+    <Link href={href} className={cn(luxeButton({ variant, size, full }), className)} {...newTab(href)} {...props}>
       <Inner variant={variant ?? "primary"}>{children}</Inner>
     </Link>
   );

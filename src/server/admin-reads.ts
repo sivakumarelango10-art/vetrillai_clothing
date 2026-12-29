@@ -4,13 +4,13 @@ import { BUILT_IN_MEDIA } from "@/cms/media";
 import { getRepository, type MediaAsset } from "@/cms/repository";
 import { snapshot } from "@/cms/snapshot";
 import type { AdminSection } from "@/lib/admin-sections";
-import type { CustomerRow, OrderStatus, OrderSummary, PaymentStatus } from "@/types";
+import type { CustomerRow, OrderStatus, OrderSummary, PaymentStatus, StockMovement } from "@/types";
 import { needStoreDb } from "./admin-gate";
 import { must, serverDb } from "./db";
 import { readStock } from "./live-data";
 import type { LogSource } from "./log";
 import { emailReady } from "./notify";
-import { listOrders, mustOrder } from "./orders";
+import { listOrders, mustOrder, stockHistory } from "./orders";
 import { razorpayStatus } from "./razorpay";
 import { readHiddenSections } from "./session";
 
@@ -60,7 +60,6 @@ export interface DashboardData {
   customers: number;
   products: number;
   pendingReviews: number;
-  newMessages: number;
   recent: { id: string; number: string; customerName: string; status: OrderStatus; paymentStatus: PaymentStatus; total: number; createdAt: string }[];
   months: { month: string; revenue: number; orders: number }[];
   topProducts: { productId: string; name: string; quantity: number; revenue: number }[];
@@ -72,7 +71,11 @@ export const readDashboard = async () => must(await serverDb().rpc("admin_dashbo
 
 export const ORDER_STATUSES = ["pending", "confirmed", "processing", "shipped", "delivered", "cancelled", "returned"] as const;
 const PAYMENTS = ["pending", "paid", "failed", "refund_due", "refunded", "void"] as const;
-export const orderFilter = z.object({ search, status: z.enum(["all", ...ORDER_STATUSES]), payment: z.enum(["all", ...PAYMENTS]), page });
+const day = z.union([z.literal(""), z.iso.date("Enter a valid date")]).default("");
+export const orderFilter = z.object({ search, status: z.enum(["all", ...ORDER_STATUSES]), payment: z.enum(["all", "unpaid", ...PAYMENTS]), method: z.enum(["all", "razorpay", "cod"]).default("all"), from: day, to: day, page });
+
+/** How many orders there are of each kind, over all time. */
+export type OrderStats = Record<OrderStatus | "total" | "unpaid" | "paid" | "refundsDue" | "cod" | "razorpay", number>;
 const customerFilter = z.object({ search, status: z.enum(["all", "active", "suspended"]), sort: z.enum(["newest", "spent", "orders", "name"]), page });
 
 async function customers(f: z.output<typeof customerFilter>): Promise<Paged<CustomerRow>> {
@@ -82,23 +85,21 @@ async function customers(f: z.output<typeof customerFilter>): Promise<Paged<Cust
 
 async function customer(id: string): Promise<{ orders: OrderSummary[]; cities: string[]; activity: { at: string; text: string }[] }> {
   const db = serverDb();
-  const [orders, addresses, reviews, messages, audit] = await Promise.all([
+  const [orders, addresses, reviews, audit] = await Promise.all([
     listOrders({ search: "", status: "all", payment: "all", page: 1, pageSize: 20, customerId: id }),
     db.from("user_addresses").select("city, state").eq("user_id", id).limit(20),
     db.from("product_reviews").select("created_at, title, rating").eq("user_id", id).order("created_at", { ascending: false }).limit(10),
-    db.from("contact_messages").select("created_at, topic").eq("user_id", id).order("created_at", { ascending: false }).limit(10),
     db.from("audit_logs").select("created_at, action, detail").eq("resource_type", "user").eq("resource_id", id).order("id", { ascending: false }).limit(10),
   ]);
   const activity = [
     ...orders.rows.map((o) => ({ at: o.date, text: `Placed order ${o.number}` })),
     ...must(reviews, "customer reviews").map((r) => ({ at: r.created_at as string, text: `Reviewed a product: “${r.title}” (${r.rating}/5)` })),
-    ...must(messages, "customer messages").map((m) => ({ at: m.created_at as string, text: `Sent a message: ${m.topic || "no topic"}` })),
     ...must(audit, "customer audit").map((a) => ({ at: a.created_at as string, text: `${a.action.replace(/[._]/g, " ")}${a.detail ? `: ${a.detail}` : ""}` })),
   ].sort((a, b) => b.at.localeCompare(a.at));
   return { orders: orders.rows, cities: [...new Set(must(addresses, "customer addresses").map((a) => `${a.city}, ${a.state}`))], activity: activity.slice(0, 15) };
 }
 
-/* ------------------------------ Reviews and messages ------------------------------ */
+/* ------------------------------ Reviews and waiting lists ------------------------------ */
 
 export interface AdminReview {
   id: string;
@@ -120,34 +121,16 @@ async function reviews(f: z.output<typeof reviewFilter>): Promise<Paged<AdminRev
   return { rows: (data ?? []).map((r) => ({ id: r.id, productId: r.product_id, author: r.author_name, rating: r.rating, title: r.title, body: r.body, verified: r.verified, status: r.status, date: r.created_at })), total: count ?? 0, pageSize: PAGE };
 }
 
-interface InboxData {
-  messages: { id: string; name: string; email: string; phone: string; topic: string; orderNumber: string; message: string; status: "new" | "handled"; date: string }[];
-  total: number;
-  pageSize: number;
-  subscribers: number;
-  waiting: { productId: string; count: number }[];
+async function subscribers(): Promise<number> {
+  const { count, error } = await serverDb().from("newsletter_subscribers").select("email", { count: "exact", head: true });
+  if (error) throw new Error(`subscribers: ${error.message}`);
+  return count ?? 0;
 }
 
-const inboxFilter = z.object({ status: z.enum(["new", "handled"]), page });
-
-async function inbox(f: z.output<typeof inboxFilter>): Promise<InboxData> {
-  const db = serverDb();
-  const [list, subs, restock] = await Promise.all([
-    db.from("contact_messages").select("id, name, email, phone, topic, order_number, message, status, created_at", { count: "exact" }).eq("status", f.status).order("created_at", { ascending: false }).range((f.page - 1) * PAGE, f.page * PAGE - 1),
-    db.from("newsletter_subscribers").select("email", { count: "exact", head: true }),
-    // Counted by the database, one row per product that somebody is waiting for.
-    db.from("products").select("id, restock_requests!inner(count)"),
-  ]);
-  if (failedRead(list.error)) throw new Error(`messages: ${list.error?.message}`);
-  if (subs.error) throw new Error(`subscribers: ${subs.error.message}`);
-  const waiting = must(restock, "restock requests").map((p) => ({ productId: p.id as string, count: p.restock_requests[0]?.count ?? 0 }));
-  return {
-    messages: (list.data ?? []).map((m) => ({ id: m.id, name: m.name, email: m.email, phone: m.phone, topic: m.topic, orderNumber: m.order_number, message: m.message, status: m.status, date: m.created_at })),
-    total: list.count ?? 0,
-    pageSize: PAGE,
-    subscribers: subs.count ?? 0,
-    waiting: waiting.sort((a, b) => b.count - a.count),
-  };
+/** How many customers asked to hear when a product is back, by product. */
+async function waitlist(): Promise<Record<string, number>> {
+  const rows = must(await serverDb().from("products").select("id, restock_requests!inner(count)"), "restock requests");
+  return Object.fromEntries(rows.map((p) => [p.id as string, p.restock_requests[0]?.count ?? 0]));
 }
 
 /* ------------------------------ Error log ------------------------------ */
@@ -198,10 +181,13 @@ export const ADMIN_READS = {
   sections: store(none, readHiddenSections),
   orders: store(orderFilter, async (f): Promise<Paged<OrderSummary>> => ({ ...(await listOrders({ ...f, pageSize: PAGE })), pageSize: PAGE }), "orders"),
   order: store(uuid, mustOrder, "orders"),
+  orderStats: store(none, async () => must(await serverDb().rpc("admin_order_stats"), "order statistics") as OrderStats, "orders"),
+  stockHistory: store(z.object({ productId: z.string().min(1).max(100), page }), async (f): Promise<Paged<StockMovement>> => ({ ...(await stockHistory(f.productId, f.page, 10)), pageSize: 10 }), "inventory"),
   customers: store(customerFilter, customers),
   customer: store(uuid, customer),
   reviews: store(reviewFilter, reviews, "reviews"),
-  inbox: store(inboxFilter, inbox, "messages"),
+  subscribers: store(none, subscribers),
+  waitlist: store(none, waitlist, "inventory"),
   errors: store(errorFilter, errorLog, "settings/errors"),
   integrations: store(none, integrations, "settings/payments"),
   // The website editor. These also work without a database, with content kept in files.

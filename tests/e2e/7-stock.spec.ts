@@ -81,7 +81,7 @@ test("a number is saved at once and never goes below 0", async ({ page }) => {
   await expect(card(page).getByText("Out of stock").first()).toBeVisible();
   // Clicks right before leaving the screen are kept.
   await card(page).getByRole("button", { name: `One more: Stock for ${name}, S`, exact: true }).click();
-  await page.getByRole("link", { name: "Categories" }).first().click();
+  await page.getByRole("link", { name: "Products", exact: true }).first().click();
   await expect.poll(async () => (await live()).S).toBe(1);
 });
 
@@ -103,7 +103,7 @@ test("leaving the screen while a slow save is running keeps the later clicks", a
   await more.click();
   await expect.poll(async () => (await live()).XL).toBe(5);
   await more.click();
-  await page.getByRole("link", { name: "Categories" }).first().click();
+  await page.getByRole("link", { name: "Products", exact: true }).first().click();
   await expect.poll(async () => (await live()).XL).toBe(6);
 });
 
@@ -172,7 +172,7 @@ test("customers can't pick or order a size without pieces, and the last piece se
   await expect.poll(async () => (await live()).L).toBe(5);
 
   await page.goto(`/product/${slug}`);
-  await expect(page.getByRole("button", { name: "Size M (unavailable)" }).first()).toBeDisabled();
+  await expect(page.getByRole("button", { name: "Size M (out of stock)" }).first()).toBeDisabled();
   await expect(page.getByRole("button", { name: "Size 32", exact: true }).first()).toBeEnabled();
 
   const [{ id: buyer }] = await sql<{ id: string }>("select id from public.profiles where email = $1", [BUYER]);
@@ -186,6 +186,126 @@ test("customers can't pick or order a size without pieces, and the last piece se
   const both = await Promise.all([order("32"), order("32")]);
   expect(both.map((r) => r.data?.ok).sort()).toEqual([false, true]);
   expect(await live()).toMatchObject({ M: 0, 32: 0, L: 5 });
+});
+
+test("with 3 pieces of a size nobody can choose or order 4, on any screen", async ({ page }) => {
+  test.setTimeout(90_000);
+  await signIn(page, OWNER);
+  const set = async (size: string, n: number) => {
+    await page.goto("/admin/inventory");
+    await page.getByPlaceholder(/Search by product/).fill(name);
+    await box(page, size).fill(String(n));
+    await box(page, size).press("Enter");
+    await expect.poll(async () => (await live())[size]).toBe(n);
+  };
+  await set("L", 3);
+
+  await page.goto(`/product/${slug}`);
+  const main = page.locator("main");
+  const quantity = main.getByRole("textbox", { name: "Quantity" });
+  const more = main.getByRole("button", { name: "Increase quantity" });
+  const less = main.getByRole("button", { name: "Decrease quantity" });
+  await main.getByRole("button", { name: "Size L", exact: true }).click();
+  await expect(quantity).toHaveValue("1");
+  await expect(less).toBeDisabled();
+  await more.click();
+  await more.click();
+  await expect(quantity).toHaveValue("3");
+  await expect(more).toBeDisabled();
+  await expect(main.getByText("Only 3 pieces available.")).toBeVisible();
+  // Typed: too many, nothing, zero, a fraction and a minus sign.
+  await quantity.fill("4");
+  await expect(quantity).toHaveValue("3");
+  for (const wrong of ["", "0"]) {
+    await quantity.fill(wrong);
+    await quantity.blur();
+    await expect(quantity).toHaveValue("3");
+  }
+  for (const wrong of ["1.5", "-2"]) {
+    await quantity.fill(wrong);
+    await expect(quantity).toHaveValue("3");
+  }
+  await quantity.fill("2");
+  await main.getByRole("button", { name: "Add to bag" }).first().click();
+  await expect(page.getByText("Added to your bag").first()).toBeVisible();
+  // One is left to add; the bag counts.
+  await expect(quantity).toHaveValue("1");
+  await expect(more).toBeDisabled();
+
+  await page.goto("/cart");
+  const line = page.locator("main").getByRole("textbox", { name: `Quantity of ${name}` });
+  await line.fill("9");
+  await expect(line).toHaveValue("3");
+  await expect(page.locator("main").getByRole("button", { name: "Increase quantity" })).toBeDisabled();
+
+  // Somebody else buys one meanwhile.
+  await set("L", 2);
+  await page.goto("/checkout");
+  await expect(page.getByText(/Only 2 pieces available\..*lower the quantity/).first()).toBeVisible();
+  await page.locator("aside").getByRole("button", { name: "Decrease quantity" }).click();
+  await expect(page.locator("aside").getByRole("textbox", { name: `Quantity of ${name}` })).toHaveValue("2");
+  await expect(page.locator("aside").getByRole("alert")).toHaveCount(0);
+
+  // Past every screen, the database refuses it too.
+  const [{ id: buyer }] = await sql<{ id: string }>("select id from public.profiles where email = $1", [BUYER]);
+  const [{ color }] = await sql<{ color: string }>("select color from product_variants where product_id = $1 and size = 'L' and active", [ID]);
+  for (const q of [3, 0, -1, 1.5]) {
+    const { data, error } = await service().rpc("create_order", {
+      p_user: buyer, p_key: randomUUID(), p_items: [{ productId: ID, size: "L", color, quantity: q }], p_coupon: "", p_delivery: "standard", p_payment: "cod", p_expected_total: 1,
+      p_contact: { name: "Test", email: BUYER, phone: "9876543210" }, p_address: { line1: "12 Temple Street", city: "Chennai", state: "Tamil Nadu", pincode: "600004" },
+    });
+    expect(Boolean(error) || data?.ok === false, String(q)).toBe(true);
+  }
+  expect((await live()).L).toBe(2);
+});
+
+test("a product hides from the store when its last size is sold, and one restocked size brings it back", async ({ page }) => {
+  test.setTimeout(90_000);
+  await signIn(page, OWNER);
+  await sql("update product_inventory set quantity = 0 where product_id = $1 and id <> product_id", [ID]);
+  const set = async (n: number) => {
+    await page.goto("/admin/inventory");
+    await page.getByPlaceholder(/Search by product/).fill(name);
+    await box(page, "L").fill(String(n));
+    await box(page, "L").press("Enter");
+    await expect.poll(async () => (await live()).L).toBe(n);
+  };
+  const links = page.locator(`main a[href="/product/${slug}"]`);
+  await set(1);
+  await page.goto("/shop");
+  await expect(links.first()).toBeVisible();
+  await set(0);
+  for (const path of ["/", "/shop", `/shop?q=${encodeURIComponent(name)}`, "/sitemap.xml"]) {
+    const res = await page.goto(path);
+    if (path.endsWith(".xml")) expect(await res!.text()).not.toContain(slug);
+    else {
+      await expect(page.locator("main")).toBeVisible();
+      await expect(links).toHaveCount(0);
+    }
+  }
+  // An old link says so, offers the waitlist and has nothing to buy.
+  await page.goto(`/product/${slug}`);
+  await expect(page.getByRole("heading", { level: 1, name })).toBeVisible();
+  await expect(page.locator("main").getByText("Out of stock").first()).toBeVisible();
+  await expect(page.getByRole("button", { name: "Add to bag" })).toHaveCount(0);
+  await expect(page.locator('meta[name="robots"]').first()).toHaveAttribute("content", /noindex/);
+  await page.getByRole("button", { name: "Notify me when available" }).click();
+  await expect(page.getByRole("button", { name: "You're on the waitlist" })).toBeVisible();
+  // It's still in the admin panel, with its history.
+  await page.goto("/admin/inventory");
+  await page.getByPlaceholder(/Search by product/).fill(name);
+  await card(page).getByRole("button", { name: "History" }).click();
+  await expect(page.getByRole("dialog").getByText("Changed by hand").first()).toBeVisible();
+  await page.screenshot({ path: "test-results/stock-history.png" });
+  await set(4);
+  await page.goto("/shop");
+  await expect(links.first()).toBeVisible();
+  await page.goto(`/product/${slug}`);
+  await expect(page.getByRole("button", { name: "Add to bag" }).first()).toBeEnabled();
+  await sql("update product_inventory set quantity = 5 where product_id = $1 and id <> product_id", [ID]);
+  // As the next tests expect it.
+  await sql("update product_inventory i set quantity = case v.size when 'M' then 0 when '32' then 0 else 4 end from product_variants v where v.inventory_id = i.id and v.active and v.product_id = $1", [ID]);
+  await set(5);
 });
 
 test("the dashboard names the sizes that run low, and Inventory shows every product on one page", async ({ page }) => {

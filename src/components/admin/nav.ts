@@ -1,5 +1,5 @@
 import {
-  BadgePercent, BookOpenText, Boxes, CalendarClock, ChartNoAxesColumn, CreditCard, Eye, FileText, FolderTree, GalleryVertical, Globe, History, House, Images, Inbox, LayoutDashboard, LayoutTemplate, Megaphone, MessageSquareQuote, Palette, PanelBottom, PanelTop, Settings2, Share2, ShoppingCart, Star, Store, Tag, Tags, TicketPercent, Truck, TriangleAlert, UserRound, Users,
+  BadgePercent, BookOpenText, Boxes, CalendarClock, ChartNoAxesColumn, CreditCard, Eye, FileText, Globe, History, House, Images, LayoutDashboard, LayoutTemplate, Megaphone, MessageSquareQuote, Palette, PanelBottom, PanelTop, Settings2, Share2, ShoppingCart, Star, Store, Tag, Tags, TicketPercent, Truck, TriangleAlert, UserRound, Users,
   type LucideIcon,
 } from "lucide-react";
 
@@ -18,15 +18,12 @@ export const NAV: { title: string; items: NavEntry[] }[] = [
   {
     title: "Store management",
     items: [
-      { href: "/admin/products", label: "Products", icon: Tag, words: "price images variants sku" },
+      { href: "/admin/products", label: "Products", icon: Tag, words: "price images variants sku categories collections edits lookbook" },
       { href: "/admin/badges", label: "Product badges", icon: Tags, words: "labels sale new low stock" },
-      { href: "/admin/categories", label: "Categories", icon: FolderTree },
-      { href: "/admin/collections", label: "Collections", icon: GalleryVertical, words: "edits lookbook" },
-      { href: "/admin/inventory", label: "Inventory", icon: Boxes, words: "stock" },
+      { href: "/admin/inventory", label: "Inventory", icon: Boxes, words: "stock waitlist" },
       { href: "/admin/orders", label: "Orders", icon: ShoppingCart },
-      { href: "/admin/customers", label: "Customers", icon: Users, words: "users accounts" },
+      { href: "/admin/customers", label: "Customers", icon: Users, words: "users accounts newsletter subscribers emails" },
       { href: "/admin/reviews", label: "Reviews", icon: Star, words: "ratings moderate" },
-      { href: "/admin/messages", label: "Messages", icon: Inbox, words: "contact newsletter subscribers waitlist" },
     ],
   },
   {
