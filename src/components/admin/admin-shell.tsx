@@ -87,7 +87,7 @@ function SideFooter() {
 }
 
 /** Jump to any admin screen or product. */
-function QuickSearch() {
+function QuickSearch({ open: shown, onClose }: { /** On phones it covers the top bar while it is open. */ open: boolean; onClose: () => void }) {
   const router = useRouter();
   const nav = useNav();
   const products = useEditor((s) => s.content.catalog.products);
@@ -95,6 +95,10 @@ function QuickSearch() {
   const [open, setOpen] = useState(false);
   const [cursor, setCursor] = useState(0);
   const box = useRef<HTMLDivElement>(null);
+  const input = useRef<HTMLInputElement>(null);
+  useEffect(() => {
+    if (shown) input.current?.focus();
+  }, [shown]);
   const term = q.trim().toLowerCase();
   const results = !term
     ? []
@@ -105,12 +109,22 @@ function QuickSearch() {
   const go = (href: string) => {
     setQ("");
     setOpen(false);
+    onClose();
     router.push(href);
   };
   return (
-    <div ref={box} className="relative hidden w-full max-w-sm md:block" onBlur={(e) => !box.current?.contains(e.relatedTarget) && setOpen(false)}>
-      <Search className="absolute top-1/2 left-3 size-4 -translate-y-1/2 text-[#888]" />
+    <div
+      ref={box}
+      className={cn("w-full md:relative md:block md:max-w-sm", shown ? "max-md:absolute max-md:inset-x-0 max-md:top-0 max-md:z-10 max-md:flex max-md:h-16 max-md:items-center max-md:gap-1 max-md:bg-white max-md:px-3" : "max-md:hidden")}
+      onBlur={(e) => {
+        if (box.current?.contains(e.relatedTarget)) return;
+        setOpen(false);
+        onClose();
+      }}
+    >
+      <Search className="absolute top-1/2 left-3 size-4 -translate-y-1/2 text-[#888] max-md:left-6" />
       <input
+        ref={input}
         role="combobox"
         aria-expanded={open && results.length > 0}
         aria-controls="admin-search-results"
@@ -124,15 +138,21 @@ function QuickSearch() {
         }}
         onFocus={() => setOpen(true)}
         onKeyDown={(e) => {
-          if (e.key === "Escape") setOpen(false);
+          if (e.key === "Escape") {
+            setOpen(false);
+            onClose();
+          }
           if (e.key === "ArrowDown") setCursor((c) => Math.min(c + 1, results.length - 1));
           if (e.key === "ArrowUp") setCursor((c) => Math.max(c - 1, 0));
           if (e.key === "Enter" && results[cursor]) go(results[cursor].href);
         }}
         className="h-9 w-full rounded-lg border border-[#EAEAEA] bg-[#F7F7F7] pr-3 pl-9 text-sm outline-none focus:border-[#111] focus:bg-white"
       />
+      <button type="button" onClick={onClose} className="inline-flex size-10 shrink-0 items-center justify-center rounded-md hover:bg-[#F2F2F2] md:hidden" aria-label="Close search">
+        <X className="size-5" />
+      </button>
       {open && term && (
-        <ul id="admin-search-results" role="listbox" className="absolute inset-x-0 top-11 z-50 rounded-lg border border-[#EAEAEA] bg-white p-1 shadow-lg">
+        <ul id="admin-search-results" role="listbox" className="absolute inset-x-0 top-11 z-50 rounded-lg max-md:inset-x-3 max-md:top-15 border border-[#EAEAEA] bg-white p-1 shadow-lg">
           {results.length === 0 && <li className="px-3 py-2 text-sm text-[#666]">Nothing matches “{q}”.</li>}
           {results.map((r, i) => (
             <li key={r.href} role="option" aria-selected={i === cursor}>
@@ -188,10 +208,26 @@ function PublishDialog({ open, onClose }: { open: boolean; onClose: () => void }
   );
 }
 
+/** What happens to the edits, in words. */
+function useDraftStatus() {
+  const dirty = useEditor((s) => s.dirty);
+  const problems = useEditor((s) => s.issues.length);
+  const pending = useEditor((s) => s.snapshot.hasUnpublishedChanges);
+  const hasPublished = useEditor((s) => s.snapshot.publishedMeta !== null);
+  return {
+    waiting: dirty || pending || problems > 0,
+    canDiscard: dirty || (pending && hasPublished),
+    dot: dirty ? "bg-[#B54708]" : pending ? "border-2 border-[#111]" : "bg-[#111]",
+    text: problems ? `${problems} to fix` : dirty ? "Unsaved changes" : pending ? (hasPublished ? "Draft saved, not published" : "Not published yet") : "Live store is up to date",
+  };
+}
+
 function PublishBar() {
+  const status = useDraftStatus();
   const pathname = usePathname();
   const pages = useEditor((s) => s.content.pages);
-  const { dirty, saving, issues } = { dirty: useEditor((s) => s.dirty), saving: useEditor((s) => s.saving), issues: useEditor((s) => s.issues) };
+  const dirty = useEditor((s) => s.dirty);
+  const saving = useEditor((s) => s.saving);
   const pending = useEditor((s) => s.snapshot.hasUnpublishedChanges);
   const hasPublished = useEditor((s) => s.snapshot.publishedMeta !== null);
   const writable = useEditor((s) => s.snapshot.storage.writable);
@@ -214,14 +250,14 @@ function PublishBar() {
 
   const editedPage = pathname.startsWith("/admin/website/pages/") ? pages.find((p) => p.id === pathname.split("/").pop()) : undefined;
   const previewPath = editedPage ? pagePath(editedPage) : "/";
-  const status = dirty ? "Unsaved changes" : pending ? (hasPublished ? "Draft saved, not published" : "Not published yet") : "Live store is up to date";
   return (
-    <div className="flex items-center gap-1.5 sm:gap-2">
-      <span role="status" className="hidden items-center gap-2 text-xs text-[#666] xl:flex">
-        <span className={cn("size-2 rounded-full", dirty ? "bg-[#B54708]" : pending ? "border-2 border-[#111]" : "bg-[#111]")} />
-        {issues.length ? `${issues.length} to fix` : status}
+    <>
+    <div className="ml-auto flex h-16 items-center gap-1.5 sm:gap-2">
+      <span className="hidden items-center gap-2 text-xs text-[#666] xl:flex">
+        <span className={cn("size-2 rounded-full", status.dot)} />
+        {status.text}
       </span>
-      {(dirty || (pending && hasPublished)) && (
+      {status.canDiscard && (
         <AdminButton variant="ghost" className="h-9 px-3 max-sm:hidden" onClick={() => setDiscarding(true)}>
           Discard
         </AdminButton>
@@ -260,6 +296,20 @@ function PublishBar() {
         The draft goes back to the last published version. {hasPublished ? "" : "Nothing has been published yet, so there is no version to return to. "}This can&apos;t be undone.
       </ConfirmDialog>
     </div>
+    {/* Phones and tablets: a line of its own, only while something waits. */}
+    {status.waiting && (
+      <div className="-mx-3 flex h-11 basis-[calc(100%+1.5rem)] items-center gap-2 border-t border-[#EAEAEA] px-4 text-xs text-[#444] sm:-mx-6 sm:basis-[calc(100%+3rem)] sm:px-8 xl:hidden">
+        <span className={cn("size-2 shrink-0 rounded-full", status.dot)} />
+        <span className="min-w-0 flex-1 truncate">{status.text}</span>
+        {status.canDiscard && (
+          <button type="button" onClick={() => setDiscarding(true)} className="font-medium underline underline-offset-2 sm:hidden">
+            Discard
+          </button>
+        )}
+      </div>
+    )}
+    <span role="status" className="sr-only">{status.text}</span>
+    </>
   );
 }
 
@@ -299,6 +349,8 @@ function Screen({ children }: { children: React.ReactNode }) {
 export function AdminShell({ hidden, children }: { hidden: AdminSection[]; children: React.ReactNode }) {
   const developer = useEditor((s) => s.session.developer);
   const [menu, setMenu] = useState(false);
+  const [finding, setFinding] = useState(false);
+  const { waiting } = useDraftStatus();
   const pathname = usePathname();
   // Builders use the full width beside the sidebar.
   const wide = /^\/admin\/website\/(homepage|pages\/|header|footer|design|preview)/.test(pathname);
@@ -328,15 +380,16 @@ export function AdminShell({ hidden, children }: { hidden: AdminSection[]; child
         </AdminDialogContent>
       </Dialog>
 
-      <div className="flex min-h-dvh min-w-0 flex-col">
-        <header className="sticky top-0 z-40 flex h-16 items-center gap-2 border-b border-[#EAEAEA] bg-white px-3 sm:gap-4 sm:px-6">
+      <div className={cn("flex min-h-dvh min-w-0 flex-col", waiting && "max-xl:[--status-h:2.75rem]")}>
+        <header className="sticky top-0 z-40 flex min-h-16 flex-wrap items-center gap-x-1.5 bg-white px-3 shadow-[0_1px_#EAEAEA] sm:gap-x-4 sm:px-6">
           <button type="button" onClick={() => setMenu(true)} className="inline-flex size-10 shrink-0 items-center justify-center rounded-md hover:bg-[#F2F2F2] lg:hidden" aria-label="Open menu">
             <Menu className="size-5" />
           </button>
-          <QuickSearch />
-          <div className="ml-auto">
-            <PublishBar />
-          </div>
+          <button type="button" onClick={() => setFinding(true)} className="inline-flex size-10 shrink-0 items-center justify-center rounded-md hover:bg-[#F2F2F2] md:hidden" aria-label="Search">
+            <Search className="size-5" />
+          </button>
+          <QuickSearch open={finding} onClose={() => setFinding(false)} />
+          <PublishBar />
         </header>
         <StatusBanners />
         <main id="admin-main" className={cn("w-full flex-1", wide ? "p-3 sm:p-4" : "mx-auto max-w-[1320px] px-4 py-6 sm:px-8 sm:py-8")}>

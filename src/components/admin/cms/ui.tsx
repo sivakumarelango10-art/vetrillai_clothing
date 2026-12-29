@@ -101,7 +101,7 @@ export function SearchInput({ value, onChange, placeholder }: { value: string; o
 
 export function FilterSelect<T extends string>({ value, onChange, options, label }: { value: T; onChange: (v: T) => void; options: { value: T; label: string }[]; label: string }) {
   return (
-    <select value={value} onChange={(e) => onChange(e.target.value as T)} aria-label={label} className="h-10 max-w-full rounded-lg border border-[#EAEAEA] bg-white px-3 text-sm outline-none focus:border-[#111]">
+    <select value={value} onChange={(e) => onChange(e.target.value as T)} aria-label={label} className="h-10 max-w-full rounded-lg border border-[#EAEAEA] bg-white px-3 text-sm outline-none focus:border-[#111] max-sm:min-w-[45%] max-sm:flex-1 max-sm:px-2">
       {options.map((o) => (
         <option key={o.value} value={o.value}>
           {o.label}
@@ -169,15 +169,21 @@ export function Th<T>({ table, sort, children, className }: { table?: TableState
   );
 }
 
+/**
+ * A table on wide screens. On phones each row becomes a card (see .stack-table in globals.css): the first cell is
+ * its title, `data-label` names a cell that needs it, and ROW_LINK makes the whole card open the item.
+ */
 export function TableWrap({ children, minWidth = 720 }: { children: React.ReactNode; minWidth?: number }) {
   return (
     <div className="-mx-5 overflow-x-auto overscroll-x-contain px-2 sm:-mx-6 sm:px-3">
-      <table className="w-full text-sm [&_tbody_tr]:border-t [&_tbody_tr]:border-[#EAEAEA] [&_tbody_tr:hover]:bg-[#FAFAFA] [&_td]:px-3 [&_td]:py-2.5" style={{ minWidth }}>
+      <table className="stack-table w-full text-sm sm:min-w-(--table-width) [&_tbody_tr]:border-t [&_tbody_tr]:border-[#EAEAEA] [&_tbody_tr:hover]:bg-[#FAFAFA] [&_td]:px-3 [&_td]:py-2.5" style={{ "--table-width": `${minWidth}px` } as React.CSSProperties}>
         {children}
       </table>
     </div>
   );
 }
+
+export const ROW_LINK = "max-sm:after:absolute max-sm:after:inset-0 max-sm:after:content-['']";
 
 export function Pagination({ table }: { table: Pick<TableState<unknown>, "total" | "page" | "pages" | "setPage"> }) {
   if (table.pages <= 1) return null;
@@ -266,4 +272,4 @@ export function uniqueSlug(base: string, taken: string[]) {
   return slug;
 }
 
-export const formatDateTime = (iso: string) => (iso ? new Date(iso).toLocaleString("en-IN", { day: "numeric", month: "short", year: "numeric", hour: "numeric", minute: "2-digit" }) : "—");
+export { formatDateTime } from "@/lib/format";

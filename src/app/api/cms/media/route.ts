@@ -1,4 +1,4 @@
-import sharp from "sharp";
+import { prepareImage, type PreparedImage } from "@/cms/images";
 import { IMAGE_TYPES, MAX_IMAGE_BYTES, MAX_VIDEO_BYTES, VIDEO_TYPES, isCategory, sniffType } from "@/cms/media";
 import { getRepository, type MediaAsset, type MediaUpload } from "@/cms/repository";
 import type { ErrorStatus } from "@/lib/errors";
@@ -54,19 +54,17 @@ export async function POST(request: Request) {
       if (!mime || (!isImage && !isVideo)) return fail(`${file.name}: only JPG, PNG, WebP, AVIF, GIF, MP4 or WebM files are allowed.`, 415);
       if (isImage && bytes.length > MAX_IMAGE_BYTES) return fail(`${file.name}: images must be under 12 MB.`, 413);
       if (isVideo && bytes.length > MAX_VIDEO_BYTES) return fail(`${file.name}: videos must be under 60 MB.`, 413);
-      let width = 0;
-      let height = 0;
-      if (isImage) {
+      let photo: PreparedImage | null = null;
+      // A GIF may move, so it stays as it is.
+      if (isImage && mime !== IMAGE_TYPES.gif) {
         try {
-          const meta = await sharp(bytes).metadata();
-          width = meta.width ?? 0;
-          height = meta.height ?? 0;
+          photo = await prepareImage(bytes);
         } catch (e) {
           console.warn("[cms] rejected unreadable image", file.name, e);
+          return fail(`${file.name}: the image could not be read.`, 422);
         }
-        if (!width || !height) return fail(`${file.name}: the image could not be read.`, 422);
       }
-      uploads.push({ fileName: file.name.slice(0, 160), mime, bytes, width, height, category, folder, alt: "" });
+      uploads.push({ fileName: file.name.slice(0, 160), mime: photo ? IMAGE_TYPES.webp : mime, bytes: photo?.bytes ?? bytes, width: photo?.width ?? 0, height: photo?.height ?? 0, sizes: photo?.sizes ?? [], category, folder, alt: "" });
     }
 
     const created: MediaAsset[] = [];

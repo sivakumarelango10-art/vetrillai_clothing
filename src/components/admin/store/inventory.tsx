@@ -8,6 +8,7 @@ import { categoryName, deriveStock, withStock } from "@/cms/catalog";
 import type { CmsProduct } from "@/cms/schema";
 import { stockPerSize, toRestock } from "@/cms/sizes";
 import { downloadCsv } from "@/lib/csv";
+import { formatDate } from "@/lib/format";
 import { cn } from "@/lib/utils";
 import { AdminButton, AdminPageHeader } from "../admin-ui";
 import { useEditor } from "../cms/editor-store";
@@ -160,7 +161,7 @@ export function InventoryScreen() {
         description="Set the stock of each size. The total is added up for you, orders lower it, and changes here apply at once."
         actions={
           <div className="flex flex-wrap items-center gap-2">
-            {at > 0 && <span className="mr-1 text-xs text-[#666] tabular-nums">Updated {new Date(at).toLocaleTimeString("en-IN", { hour: "numeric", minute: "2-digit", second: "2-digit" })}</span>}
+            {at > 0 && <span className="mr-1 text-xs text-[#666] tabular-nums">Updated {formatDate(new Date(at).toISOString(), { hour: "numeric", minute: "2-digit", second: "2-digit" })}</span>}
             <AdminButton
               variant="outline"
               disabled={busy}

@@ -57,7 +57,7 @@ export function CampaignsScreen() {
           <IconBtn label="Back to campaigns" onClick={() => setEditing(null)}>
             <ArrowLeft />
           </IconBtn>
-          <h1 className="min-w-0 flex-1 truncate text-2xl font-semibold tracking-[-0.02em]">{current.name || "Campaign"}</h1>
+          <h1 className="min-w-0 flex-1 text-2xl break-words font-semibold tracking-[-0.02em]">{current.name || "Campaign"}</h1>
           <Pill tone={STATUS[campaignStatus(current, now)].tone}>{STATUS[campaignStatus(current, now)].label}</Pill>
         </div>
         <Panel>
@@ -95,8 +95,8 @@ export function CampaignsScreen() {
                 const st = STATUS[campaignStatus(c, now)];
                 return (
                   <li key={c.id} className="flex flex-wrap items-center gap-3 py-3 first:pt-0 last:pb-0">
-                    <button type="button" onClick={() => setEditing(c.id)} className="min-w-0 flex-1 text-left">
-                      <span className="block truncate text-sm font-medium">{c.name}</span>
+                    <button type="button" onClick={() => setEditing(c.id)} className="min-w-0 flex-1 text-left max-sm:basis-full">
+                      <span className="block text-sm font-medium">{c.name}</span>
                       <span className="block text-xs text-[#666]">
                         {c.startsAt ? formatDateTime(c.startsAt) : "Now"} to {c.endsAt ? formatDateTime(c.endsAt) : "no end date"}
                       </span>

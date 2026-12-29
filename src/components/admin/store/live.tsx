@@ -3,16 +3,18 @@
 import { useRouter } from "next/navigation";
 import { createContext, useCallback, useContext, useEffect, useMemo, useRef, useState } from "react";
 import { toast } from "sonner";
+import { snapshotAction } from "@/cms/actions";
 import { useRealtime, type LiveEvent } from "@/hooks/use-realtime";
 import { call, showError } from "@/lib/call";
 import type { AdminSection } from "@/lib/admin-sections";
 import { hiddenSectionsAction, setStockAction, stockAction } from "@/server/actions/admin";
 import type { ActionResult } from "@/types";
 import { AccessContext, accessFor } from "../access";
+import { useEditorStore } from "../cms/editor-store";
 
 /* Live store data in the admin: one private channel feeds every screen that is open. */
 
-type Topic = "order" | "inventory" | "customer" | "published" | "inbox" | "sections";
+type Topic = "order" | "inventory" | "customer" | "published" | "draft" | "media" | "inbox" | "sections" | "errors";
 type Listener = { topics: Topic[]; run: () => void };
 
 const listeners = new Set<Listener>();
@@ -22,6 +24,30 @@ export async function attempt<T>(request: Promise<ActionResult<T>>): Promise<{ d
   if (res.ok) return { data: res.data };
   showError(res);
   return null;
+}
+
+/** Runs something whenever one of the topics changes. A burst of events (one order touches several rows) becomes one run. */
+export function useTopics(topics: Topic[], run: () => void) {
+  const latest = useRef(run);
+  useEffect(() => {
+    latest.current = run;
+  });
+  const watched = topics.join();
+  useEffect(() => {
+    let timer = 0;
+    const listener: Listener = {
+      topics: watched.split(",") as Topic[],
+      run: () => {
+        window.clearTimeout(timer);
+        timer = window.setTimeout(() => latest.current(), 250);
+      },
+    };
+    listeners.add(listener);
+    return () => {
+      window.clearTimeout(timer);
+      listeners.delete(listener);
+    };
+  }, [watched]);
 }
 
 /** Loads data for `key`, and again whenever one of the topics changes. Late answers for an old key are dropped. */
@@ -41,24 +67,10 @@ export function useRemote<T>(key: string, load: () => Promise<ActionResult<T>>, 
     };
     return (latest.current.run = run());
   }, [key]);
-  const watched = topics.join();
   useEffect(() => {
     void reload();
-    let timer = 0;
-    // A burst of events (one order touches several rows) becomes a single request.
-    const listener: Listener = {
-      topics: watched.split(",") as Topic[],
-      run: () => {
-        window.clearTimeout(timer);
-        timer = window.setTimeout(() => void reload(), 600);
-      },
-    };
-    listeners.add(listener);
-    return () => {
-      window.clearTimeout(timer);
-      listeners.delete(listener);
-    };
-  }, [reload, watched]);
+  }, [reload]);
+  useTopics(topics, () => void reload());
   /** `at`: when the data arrived. */
   return { data: state.data, error: state.error, at: state.at, loading: state.key !== key, reload };
 }
@@ -93,15 +105,25 @@ export function AdminLive({ developer, hidden: initial, children }: { developer:
   const names = (sections.data ?? initial).toSorted().join();
   const access = useMemo(() => accessFor(developer, new Set(names ? (names.split(",") as AdminSection[]) : []), reloadSections), [developer, names, reloadSections]);
 
-  // Catches up on a change made while this tab was asleep.
-  useEffect(() => {
-    const onVisible = () => document.visibilityState === "visible" && void reloadSections();
-    document.addEventListener("visibilitychange", onVisible);
-    return () => document.removeEventListener("visibilitychange", onVisible);
-  }, [reloadSections]);
-
   const { data, error, at, reload } = useRemote("stock", stockAction, ["inventory", "published"]);
   const stock = data ?? {};
+
+  // What somebody else (or this person on another device) saved or published appears here too, unless there are unsaved edits.
+  const editor = useEditorStore();
+  const syncEditor = async () => {
+    const before = editor.getState();
+    if (before.saving || before.publishing) return;
+    const res = await call(snapshotAction());
+    const now = editor.getState();
+    if (!res.ok || now.saving || now.publishing || now.snapshot !== before.snapshot) return;
+    const { draftMeta, publishedMeta } = now.snapshot;
+    if (res.data.draftMeta.revision === draftMeta.revision && res.data.publishedMeta?.updatedAt === publishedMeta?.updatedAt) return;
+    if (!now.dirty) return now.applySnapshot(res.data);
+    if (res.data.draftMeta.revision !== draftMeta.revision) {
+      toast.warning("The draft was changed somewhere else", { id: "draft-changed", duration: 20_000, description: "Your unsaved edits here can't be saved on top of it. Note them down, then reload this page." });
+    }
+  };
+  useTopics(["draft", "published"], () => void syncEditor());
 
   const onEvent = (e: LiveEvent) => {
     for (const l of listeners) if (l.topics.includes(e.event as Topic)) l.run();

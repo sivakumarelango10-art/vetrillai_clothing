@@ -5,7 +5,8 @@ import { z } from "zod";
    https URLs, mailto:, tel: and in-page anchors are accepted. */
 
 const LINK_RE = /^(\/(?![/\\])|https:\/\/|mailto:|tel:|#)/;
-const IMG_RE = /^(\/(?![/\\])|https:\/\/)/;
+// The local address is where uploads live while developing with a local Supabase.
+const IMG_RE = /^(\/(?![/\\])|https:\/\/|http:\/\/(127\.0\.0\.1|localhost):\d+\/)/;
 
 export const linkHref = z
   .string()
@@ -17,7 +18,7 @@ export const imageSrc = z
   .string()
   .trim()
   .max(2048)
-  .refine((v) => v === "" || IMG_RE.test(v), "Choose an image from the media library");
+  .refine((v) => v === "" || IMG_RE.test(v), "Upload an image");
 
 export const videoSrc = z
   .string()

@@ -30,7 +30,7 @@ export function AnnouncementBar() {
   return (
     <aside aria-label="Announcement" className="relative z-50 flex h-9 items-center justify-center overflow-hidden bg-olive px-4 text-ivory" style={style}>
       <AnimatePresence mode="wait" initial={false}>
-        <motion.p key={msg.id} initial={{ y: 14, opacity: 0 }} animate={{ y: 0, opacity: 1 }} exit={{ y: -14, opacity: 0 }} transition={{ duration: 0.55, ease: EASE }} className="truncate text-center text-[11px] tracking-[0.22em] uppercase">
+        <motion.p key={msg.id} initial={{ y: 14, opacity: 0 }} animate={{ y: 0, opacity: 1 }} exit={{ y: -14, opacity: 0 }} transition={{ duration: 0.55, ease: EASE }} className="line-clamp-2 text-center text-[11px] leading-[15px] tracking-[0.08em] text-balance uppercase sm:tracking-[0.22em]">
           {msg.href ? (
             <Link href={msg.href} className="underline-offset-4 hover:underline">
               {msg.text}

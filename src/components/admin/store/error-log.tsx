@@ -17,7 +17,7 @@ export function ErrorLogScreen() {
   const [search, setSearch] = useState("");
   const [page, setPage] = useState(1);
   const term = useDebounced(search);
-  const { data, error, loading, reload } = useRemote(`${kind}:${term}:${page}`, () => errorLogAction({ kind, search: term, page }));
+  const { data, error, loading, reload } = useRemote(`${kind}:${term}:${page}`, () => errorLogAction({ kind, search: term, page }), ["errors"]);
   return (
     <>
       <AdminPageHeader
@@ -31,7 +31,7 @@ export function ErrorLogScreen() {
       />
       <Panel>
         <div className="flex flex-col gap-3 sm:flex-row sm:items-center">
-          <Segmented<Kind> label="Show" value={kind} onChange={(v) => { setKind(v); setPage(1); }} options={[{ value: "all", label: "All" }, { value: "failures", label: "Failures" }, { value: "access", label: "Sign-in and access" }]} />
+          <Segmented<Kind> label="Show" value={kind} onChange={(v) => { setKind(v); setPage(1); }} options={[{ value: "all", label: "All" }, { value: "failures", label: "Failures" }, { value: "access", label: "Access" }]} />
           <SearchInput value={search} onChange={(v) => { setSearch(v); setPage(1); }} placeholder="Search by reference or place" />
         </div>
         <div className="mt-4" aria-busy={loading}>

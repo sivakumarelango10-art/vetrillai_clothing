@@ -7,10 +7,13 @@ export interface LiveEvent {
   payload: Record<string, unknown>;
 }
 
+/** Hidden for longer than this, a phone may have cut the connection without telling the page. */
+const ASLEEP = 20_000;
+
 /**
  * Listens to one private channel. Row level security on the server decides who may join.
  * The connection library loads only when the page is idle, reconnects by itself, and
- * `onReconnect` lets the page catch up on anything it missed.
+ * `onReconnect` lets the page catch up on anything it missed, also after a phone had put the tab to sleep.
  */
 export function useRealtime(topic: string | null, onEvent: (e: LiveEvent) => void, onReconnect?: () => void) {
   const handlers = useRef({ onEvent, onReconnect });
@@ -22,6 +25,12 @@ export function useRealtime(topic: string | null, onEvent: (e: LiveEvent) => voi
     if (!topic || !process.env.NEXT_PUBLIC_SUPABASE_URL) return;
     let stop: (() => void) | null = null;
     let cancelled = false;
+    let hiddenAt = 0;
+    const onVisibility = () => {
+      if (document.visibilityState === "hidden") hiddenAt = Date.now();
+      else if (hiddenAt && Date.now() - hiddenAt > ASLEEP) handlers.current.onReconnect?.();
+    };
+    document.addEventListener("visibilitychange", onVisibility);
     const start = async () => {
       const { createClient } = await import("@/utils/supabase/client");
       if (cancelled) return;
@@ -45,6 +54,7 @@ export function useRealtime(topic: string | null, onEvent: (e: LiveEvent) => voi
     const handle = idle ? window.requestIdleCallback(run, { timeout: 5000 }) : window.setTimeout(run, 2000);
     return () => {
       cancelled = true;
+      document.removeEventListener("visibilitychange", onVisibility);
       if (idle) window.cancelIdleCallback(handle);
       else window.clearTimeout(handle);
       stop?.();

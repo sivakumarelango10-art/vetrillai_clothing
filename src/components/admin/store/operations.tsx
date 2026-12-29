@@ -18,8 +18,8 @@ export function AnalyticsScreen() {
       {!data && !error && <div className="h-64 animate-pulse rounded-xl bg-white" />}
       {data && (
         <div className="space-y-6">
-          <div className="grid gap-4 sm:grid-cols-3">
-            <StatCard label="Revenue" value={data.revenue} money hint="All time, paid orders" icon={IndianRupee} />
+          <div className="grid grid-cols-2 gap-3 sm:grid-cols-3 sm:gap-4">
+            <StatCard className="max-sm:col-span-2" label="Revenue" value={data.revenue} money hint="All time, paid orders" icon={IndianRupee} />
             <StatCard label="Paid orders" value={data.paidOrders} hint={`${data.orders.toLocaleString("en-IN")} placed in total`} icon={ShoppingCart} />
             <StatCard label="Average paid order" value={data.paidOrders ? Math.round(data.revenue / data.paidOrders) : 0} money hint="All time" icon={ChartNoAxesColumn} />
           </div>

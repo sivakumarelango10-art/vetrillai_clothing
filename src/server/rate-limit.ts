@@ -29,7 +29,8 @@ const RULES = {
   newsletter: { ip: [[5, 10 * MIN], [40, DAY]], account: [] },
   account: { ip: [[120, 5 * MIN]], account: [[60, 5 * MIN]] },
   review: { ip: [[10, 10 * MIN]], account: [[5, HOUR]] },
-  upload: { ip: [], account: [[60, 5 * MIN], [600, HOUR]] },
+  // One request per photo.
+  upload: { ip: [], account: [[200, 5 * MIN], [1000, HOUR]] },
   admin: { ip: [], account: [[240, MIN], [4000, HOUR]] },
 } satisfies Record<string, { ip: Window[]; account: Window[]; pair?: Window[] }>;
 

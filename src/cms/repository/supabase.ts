@@ -1,7 +1,7 @@
 import "server-only";
 import { randomUUID } from "node:crypto";
 import { redact } from "@/server/log";
-import { extensionFor } from "../media";
+import { allKeys, mediaKey, sizeKey } from "../media";
 import type { SiteContent, VersionSummary } from "../schema";
 import { RepositoryError, type AuditEntry, type ContentRepository, type MediaAsset, type MediaUpload, type StoredDocument } from "./types";
 
@@ -118,22 +118,43 @@ export class SupabaseRepository implements ContentRepository {
     return rows[0] ? fromRow(rows[0]) : null;
   }
 
-  async uploadMedia(upload: MediaUpload, actor: string) {
-    const id = randomUUID();
-    const ext = extensionFor(upload.mime);
-    const key = `${upload.category}/${id}.${ext}`;
+  private async store(key: string, bytes: Buffer, mime: string) {
     const res = await fetch(`${this.url}/storage/v1/object/${this.bucket}/${key}`, {
       method: "POST",
-      headers: { apikey: this.key, Authorization: `Bearer ${this.key}`, "Content-Type": upload.mime, "x-upsert": "false", "Cache-Control": "max-age=31536000" },
-      body: new Uint8Array(upload.bytes),
+      headers: { apikey: this.key, Authorization: `Bearer ${this.key}`, "Content-Type": mime, "x-upsert": "false", "Cache-Control": "max-age=31536000" },
+      body: new Uint8Array(bytes),
     });
-    if (!res.ok) {
-      console.error(`[cms] storage refused an upload: ${res.status}`, redact(await res.text()));
-      throw new RepositoryError("The file store didn't accept this file. Please try again.", "storage");
-    }
+    if (res.ok) return;
+    console.error(`[cms] storage refused an upload: ${res.status}`, redact(await res.text()));
+    throw new RepositoryError("The file store didn't accept this file. Please try again.", "storage");
+  }
+
+  /** Removes files from storage. Files that are already gone are fine. */
+  private async unstore(keys: string[]) {
+    const res = await fetch(`${this.url}/storage/v1/object/${this.bucket}`, {
+      method: "DELETE",
+      headers: { apikey: this.key, Authorization: `Bearer ${this.key}`, "Content-Type": "application/json" },
+      body: JSON.stringify({ prefixes: keys }),
+    });
+    if (!res.ok) throw new RepositoryError("The file could not be removed from storage. Nothing was deleted.", "storage");
+  }
+
+  async uploadMedia(upload: MediaUpload, actor: string) {
+    const id = randomUUID();
+    const key = mediaKey(`${upload.category}/${id}`, upload);
+    const files = [{ key, bytes: upload.bytes }, ...upload.sizes.map((s) => ({ key: sizeKey(key, s.width), bytes: s.bytes }))];
     const url = `${this.url}/storage/v1/object/public/${this.bucket}/${key}`;
     const row = { id, url, path: key, name: upload.fileName.replace(/\.[^.]+$/, "").slice(0, 120), alt: upload.alt, category: upload.category, folder: upload.folder, mime: upload.mime, size: upload.bytes.length, width: upload.width, height: upload.height, created_by: actor };
-    await this.rest("cms_media", { method: "POST", body: JSON.stringify(row) });
+    try {
+      const stored = await Promise.allSettled(files.map((f) => this.store(f.key, f.bytes, upload.mime)));
+      const refused = stored.find((r) => r.status === "rejected");
+      if (refused) throw refused.reason;
+      await this.rest("cms_media", { method: "POST", body: JSON.stringify(row) });
+    } catch (e) {
+      // Don't leave half a photo behind.
+      await this.unstore(files.map((f) => f.key)).catch((x) => console.error("[cms] couldn't tidy up a failed upload", key, x));
+      throw e;
+    }
     return { ...row, createdAt: new Date().toISOString(), createdBy: actor } as MediaAsset;
   }
 
@@ -146,9 +167,18 @@ export class SupabaseRepository implements ContentRepository {
   async deleteMedia(id: string) {
     const rows = await this.rest<MediaAsset[]>(`cms_media?id=eq.${encodeURIComponent(id)}&select=path`);
     if (!rows[0]) throw new RepositoryError("Asset not found.", "not_found");
-    const res = await fetch(`${this.url}/storage/v1/object/${this.bucket}/${rows[0].path}`, { method: "DELETE", headers: { apikey: this.key, Authorization: `Bearer ${this.key}` } });
-    if (!res.ok && res.status !== 404) throw new RepositoryError("The file could not be removed from storage. Nothing was deleted.", "storage");
+    await this.unstore(allKeys(rows[0].path));
     await this.rest(`cms_media?id=eq.${encodeURIComponent(id)}`, { method: "DELETE" });
+  }
+
+  async inOrders(urls: string[]) {
+    const found: string[] = [];
+    // A few at a time: they travel in the address of the request.
+    for (let i = 0; i < urls.length; i += 20) {
+      const list = urls.slice(i, i + 20).map((u) => `"${u}"`).join(",");
+      found.push(...(await this.rest<{ image: string }[]>(`order_items?select=image&image=in.(${encodeURIComponent(list)})`)).map((r) => r.image));
+    }
+    return found;
   }
 
   async audit({ actor, action, detail, actorId }: Omit<AuditEntry, "id" | "at"> & { actorId?: string }) {

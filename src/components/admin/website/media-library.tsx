@@ -4,23 +4,25 @@ import { Copy, Pencil, RefreshCw, Trash2, Video } from "lucide-react";
 import Image from "next/image";
 import { useRef, useState } from "react";
 import { toast } from "sonner";
-import { deleteMediaAction, updateMediaAction } from "@/cms/actions";
+import { deleteMediaAction, dropUploadsAction, updateMediaAction } from "@/cms/actions";
 import { call, showError } from "@/lib/call";
 import { MEDIA_CATEGORIES, type MediaAsset, type MediaCategory } from "@/cms/repository/types";
 import type { SiteContent } from "@/cms/schema";
+import { cn } from "@/lib/utils";
 import { Dialog, DialogDescription, DialogHeader, DialogTitle } from "@/components/ui/dialog";
 import { AdminButton, AdminPageHeader, Panel } from "../admin-ui";
 import { useEditor } from "../cms/editor-store";
 import { ainput, alabel } from "../cms/fields";
-import { CATEGORY_LABELS, UploadButton, formatBytes } from "../cms/media-picker";
+import { CATEGORY_LABELS, formatBytes } from "../cms/upload-button";
 import { AdminDialogContent, ConfirmDialog, EmptyState, FilterSelect, IconBtn, Notice, Pagination, Pill, SearchInput, formatDateTime, useTable } from "../cms/ui";
-import { patchMedia, uploadFiles, useMedia } from "../cms/use-media";
+import { useTopics } from "../store/live";
+import { patchMedia, uploadFile, useMedia } from "../cms/use-media";
 
 type Usage = "all" | "used" | "unused";
 
 function Thumb({ asset, sizes }: { asset: MediaAsset; sizes: string }) {
   return asset.mime.startsWith("image/") ? (
-    <Image src={asset.url} alt={asset.alt || asset.name} fill sizes={sizes} className="object-contain" />
+    <Image src={asset.url} alt={asset.alt || asset.name} fill sizes={sizes} className={cn("object-contain", asset.name.includes("-light") && "bg-[#555]")} />
   ) : (
     <span className="flex h-full items-center justify-center text-[#666]">
       <Video className="size-7" />
@@ -48,12 +50,12 @@ function AssetDialog({ asset, used, onClose, onDelete }: { asset: MediaAsset; us
   const replace = async (next: File | undefined) => {
     if (!next) return;
     setBusy(true);
-    const res = await uploadFiles([next], asset.category, asset.folder);
+    const res = await uploadFile(next, asset.category, asset.folder);
     setBusy(false);
     if (!res.ok) return void toast.error("Upload failed", { description: res.error });
-    const url = res.assets[0].url;
+    const url = res.asset.url;
     if (used) update((c) => JSON.parse(JSON.stringify(c).replaceAll(JSON.stringify(asset.url), JSON.stringify(url))) as SiteContent);
-    toast.success(used ? "Replaced everywhere in the draft" : "New file uploaded", { description: used ? "Publish to update the live store. The old file stays in the library." : undefined });
+    toast.success(used ? "Replaced everywhere in the draft" : "New file uploaded", { description: used ? "Publish to update the live store. The old file is deleted then." : undefined });
     onClose();
   };
 
@@ -144,16 +146,15 @@ const SORTERS = { newest: (a: MediaAsset) => a.createdAt, name: (a: MediaAsset) 
 
 export function MediaLibrary() {
   const { assets, loading, error, refresh } = useMedia();
+  useTopics(["media"], refresh);
   const content = useEditor((s) => s.content);
-  const writable = useEditor((s) => s.snapshot.storage.writable);
   const [q, setQ] = useState("");
   const [cat, setCat] = useState<MediaCategory | "all">("all");
   const [usage, setUsage] = useState<Usage>("all");
   const [folder, setFolder] = useState("");
-  const [uploadCat, setUploadCat] = useState<MediaCategory>("homepage");
-  const [uploadFolder, setUploadFolder] = useState("");
   const [open, setOpen] = useState<MediaAsset | null>(null);
   const [removing, setRemoving] = useState<MediaAsset | null>(null);
+  const [tidying, setTidying] = useState(false);
   const [busy, setBusy] = useState(false);
 
   const haystack = JSON.stringify(content);
@@ -163,6 +164,18 @@ export function MediaLibrary() {
     (a) => (cat === "all" || a.category === cat) && (!folder || a.folder === folder) && (usage === "all" || isUsed(a) === (usage === "used")) && `${a.name} ${a.alt} ${a.folder}`.toLowerCase().includes(q.trim().toLowerCase()),
   );
   const table = useTable(list, SORTERS, { key: "newest", desc: true }, 40);
+
+  const unused = (assets ?? []).filter((a) => !a.builtIn && !isUsed(a));
+  const tidy = async () => {
+    setBusy(true);
+    const res = await call(dropUploadsAction(unused.slice(0, 200).map((a) => a.url)));
+    setBusy(false);
+    setTidying(false);
+    if (!res.ok) return showError(res, "Not deleted");
+    patchMedia((l) => l.filter((a) => !res.data.includes(a.url)));
+    const kept = unused.length - res.data.length;
+    toast.success(`${res.data.length} ${res.data.length === 1 ? "file" : "files"} deleted`, { description: kept ? `${kept} kept: still used on the live site or in an order.` : undefined });
+  };
 
   const remove = async () => {
     if (!removing) return;
@@ -177,32 +190,16 @@ export function MediaLibrary() {
 
   return (
     <>
-      <AdminPageHeader title="Media library" description="Images up to 12 MB (JPG, PNG, WebP, AVIF, GIF) and videos up to 60 MB (MP4, WebM). Files are resized for visitors automatically." />
-      <Panel title="Upload">
-        <div className="flex flex-wrap items-end gap-3">
-          <label className="w-full sm:w-44">
-            <span className={alabel}>Category</span>
-            <select value={uploadCat} onChange={(e) => setUploadCat(e.target.value as MediaCategory)} className={ainput}>
-              {MEDIA_CATEGORIES.map((c) => (
-                <option key={c} value={c}>
-                  {CATEGORY_LABELS[c]}
-                </option>
-              ))}
-            </select>
-          </label>
-          <label className="w-full sm:w-52">
-            <span className={alabel}>Folder (optional)</span>
-            <input list="media-folders" value={uploadFolder} maxLength={60} onChange={(e) => setUploadFolder(e.target.value)} className={ainput} placeholder="Diwali 2026" />
-            <datalist id="media-folders">
-              {folders.map((f) => (
-                <option key={f} value={f} />
-              ))}
-            </datalist>
-          </label>
-          {writable ? <UploadButton category={uploadCat} folder={uploadFolder} label="Upload files" /> : <p className="text-sm text-[#666]">Uploads need Supabase on this deployment.</p>}
-        </div>
-      </Panel>
-      <Panel className="mt-6">
+      <AdminPageHeader title="Media library" description="Every photo and video of the site. You add them where they are used, such as on the product. Files that are taken out are deleted when you publish."
+        actions={
+          unused.length > 0 && (
+            <AdminButton variant="outline" onClick={() => setTidying(true)}>
+              <Trash2 /> Delete {unused.length} unused
+            </AdminButton>
+          )
+        }
+      />
+      <Panel>
         <div className="flex flex-wrap gap-2">
           <div className="min-w-56 flex-1">
             <SearchInput value={q} onChange={setQ} placeholder="Search by name, folder or description" />
@@ -228,7 +225,7 @@ export function MediaLibrary() {
               ))}
             </div>
           )}
-          {assets && list.length === 0 && <EmptyState title="No files match">Change the filters or upload something new.</EmptyState>}
+          {assets && list.length === 0 && <EmptyState title="No files match">Change the filters.</EmptyState>}
           <ul className="grid grid-cols-2 gap-4 sm:grid-cols-4 xl:grid-cols-6">
             {table.rows.map((a) => (
               <li key={a.id} className="min-w-0">
@@ -272,6 +269,9 @@ export function MediaLibrary() {
           }}
         />
       )}
+      <ConfirmDialog open={tidying} busy={busy} onClose={() => setTidying(false)} onConfirm={tidy} title={`Delete ${unused.length} unused ${unused.length === 1 ? "file" : "files"}?`} confirmLabel="Delete" danger>
+        They are removed from storage and the database for good. Files that the live site or an order still uses are kept.
+      </ConfirmDialog>
       <ConfirmDialog open={removing !== null} busy={busy} onClose={() => setRemoving(null)} onConfirm={remove} title={`Delete “${removing?.name}”?`} confirmLabel="Delete file" danger>
         The file is removed for good. If the live store or the saved draft still uses it, it won&apos;t be deleted.
       </ConfirmDialog>

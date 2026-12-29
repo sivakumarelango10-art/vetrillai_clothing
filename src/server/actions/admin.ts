@@ -272,6 +272,11 @@ export async function moderateReviewAction(id: string, status: "approved" | "rej
     if (!rows.length) throw new UserError("That review no longer exists.");
     must(await db.from("audit_logs").insert({ actor_id: user.id, actor: user.email, action: `review.${next}`, resource_type: "review", resource_id: rid, detail: rows[0].title }).select("id"), "audit review");
     updateTag(REVIEWS_TAG);
+    // Open product pages show (or drop) the review at once.
+    after(async () => {
+      const { error } = await db.rpc("announce_content");
+      if (error) await logError({ source: "action", route: "announce_content", status: 502, code: "BAD_GATEWAY", error: error.message });
+    });
   });
 }
 

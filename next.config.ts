@@ -1,13 +1,5 @@
 import type { NextConfig } from "next";
-
-const supabase = (() => {
-  try {
-    const url = process.env.SUPABASE_URL || process.env.NEXT_PUBLIC_SUPABASE_URL;
-    return url ? new URL(url) : null;
-  } catch {
-    return null;
-  }
-})();
+import SIZES from "./src/lib/image-sizes.json";
 
 const nextConfig: NextConfig = {
   cacheComponents: true,
@@ -16,19 +8,11 @@ const nextConfig: NextConfig = {
   // authInterrupts turns on forbidden(), used by the admin check in src/server/session.ts.
   experimental: { serverActions: { bodySizeLimit: "8mb" }, authInterrupts: true },
   images: {
-    // Source photography tops out at 1200px (products) and 1920px (banners),
-    // so larger generated widths would only upscale and waste bandwidth.
-    deviceSizes: [360, 420, 640, 750, 828, 1080, 1200, 1920],
-    imageSizes: [48, 64, 96, 128, 256, 384],
-    qualities: [70, 75, 85],
-    formats: ["image/avif", "image/webp"],
-    // Assets in /public change only on redeploy; cache optimized variants for 30 days.
-    minimumCacheTTL: 2592000,
-    // Some networks (NAT64, common on mobile data) resolve Supabase to 64:ff9b::/96, which Next.js
-    // blocks as a private address. Development only, and still limited to the host below.
-    dangerouslyAllowLocalIP: process.env.NODE_ENV === "development",
-    // CMS media uploaded to Supabase Storage (public bucket) when connected.
-    remotePatterns: supabase ? [{ protocol: supabase.protocol === "http:" ? "http" : "https", hostname: supabase.hostname, port: supabase.port, pathname: "/storage/v1/object/public/**" }] : [],
+    // Ready-made sizes instead of resizing on request: see the loader.
+    loader: "custom",
+    loaderFile: "./src/lib/image-loader.ts",
+    imageSizes: SIZES.small,
+    deviceSizes: [...SIZES.large, SIZES.full],
   },
   // CMS content is read from the file system at runtime (see src/cms/repository/file.ts).
   outputFileTracingIncludes: {
@@ -47,6 +31,8 @@ const nextConfig: NextConfig = {
           { key: "Permissions-Policy", value: "camera=(), microphone=(), geolocation=()" },
         ],
       },
+      // Photos keep their name for life (a new photo gets a new name), so browsers may keep them for a month.
+      { source: "/:dir(assets|sized)/:path*", headers: [{ key: "Cache-Control", value: "public, max-age=2592000, stale-while-revalidate=31536000" }] },
       // Browsers must check for a newer page after publishing. Vercel already sends this; a plain Node server
       // would let them reuse an old copy. Private pages keep the stricter "no-store" from Next.js.
       ...(process.env.VERCEL

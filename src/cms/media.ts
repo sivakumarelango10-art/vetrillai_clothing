@@ -1,6 +1,7 @@
 import "server-only";
 import { BUILT_IN_ASSETS } from "@/data/asset-manifest";
-import { MEDIA_CATEGORIES, type MediaAsset, type MediaCategory } from "./repository/types";
+import SIZES from "@/lib/image-sizes.json";
+import { MEDIA_CATEGORIES, type MediaAsset, type MediaCategory, type MediaUpload } from "./repository/types";
 
 /* Upload rules and built-in asset catalogue. */
 
@@ -13,6 +14,11 @@ export function extensionFor(mime: string) {
   if (!ext) throw new Error(`Unsupported media type ${mime}`);
   return ext;
 }
+/** Where a file is stored. A photo with sizes is <base>/full.webp next to <base>/<width>.webp; image-loader.ts relies on that. */
+export const mediaKey = (base: string, upload: Pick<MediaUpload, "mime" | "sizes">) => (upload.sizes.length ? `${base}/full.webp` : `${base}.${extensionFor(upload.mime)}`);
+export const sizeKey = (key: string, width: number) => key.replace(/full\.webp$/, `${width}.webp`);
+export const allKeys = (key: string) => (key.endsWith("/full.webp") ? [key, ...[...SIZES.small, ...SIZES.large].map((w) => sizeKey(key, w))] : [key]);
+
 export const MAX_IMAGE_BYTES = 12 * 1024 * 1024;
 export const MAX_VIDEO_BYTES = 60 * 1024 * 1024;
 

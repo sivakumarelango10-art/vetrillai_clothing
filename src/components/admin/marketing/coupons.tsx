@@ -4,7 +4,7 @@ import { Pencil, Plus, Trash2 } from "lucide-react";
 import { useState } from "react";
 import { couponSchema, type SiteContent } from "@/cms/schema";
 import { Dialog, DialogDescription, DialogHeader, DialogTitle } from "@/components/ui/dialog";
-import { formatPrice } from "@/lib/format";
+import { formatPrice, storeDay } from "@/lib/format";
 import { AdminButton, AdminPageHeader, Panel } from "../admin-ui";
 import { useContentSlice } from "../cms/editor-store";
 import { AdminSwitch, ainput, alabel } from "../cms/fields";
@@ -114,7 +114,7 @@ export function CouponsScreen() {
   const [q, setQ] = useState("");
   const [editing, setEditing] = useState<Coupon | null>(null);
   const [removing, setRemoving] = useState<Coupon | null>(null);
-  const [today] = useState(() => new Date().toISOString().slice(0, 10));
+  const [today] = useState(() => storeDay());
   const list = marketing.coupons.filter((c) => `${c.code} ${c.description}`.toLowerCase().includes(q.trim().toLowerCase()));
   const table = useTable(list, { code: (c) => c.code, expires: (c) => c.expiresAt }, { key: "code" });
   const set = (coupons: Coupon[]) => setMarketing({ ...marketing, coupons });
@@ -154,11 +154,11 @@ export function CouponsScreen() {
                       <span className="block text-xs text-[#666]">{c.description}</span>
                     </td>
                     <td>{worth(c)}</td>
-                    <td>{c.minSubtotal ? formatPrice(c.minSubtotal) : "None"}</td>
-                    <td>
+                    <td data-label="Minimum">{c.minSubtotal ? formatPrice(c.minSubtotal) : "None"}</td>
+                    <td data-label="Expires">
                       {c.expiresAt} {c.expiresAt < today && <Pill>Expired</Pill>}
                     </td>
-                    <td>
+                    <td className="max-sm:flex">
                       <AdminSwitch checked={c.active} label={`${c.code} active`} onChange={(active) => set(marketing.coupons.map((x) => (x.code === c.code ? { ...x, active } : x)))} />
                     </td>
                     <td>

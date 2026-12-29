@@ -10,7 +10,7 @@ export function EditorLayout({ children, path, scrollTo, onSelect, view, onViewC
   const tab = view ?? own;
   const setTab = onViewChange ?? setOwn;
   return (
-    <div className="flex h-[calc(100dvh-5.5rem)] min-h-[480px] flex-col gap-3 sm:h-[calc(100dvh-6rem)]">
+    <div className="flex h-[calc(100dvh-5.5rem-var(--status-h,0px))] min-h-[480px] flex-col gap-3 sm:h-[calc(100dvh-6rem-var(--status-h,0px))]">
       <div role="tablist" aria-label="Editor view" className="grid grid-cols-2 gap-1 rounded-lg bg-[#EAEAEA] p-1 lg:hidden">
         {(["edit", "preview"] as const).map((t) => (
           <button key={t} type="button" role="tab" aria-selected={tab === t} onClick={() => setTab(t)} className={cn("h-9 rounded-md text-sm font-medium capitalize", tab === t ? "bg-[#111] text-white" : "text-[#444]")}>
@@ -19,7 +19,7 @@ export function EditorLayout({ children, path, scrollTo, onSelect, view, onViewC
         ))}
       </div>
       <div className="grid min-h-0 flex-1 gap-4 lg:grid-cols-[minmax(340px,400px)_minmax(0,1fr)]">
-        <div className={cn("flex min-h-0 flex-col overflow-hidden rounded-xl border border-[#EAEAEA] bg-white", tab !== "edit" && "max-lg:hidden")}>{children}</div>
+        <div className={cn("relative flex min-h-0 flex-col overflow-hidden rounded-xl border border-[#EAEAEA] bg-white", tab !== "edit" && "max-lg:hidden")}>{children}</div>
         <PreviewFrame path={path} scrollTo={scrollTo} onSelect={onSelect} className={cn(tab !== "preview" && "max-lg:hidden")} />
       </div>
     </div>
@@ -42,7 +42,7 @@ export function Tabs<T extends string>({ value, options, onChange, label }: { va
   return (
     <div role="tablist" aria-label={label} className="flex shrink-0 gap-1 overflow-x-auto border-b border-[#EAEAEA] px-2">
       {options.map((o) => (
-        <button key={o.value} type="button" role="tab" aria-selected={value === o.value} onClick={() => onChange(o.value)} className={cn("-mb-px min-h-11 border-b-2 px-3 text-[13px] font-medium whitespace-nowrap", value === o.value ? "border-[#111] text-[#111]" : "border-transparent text-[#666] hover:text-[#111]")}>
+        <button key={o.value} type="button" role="tab" aria-selected={value === o.value} onClick={() => onChange(o.value)} className={cn("-mb-px min-h-11 shrink-0 border-b-2 px-3 text-[13px] font-medium whitespace-nowrap", value === o.value ? "border-[#111] text-[#111]" : "border-transparent text-[#666] hover:text-[#111]")}>
           {o.label}
         </button>
       ))}

@@ -68,7 +68,7 @@ describe("file repository", () => {
 
   it("stores uploads under a safe name and can't be walked out of its folder", async () => {
     const bytes = await sharp({ create: { width: 4, height: 4, channels: 3, background: "#fff" } }).png().toBuffer();
-    const a = await repo.uploadMedia({ fileName: "../../evil.html", mime: "image/png", bytes, width: 4, height: 4, category: "homepage", folder: "", alt: "" }, "owner");
+    const a = await repo.uploadMedia({ fileName: "../../evil.html", mime: "image/png", bytes, width: 4, height: 4, sizes: [], category: "homepage", folder: "", alt: "" }, "owner");
     expect(a.url).toMatch(/^\/[\w/-]+\.png$/);
     await repo.deleteMedia(a.id);
     expect(await repo.listMedia()).toEqual([]);

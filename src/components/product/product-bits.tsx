@@ -53,13 +53,13 @@ export function ProductBadges({ product, className, max, placement = "card" }: {
         ? "absolute top-2.5 right-14 items-end sm:top-3"
         : settings.position === "bottom-left"
           ? "absolute bottom-14 left-2.5 sm:left-3"
-          : "absolute top-2.5 left-2.5 sm:top-3 sm:left-3";
+          : "absolute top-2 right-[3.25rem] left-2 sm:top-3 sm:right-14 sm:left-3";
   return (
     <ul className={cn("pointer-events-none flex flex-col items-start gap-1", pos, className)} aria-label="Product labels">
       {badges.map((b) => (
         <li
           key={b.kind}
-          className={cn("px-2 py-[5px] text-[11px] leading-none font-bold tracking-[0.1em] uppercase shadow-[0_1px_2px_rgba(0,0,0,0.06)]", settings.shape === "pill" && "rounded-full px-2.5")}
+          className={cn("px-2 py-[5px] text-[11px] leading-none font-bold tracking-[0.1em] uppercase max-sm:px-1.5 max-sm:tracking-[0.02em] shadow-[0_1px_2px_rgba(0,0,0,0.06)]", settings.shape === "pill" && "rounded-full px-2.5")}
           style={{ background: b.bg, color: b.fg }}
         >
           {b.label}

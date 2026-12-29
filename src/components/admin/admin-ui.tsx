@@ -3,7 +3,7 @@
 import { motion } from "motion/react";
 import { ArrowDownRight, ArrowUpRight } from "lucide-react";
 import { useState } from "react";
-import { compactNumber, formatPrice } from "@/lib/format";
+import { compactNumber, countOf, formatPrice } from "@/lib/format";
 import { cn } from "@/lib/utils";
 
 export function AdminPageHeader({ title, description, actions }: { title: string; description?: string; actions?: React.ReactNode }) {
@@ -32,15 +32,15 @@ export function Panel({ title, action, children, className }: { title?: string; 
   );
 }
 
-export function StatCard({ label, value, hint, delta, money, icon: Icon }: { label: string; value: number; hint?: string; /** % change vs last month */ delta?: number; money?: boolean; icon: React.ComponentType<{ className?: string }> }) {
+export function StatCard({ label, value, hint, delta, money, className, icon: Icon }: { className?: string; label: string; value: number; hint?: string; /** % change vs last month */ delta?: number; money?: boolean; icon: React.ComponentType<{ className?: string }> }) {
   const up = (delta ?? 0) >= 0;
   return (
-    <div className="rounded-xl border border-[#EAEAEA] bg-white p-5">
+    <div className={cn("min-w-0 rounded-xl border border-[#EAEAEA] bg-white p-4 sm:p-5", className)}>
       <div className="flex items-center justify-between text-[#666]">
         <p className="text-sm">{label}</p>
         <Icon className="size-4" />
       </div>
-      <p className="mt-3 text-2xl font-semibold tracking-[-0.02em] tabular-nums">{money ? formatPrice(value) : value.toLocaleString("en-IN")}</p>
+      <p className="mt-3 text-xl font-semibold tracking-[-0.02em] break-words tabular-nums sm:text-2xl">{money ? formatPrice(value) : value.toLocaleString("en-IN")}</p>
       {hint && <p className="mt-1.5 text-xs text-[#666]">{hint}</p>}
       {delta !== undefined && (
         <p className={cn("mt-1.5 inline-flex items-center gap-1 text-xs", up ? "text-[#111]" : "text-destructive")}>
@@ -57,7 +57,7 @@ export function RevenueChart({ data, height = 260 }: { data: { month: string; re
   const [hover, setHover] = useState<number | null>(null);
   const W = 640;
   const H = height;
-  const pad = { t: 20, r: 12, b: 30, l: 48 };
+  const pad = { t: 20, r: 12, b: 34, l: 72 };
   const max = Math.max(1, ...data.map((d) => d.revenue)) * 1.15;
   const maxO = Math.max(1, ...data.map((d) => d.orders)) * 1.2;
   const bw = (W - pad.l - pad.r) / data.length;
@@ -71,7 +71,7 @@ export function RevenueChart({ data, height = 260 }: { data: { month: string; re
         {ticks.map((t) => (
           <g key={t}>
             <line x1={pad.l} x2={W - pad.r} y1={y(t)} y2={y(t)} stroke="currentColor" className="text-ink/8" />
-            <text x={pad.l - 8} y={y(t) + 4} textAnchor="end" className="fill-taupe text-[11px]">
+            <text x={pad.l - 8} y={y(t) + 4} textAnchor="end" className="fill-taupe text-[12px] max-sm:text-[20px]">
               {t === 0 ? "0" : `₹${compactNumber(t)}`}
             </text>
           </g>
@@ -91,7 +91,7 @@ export function RevenueChart({ data, height = 260 }: { data: { month: string; re
                 transition={{ duration: 1, delay: i * 0.08, ease: [0.22, 1, 0.36, 1] }}
                 className={cn("transition-colors", hover === i ? "fill-[#111]" : "fill-[#D9D9D9]")}
               />
-              <text x={pad.l + bw * i + bw / 2} y={H - 10} textAnchor="middle" className="fill-taupe text-[11px]">
+              <text x={pad.l + bw * i + bw / 2} y={H - 10} textAnchor="middle" className="fill-taupe text-[12px] max-sm:text-[20px]">
                 {d.month}
               </text>
             </g>
@@ -106,7 +106,7 @@ export function RevenueChart({ data, height = 260 }: { data: { month: string; re
         <div className="pointer-events-none absolute top-2 rounded-md bg-ink px-3 py-2 text-xs text-ivory shadow-lg" style={{ left: `${((pad.l + bw * hover + bw / 2) / W) * 100}%`, transform: "translateX(-50%)" }}>
           <p className="font-medium">{data[hover].month}</p>
           <p>{formatPrice(data[hover].revenue)}</p>
-          <p className="text-ivory/70">{data[hover].orders} orders</p>
+          <p className="text-ivory/70">{countOf(data[hover].orders, "order")}</p>
         </div>
       )}
       <div className="mt-3 flex gap-5 text-xs text-taupe">
@@ -153,8 +153,8 @@ export function BarList({ data, format = (n: number) => `${n}%` }: { data: { lab
       {data.map((d, i) => (
         <li key={d.label}>
           <div className="mb-1.5 flex justify-between text-sm">
-            <span>{d.label}</span>
-            <span className="text-taupe tabular-nums">{format(d.value)}</span>
+            <span className="min-w-0 pr-3">{d.label}</span>
+            <span className="shrink-0 text-taupe tabular-nums">{format(d.value)}</span>
           </div>
           <div className="h-2 overflow-hidden rounded-full bg-ink/6">
             <motion.div className="h-full rounded-full bg-olive" initial={{ width: 0 }} animate={{ width: `${(d.value / max) * 100}%` }} transition={{ duration: 1, delay: i * 0.1, ease: [0.22, 1, 0.36, 1] }} />

@@ -60,14 +60,14 @@ export function LiveUpdates() {
   }, [hydrated, userId]);
 
   const onStore = (e: LiveEvent) => {
-    if (e.event === "content") return refresh(4000);
+    if (e.event === "content") return refresh(1200);
     if (e.event !== "inventory") return;
     const id = String(e.payload.productId ?? "");
     const slug = products.find((p) => p.id === id)?.slug;
     const visible = slug && (pathname === `/product/${slug}` || document.querySelector(`main a[href="/product/${CSS.escape(slug)}"]`));
-    if (visible || useCart.getState().items.some((i) => i.productId === id)) refresh(4000, 1500); // the stock cache is cleared just after the event
+    if (visible || useCart.getState().items.some((i) => i.productId === id)) refresh(1000, 900); // the stock cache is cleared just after the event
   };
-  useRealtime("store", onStore, () => refresh(4000));
+  useRealtime("store", onStore, () => refresh(1000));
 
   const onMine = (e: LiveEvent) => {
     if (e.event === "order") {

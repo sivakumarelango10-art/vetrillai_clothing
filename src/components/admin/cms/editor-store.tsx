@@ -3,7 +3,8 @@
 import { createContext, useContext, useEffect, useState } from "react";
 import { toast } from "sonner";
 import { createStore, useStore } from "zustand";
-import { discardDraftAction, publishAction, saveDraftAction } from "@/cms/actions";
+import { discardDraftAction, dropUploadsAction, publishAction, saveDraftAction } from "@/cms/actions";
+import { uploadsIn } from "@/cms/media-usage";
 import { call, showError } from "@/lib/call";
 import type { EditorSnapshot } from "@/cms/snapshot";
 import type { SiteContent } from "@/cms/schema";
@@ -81,12 +82,15 @@ function makeStore(initial: EditorSnapshot, session: EditorState["session"]) {
       return true;
     },
     discard: async () => {
+      const uploads = [...uploadsIn(get().content)];
       const res = await call(discardDraftAction());
       if (!res.ok) {
         showError(res);
         return false;
       }
       set({ snapshot: res.data, content: res.data.content, dirty: false, issues: [] });
+      // Photos that were uploaded but never saved are known only here. The server keeps every file that is in use.
+      if (uploads.length) void call(dropUploadsAction(uploads));
       toast("Draft discarded", { description: "The editor now matches the live site." });
       return true;
     },
@@ -111,10 +115,15 @@ export function EditorProvider({ initial, session, children }: { initial: Editor
   return <EditorContext.Provider value={store}>{children}</EditorContext.Provider>;
 }
 
-export function useEditor<T>(selector: (s: EditorState) => T): T {
+/** The store itself, for code that needs the newest state after the screen was drawn. */
+export function useEditorStore() {
   const store = useContext(EditorContext);
-  if (!store) throw new Error("useEditor must be used inside <EditorProvider>");
-  return useStore(store, selector);
+  if (!store) throw new Error("useEditorStore must be used inside <EditorProvider>");
+  return store;
+}
+
+export function useEditor<T>(selector: (s: EditorState) => T): T {
+  return useStore(useEditorStore(), selector);
 }
 
 /** Convenience: read + write a top-level slice of the content. */

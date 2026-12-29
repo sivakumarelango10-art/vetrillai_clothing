@@ -9,7 +9,7 @@ import { customerAction, customersAction, setCustomerStatusAction } from "@/serv
 import type { CustomerRow } from "@/types";
 import { AdminLink } from "../access";
 import { AdminButton, AdminPageHeader, Panel } from "../admin-ui";
-import { AdminDialogContent, EmptyState, FilterSelect, Notice, Pagination, Pill, SearchInput, TableWrap, Th, formatDateTime } from "../cms/ui";
+import { AdminDialogContent, EmptyState, FilterSelect, formatDateTime, Notice, Pagination, Pill, ROW_LINK, SearchInput, TableWrap, Th } from "../cms/ui";
 import { attempt, useDebounced, useRemote } from "./live";
 import { OrderPill } from "./orders";
 
@@ -133,15 +133,15 @@ export function CustomersScreen() {
                 {data.rows.map((c) => (
                   <tr key={c.id}>
                     <td>
-                      <button type="button" onClick={() => setOpenId(c.id)} className="min-h-9 text-left hover:underline">
+                      <button type="button" onClick={() => setOpenId(c.id)} className={`min-h-9 text-left hover:underline ${ROW_LINK}`}>
                         <span className="block font-medium">{c.fullName || "No name yet"}</span>
-                        <span className="text-xs text-[#666]">{c.email}</span>
+                        <span className="text-xs break-all text-[#666]">{c.email}</span>
                       </button>
                     </td>
-                    <td>{c.phone || "—"}</td>
-                    <td className="tabular-nums">{c.orders}</td>
-                    <td className="tabular-nums">{formatPrice(c.spent)}</td>
-                    <td>{formatDate(c.createdAt)}</td>
+                    <td className={c.phone ? undefined : "max-sm:hidden"}>{c.phone || "—"}</td>
+                    <td data-label="Orders" className="tabular-nums">{c.orders}</td>
+                    <td data-label="Spent" className="tabular-nums">{formatPrice(c.spent)}</td>
+                    <td data-label="Joined">{formatDate(c.createdAt)}</td>
                     <td><AccountPill c={c} /></td>
                   </tr>
                 ))}

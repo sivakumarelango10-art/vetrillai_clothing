@@ -47,7 +47,7 @@ src/
   proxy.ts       refreshes sessions, sends signed-out visitors to /login
   server/        server-only: session and roles, orders, payments, rate limits, email, actions/*
   stores/        zustand: cart, wishlist, ui
-supabase/migrations/   0001 CMS storage, 0002 commerce, 0003 error log, 0004 order search indexes, 0005 developer role, 0006 own sizes
+supabase/migrations/   0001 CMS storage, 0002 commerce, 0003 error log, 0004 order search indexes, 0005 developer role, 0006 own sizes, 0007 live updates
 tests/           unit tests, db/ (Postgres), e2e/ (Playwright)
 ```
 
@@ -149,15 +149,17 @@ Tokens live in `src/app/globals.css` (`@theme`), shared components in `src/compo
 
 ## Images
 
-* `next.config.ts` serves AVIF/WebP, widths capped at the source size (1200px products, 1920px banners).
-* Blur placeholders: `node scripts/generate-placeholders.mjs` after adding images (writes `src/data/image-placeholders.ts`).
+* Photos are shown from ready-made sizes (widths in `src/lib/image-sizes.json`), so no visitor waits for one to be made. Uploads get theirs on the server (`src/cms/images.ts`), stripped of location data. Browsers keep them.
+* After adding files to `public/assets`: `node scripts/generate-placeholders.mjs` (writes the sizes to `public/sized`, blur placeholders and the file list).
+* An uploaded photo that is taken out is deleted from storage and the database: at once if it was never saved, otherwise when the change is published. Photos shown in an order are kept.
 * Product gallery keeps slides mounted, loads only the active image and its neighbours, and swipes natively.
 * Phone/desktop art direction for banners: `ArtDirectedImage` (`<picture>`, one download per device).
 
 ## Replacing images
 
-* Product photos: drop 3:4 images (≥1200×1600) into `public/assets/products/<slug>/`,
-  or upload them in the admin panel, then choose them on the product.
+* Product photos: upload them on the product in the admin panel (3:4, ≥1200×1600), or drop them into
+  `public/assets/products/<slug>/` and run `node scripts/generate-placeholders.mjs`.
+* Give a changed file a new name: browsers keep a photo for a month under its old one.
 * Logo: the original is `public/assets/logo/vetrillai-logo-1200.webp`; the header uses the
   transparent wordmark extracted from it. Supply an SVG/PNG master to replace these.
 
@@ -166,7 +168,7 @@ Tokens live in `src/app/globals.css` (`@theme`), shared components in `src/compo
 Database first, website second: with `SUPABASE_SECRET_KEY` set but the tables missing, the store shows its built-in content and nobody can order. All migrations can be run again safely and don't delete data.
 
 1. Back up: Supabase → Database → Backups.
-2. Run `supabase/migrations/0001_cms.sql`, `0002_commerce.sql`, `0003_error_log.sql`, `0004_order_indexes.sql`, `0005_developer_role.sql` and `0006_own_sizes.sql` in order, in the Supabase SQL editor
+2. Run `supabase/migrations/0001_cms.sql`, `0002_commerce.sql`, `0003_error_log.sql`, `0004_order_indexes.sql`, `0005_developer_role.sql`, `0006_own_sizes.sql` and `0007_live_updates.sql` in order, in the Supabase SQL editor
    (or `npx prisma db execute --file supabase/migrations/0002_commerce.sql --url "<DIRECT_URL>"`).
 3. `npm run db:seed` publishes the original content if the database has none.
 4. Vercel → Settings → Environment Variables: set the names from `.env.example` for Production. For Preview use

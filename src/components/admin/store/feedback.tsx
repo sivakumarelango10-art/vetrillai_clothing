@@ -5,7 +5,7 @@ import Link from "next/link";
 import { useState } from "react";
 import { toast } from "sonner";
 import { downloadCsv } from "@/lib/csv";
-import { formatDate } from "@/lib/format";
+import { formatDate, storeDay } from "@/lib/format";
 import { cn } from "@/lib/utils";
 import { exportSubscribersAction, handleMessageAction, inboxAction, moderateReviewAction, reviewsAction, type AdminReview } from "@/server/actions/admin";
 import { AdminButton, AdminPageHeader, Panel } from "../admin-ui";
@@ -85,7 +85,7 @@ export function MessagesScreen() {
   };
   const exportEmails = async () => {
     const res = await attempt(exportSubscribersAction());
-    if (res) downloadCsv("newsletter.csv", [["Email", "Subscribed on"], ...res.data.map((r) => [r.email, r.date.slice(0, 10)])]);
+    if (res) downloadCsv("newsletter.csv", [["Email", "Subscribed on"], ...res.data.map((r) => [r.email, storeDay(r.date)])]);
   };
   return (
     <>

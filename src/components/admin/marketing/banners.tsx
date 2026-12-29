@@ -63,7 +63,7 @@ export function BannersScreen() {
                       <span className="block font-medium">{heading || sectionLabel(s)}</span>
                       <span className="block text-xs text-[#666]">{SECTION_META[s.type].label}</span>
                     </td>
-                    <td>{page.title}</td>
+                    <td data-label="On">{page.title}</td>
                     <td className="text-xs">
                       {campaign ? <span>Campaign: {campaign.name}</span> : s.startsAt || s.endsAt ? `${s.startsAt ? formatDateTime(s.startsAt) : "Now"} to ${s.endsAt ? formatDateTime(s.endsAt) : "no end"}` : "Always"}{" "}
                       {(s.startsAt || s.endsAt) && !inWindow(s, now) && <Pill>Not showing now</Pill>}

@@ -7,6 +7,7 @@ import { useEffect, useRef, useState } from "react";
 import { toast } from "sonner";
 import { useCatalog, useSettings } from "@/cms/client/site-context";
 import { availableFor, categoryName, sortSizes } from "@/cms/catalog";
+import { countOf } from "@/lib/format";
 import { cn } from "@/lib/utils";
 import { call, showError } from "@/lib/call";
 import { requestRestockAction } from "@/server/actions/shop";
@@ -205,7 +206,7 @@ export function ProductInfo({ product }: { product: Product }) {
             ))}
           </span>
           <span className="link-underline text-ink/70">
-            {product.reviewCount > 0 ? `${product.rating.toFixed(1)} · ${product.reviewCount} reviews` : "No reviews yet"}
+            {product.reviewCount > 0 ? `${product.rating.toFixed(1)} · ${countOf(product.reviewCount, "review")}` : "No reviews yet"}
           </span>
         </a>
         <Price price={product.price} salePrice={product.salePrice} size="lg" className="mt-6" />

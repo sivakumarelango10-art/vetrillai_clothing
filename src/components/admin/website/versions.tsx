@@ -10,6 +10,7 @@ import type { VersionSummary } from "@/cms/schema";
 import { AdminButton, AdminPageHeader, Panel } from "../admin-ui";
 import { useEditor } from "../cms/editor-store";
 import { ConfirmDialog, EmptyState, Notice, Pill, formatDateTime } from "../cms/ui";
+import { useTopics } from "../store/live";
 
 const ACTIONS: Record<string, string> = {
   "auth.login": "Signed in",
@@ -17,8 +18,8 @@ const ACTIONS: Record<string, string> = {
   "draft.discard": "Discarded the draft",
   publish: "Published",
   "version.restore": "Restored a version",
-  "media.upload": "Uploaded media",
-  "media.delete": "Deleted media",
+  "media.upload": "Uploaded files",
+  "media.delete": "Deleted files",
   "order.status": "Changed an order status",
   "order.refund": "Refunded an order",
   "inventory.set": "Changed stock",
@@ -50,6 +51,7 @@ export function VersionHistory() {
     // eslint-disable-next-line react-hooks/set-state-in-effect -- state is set after the request resolves
     void load();
   }, [load, publishedAt]);
+  useTopics(["draft", "published"], () => void load());
 
   const restore = async () => {
     if (!target) return;
@@ -73,7 +75,7 @@ export function VersionHistory() {
         <ul className="divide-y divide-[#EAEAEA]">
           {versions?.map((v, i) => (
             <li key={v.id} className="flex flex-wrap items-center gap-3 py-3">
-              <div className="min-w-0 flex-1">
+              <div className="min-w-0 flex-1 max-sm:basis-full">
                 <p className="flex items-center gap-2 text-sm font-medium">
                   {formatDateTime(v.publishedAt)} {i === 0 && <Pill tone="solid">Live</Pill>}
                 </p>

@@ -21,7 +21,7 @@ export function LivePreview() {
     { value: "/faq", label: "FAQ" },
   ];
   return (
-    <div className="flex h-[calc(100dvh-5.5rem)] min-h-[480px] flex-col gap-3 sm:h-[calc(100dvh-6rem)]">
+    <div className="flex h-[calc(100dvh-5.5rem-var(--status-h,0px))] min-h-[480px] flex-col gap-3 sm:h-[calc(100dvh-6rem-var(--status-h,0px))]">
       <div className="flex flex-wrap items-center gap-3">
         <h1 className="text-base font-semibold">Live preview</h1>
         <FilterSelect label="Page to preview" value={path} onChange={setPath} options={options} />

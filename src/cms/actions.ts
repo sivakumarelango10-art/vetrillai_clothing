@@ -9,9 +9,11 @@ import { failed } from "@/server/result";
 import { hiddenFor, requireAdmin } from "@/server/session";
 import type { AdminSection } from "@/lib/admin-sections";
 import type { ActionResult, CurrentUser } from "@/types";
+import { deleteUnused } from "./cleanup";
 import { CMS_TAG, INVENTORY_TAG, parseStoredContent } from "./content";
 import { keepHidden } from "./hidden";
 import { BUILT_IN_MEDIA, isCategory } from "./media";
+import { uploadsIn, withoutFiles } from "./media-usage";
 import { getRepository, type MediaAsset } from "./repository";
 import type { SiteContent, VersionSummary } from "./schema";
 import { buildSeedContent } from "./seed";
@@ -44,6 +46,20 @@ function goLive() {
   });
 }
 
+/** After the answer: deletes files that were in these documents and are no longer in the draft or on the live site. */
+function tidyFiles(user: CurrentUser, ...before: unknown[]) {
+  const files = uploadsIn(...before);
+  if (!files.size) return;
+  after(async () => {
+    try {
+      await deleteUnused(files, user);
+    } catch (e) {
+      // The change itself is saved; the files stay listed as unused in Media.
+      await logError({ source: "cms", route: "tidyFiles", status: 502, code: "BAD_GATEWAY", error: e });
+    }
+  });
+}
+
 /* ------------------------------------------------------------------ */
 /* Drafts, publishing and versions                                     */
 /* ------------------------------------------------------------------ */
@@ -58,7 +74,9 @@ export async function saveDraftAction(content: unknown, expectedRevision: number
     const check = next === parsed.content ? parsed : validateContent(next);
     if (!check.ok) return { ok: false, error: "Some fields need attention before saving.", issues: check.issues.slice(0, 20) };
     const repo = getRepository();
+    const before = await repo.getDraft();
     await repo.saveDraft(check.content, user.email, expectedRevision);
+    tidyFiles(user, before?.content);
     await repo.audit({ actor: user.email, actorId: user.id, action: "draft.save", detail: `revision ${expectedRevision + 1}` });
     return { ok: true, data: await snapshot() };
   } catch (e) {
@@ -70,7 +88,8 @@ export async function publishAction(note: string): Promise<ActionResult<{ versio
   try {
     const user = await admin();
     const repo = getRepository();
-    const draft = (await repo.getDraft()) ?? (await repo.getPublished());
+    const [saved, live] = await Promise.all([repo.getDraft(), repo.getPublished()]);
+    const draft = saved ?? live;
     // Validate again server-side: never publish a document the storefront can't render.
     const check = validateContent(draft?.content ?? buildSeedContent());
     if (!check.ok) return { ok: false, error: "The draft has invalid content and was not published.", issues: check.issues.slice(0, 20) };
@@ -78,6 +97,7 @@ export async function publishAction(note: string): Promise<ActionResult<{ versio
     const version = await repo.publish(user.email, String(note ?? "").slice(0, 200), user.id);
     await repo.audit({ actor: user.email, actorId: user.id, action: "publish", detail: version.note || version.id });
     goLive();
+    tidyFiles(user, live?.content);
     return { ok: true, data: { version, snapshot: await snapshot() } };
   } catch (e) {
     return failed("publish", e, "cms");
@@ -95,6 +115,7 @@ export async function discardDraftAction(): Promise<ActionResult<EditorSnapshot>
     if (hidden.size && draft && live && kept) await repo.saveDraft(keepHidden(live, kept, hidden), user.email, draft.meta.revision);
     else await repo.discardDraft(user.email);
     await repo.audit({ actor: user.email, actorId: user.id, action: "draft.discard", detail: "" });
+    tidyFiles(user, draft?.content);
     return { ok: true, data: await snapshot() };
   } catch (e) {
     return failed("discardDraft", e, "cms");
@@ -117,14 +138,21 @@ export async function restoreVersionAction(id: string, expectedRevision: number,
     const repo = getRepository();
     const version = await repo.getVersion(id);
     if (!version) return { ok: false, error: "That version no longer exists." };
-    const content = parseStoredContent(version.content);
-    if (!content) return { ok: false, error: "That version can't be read by this version of the CMS." };
-    await repo.saveDraft(await allowed(user, content), user.email, expectedRevision);
+    const stored = parseStoredContent(version.content);
+    if (!stored) return { ok: false, error: "That version can't be read by this version of the CMS." };
+    const [draft, live, media] = await Promise.all([repo.getDraft(), repo.getPublished(), repo.listMedia()]);
+    // Photos deleted since then can't come back.
+    const gone = uploadsIn(stored);
+    media.forEach((m) => gone.delete(m.url));
+    const content = await allowed(user, withoutFiles(stored, gone));
+    if (gone.size && publishNow && !validateContent(content).ok) return { ok: false, error: "Some photos in this version have been deleted since. Load it into the draft, add new photos, then publish." };
+    await repo.saveDraft(content, user.email, expectedRevision);
     await repo.audit({ actor: user.email, actorId: user.id, action: "version.restore", detail: id });
     if (publishNow) {
       await repo.publish(user.email, `Restored ${id}`, user.id);
       goLive();
     }
+    tidyFiles(user, draft?.content, live?.content);
     return { ok: true, data: await snapshot() };
   } catch (e) {
     return failed("restoreVersion", e, "cms");
@@ -173,25 +201,6 @@ export async function updateMediaAction(id: string, patch: { name?: string; alt?
   }
 }
 
-/** Where an asset URL is referenced in the published site and the current draft. */
-async function findUsage(url: string) {
-  const repo = getRepository();
-  const [draft, published] = await Promise.all([repo.getDraft(), repo.getPublished()]);
-  const needle = JSON.stringify(url).slice(1, -1);
-  return { published: !!published && JSON.stringify(published.content).includes(needle), draft: !!draft && JSON.stringify(draft.content).includes(needle) };
-}
-
-export async function mediaUsageAction(id: string): Promise<ActionResult<{ published: boolean; draft: boolean }>> {
-  try {
-    await admin("website/media");
-    const asset = BUILT_IN_MEDIA.find((a) => a.id === id) ?? (await getRepository().getMedia(id));
-    if (!asset) return { ok: false, error: "Asset not found." };
-    return { ok: true, data: await findUsage(asset.url) };
-  } catch (e) {
-    return failed("mediaUsage", e, "cms");
-  }
-}
-
 export async function deleteMediaAction(id: string): Promise<ActionResult> {
   try {
     const user = await admin("website/media");
@@ -199,14 +208,31 @@ export async function deleteMediaAction(id: string): Promise<ActionResult> {
     const repo = getRepository();
     const asset = await repo.getMedia(id);
     if (!asset) return { ok: false, error: "Asset not found." };
-    const usage = await findUsage(asset.url);
-    if (usage.published || usage.draft) {
-      return { ok: false, error: `“${asset.name}” is still used ${usage.published ? "on the live site" : ""}${usage.published && usage.draft ? " and " : ""}${usage.draft ? "in the draft" : ""}. Replace it first, then delete.` };
-    }
-    await repo.deleteMedia(id);
-    await repo.audit({ actor: user.email, actorId: user.id, action: "media.delete", detail: asset.url });
-    return { ok: true, data: undefined };
+    if ((await deleteUnused([asset.url], user)).length) return { ok: true, data: undefined };
+    const [draft, published] = await Promise.all([repo.getDraft(), repo.getPublished()]);
+    const places = [uploadsIn(published?.content).has(asset.url) && "on the live site", uploadsIn(draft?.content).has(asset.url) && "in the draft"].filter(Boolean);
+    return { ok: false, error: `“${asset.name}” is still used ${places.join(" and ") || "in an order"}, so it was kept.` };
   } catch (e) {
     return failed("deleteMedia", e, "cms");
+  }
+}
+
+/** For photos taken out of a form again. Whatever the draft, the live site or an order uses is kept, whoever asks. */
+export async function dropUploadsAction(urls: string[]): Promise<ActionResult<string[]>> {
+  try {
+    const user = await admin();
+    return { ok: true, data: await deleteUnused(urls.slice(0, 200).map(String), user) };
+  } catch (e) {
+    return failed("dropUploads", e, "cms");
+  }
+}
+
+/** What the editor shows, read again after somebody else saved or published. */
+export async function snapshotAction(): Promise<ActionResult<EditorSnapshot>> {
+  try {
+    await admin();
+    return { ok: true, data: await snapshot() };
+  } catch (e) {
+    return failed("snapshot", e, "cms");
   }
 }

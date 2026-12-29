@@ -8,12 +8,12 @@ import { useState } from "react";
 import { toast } from "sonner";
 import { categoryName, deriveStock, discountPercent, effectivePrice, withStock } from "@/cms/catalog";
 import { newId, productSchema, type CmsProduct } from "@/cms/schema";
-import { formatPrice } from "@/lib/format";
+import { formatPrice, storeDay } from "@/lib/format";
 import { AdminButton, AdminPageHeader, Panel } from "../admin-ui";
 import { useEditor } from "../cms/editor-store";
 import { ainput, alabel } from "../cms/fields";
 import { useStock } from "./live";
-import { ConfirmDialog, EmptyState, FilterSelect, IconBtn, Pagination, Pill, SearchInput, TableWrap, Th, uniqueSlug, useTable } from "../cms/ui";
+import { ConfirmDialog, EmptyState, FilterSelect, IconBtn, Pagination, Pill, ROW_LINK, SearchInput, TableWrap, Th, uniqueSlug, useTable } from "../cms/ui";
 
 const STOCK_LABEL = { in_stock: "In stock", low_stock: "Low stock", out_of_stock: "Out of stock" } as const;
 
@@ -41,7 +41,7 @@ export function duplicateProduct(p: CmsProduct, all: CmsProduct[]): CmsProduct {
     publishAt: "",
     rating: 0,
     reviewCount: 0,
-    createdAt: new Date().toISOString().slice(0, 10),
+    createdAt: storeDay(),
     variants: p.variants.map((v) => ({ ...v, id: newId("var"), sku: "" })),
     seo: { ...p.seo, canonical: "" },
   };
@@ -107,10 +107,10 @@ export function ProductsTable() {
                 {table.rows.map((p) => (
                   <tr key={p.id}>
                     <td>
-                      <Link href={`/admin/products/${p.id}`} className="flex items-center gap-3 font-medium hover:underline">
+                      <Link href={`/admin/products/${p.id}`} className={`flex items-center gap-3 font-medium hover:underline ${ROW_LINK}`}>
                         <span className="relative h-12 w-9 shrink-0 overflow-hidden rounded bg-[#F2F2F2]">{p.images[0] && <Image src={p.images[0].src} alt="" fill sizes="36px" className="object-cover" />}</span>
                         <span className="min-w-0">
-                          <span className="block max-w-64 truncate">{p.name}</span>
+                          <span className="line-clamp-2 sm:max-w-64">{p.name}</span>
                           <span className="block text-xs font-normal text-[#666]">{p.sku || "No SKU"}</span>
                         </span>
                       </Link>
@@ -120,7 +120,7 @@ export function ProductsTable() {
                       {formatPrice(effectivePrice(p))}
                       {discountPercent(p.price, p.salePrice) > 0 && <s className="ml-1.5 text-xs text-[#666]">{formatPrice(p.price)}</s>}
                     </td>
-                    <td>
+                    <td data-label="Stock">
                       <span className="mr-2 tabular-nums">{p.stock}</span>
                       {p.stockStatus !== "in_stock" && <StockPill product={p} />}
                     </td>
@@ -208,7 +208,7 @@ export function NewProduct() {
           onSubmit={(e) => {
             e.preventDefault();
             if (!valid) return;
-            const product = productSchema.parse({ id: newId("prd"), slug: uniqueSlug(name, catalog.products.map((p) => p.slug)), name: name.trim(), category, price: amount, status: "draft", isNewArrival: true, createdAt: new Date().toISOString().slice(0, 10) });
+            const product = productSchema.parse({ id: newId("prd"), slug: uniqueSlug(name, catalog.products.map((p) => p.slug)), name: name.trim(), category, price: amount, status: "draft", isNewArrival: true, createdAt: storeDay() });
             update((c) => ({ ...c, catalog: { ...c.catalog, products: [product, ...c.catalog.products] } }));
             router.replace(`/admin/products/${product.id}`);
           }}

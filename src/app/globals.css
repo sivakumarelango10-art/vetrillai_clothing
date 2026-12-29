@@ -352,6 +352,24 @@
   .admin-theme :is(button, a.size-8, a.size-9) { min-width: 44px; }
 }
 
+/* Admin tables on phones: every row is a card, so nothing has to be scrolled sideways. */
+@media (width < 40rem) {
+  .stack-table, .stack-table :is(thead, tbody) { display: block; }
+  .stack-table tr { position: relative; display: flex; flex-wrap: wrap; align-items: center; gap: 0.375rem 0.875rem; padding: 0.75rem; }
+  .stack-table :is(th, td) { padding: 0; }
+  /* Of the headings only the ones that sort are kept. */
+  .stack-table thead tr { padding-block: 0; }
+  .stack-table th:not(:has(button)) { display: none; }
+  /* Without any, the first card needs no line above it: the panel has one. */
+  .stack-table thead:not(:has(button)) { display: none; }
+  .stack-table thead:not(:has(button)) + tbody tr:first-child { border-top: 0; }
+  .stack-table td:first-child { flex: 1 0 100%; min-width: 0; }
+  .stack-table td:empty { display: none; }
+  .stack-table td[data-label]::before { content: attr(data-label) " "; color: #666; font-size: 0.75rem; }
+  /* Row buttons stay above the link that covers the card. */
+  .stack-table td:last-child:has(button, a) { position: relative; z-index: 1; margin-left: auto; }
+}
+
 /* Art-directed images: switch focal point with the source breakpoint. */
 @media (min-width: 768px) {
   img[data-art-directed] { object-position: var(--ad-pos-desktop) !important; }
@@ -371,7 +389,8 @@
 @media (min-width: 1024px) {
   .store-theme { --header-h: var(--header-h-desktop); }
 }
-.store-theme [data-tone="light"] :where(h1, h2, h3) { color: var(--heading-color); }
+/* Not the headings that lie on a photo: those stay white. */
+.store-theme [data-tone="light"] :where(h1, h2, h3):not(:where(.text-white *)) { color: var(--heading-color); }
 
 /* ------------------------------------------------------------------
    Admin theme — fixed white & black, independent of the storefront.

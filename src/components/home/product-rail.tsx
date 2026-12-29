@@ -40,7 +40,7 @@ export function ProductRail({ eyebrow, title, products, href, linkLabel = "View 
           </div>
         </div>
       </div>
-      <div ref={track} className="no-scrollbar container-luxe flex snap-x snap-mandatory gap-3 overflow-x-auto pb-2 sm:gap-5">
+      <div ref={track} className="no-scrollbar container-luxe flex snap-x snap-mandatory scroll-px-4 gap-3 overflow-x-auto pb-2 min-[375px]:scroll-px-5 sm:scroll-px-8 sm:gap-5 lg:scroll-px-12">
         {products.map((p, i) => (
           <motion.div
             key={p.id}

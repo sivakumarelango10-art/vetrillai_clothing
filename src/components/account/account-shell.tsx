@@ -4,6 +4,7 @@ import { motion } from "motion/react";
 import { Heart, LayoutDashboard, LayoutGrid, LogOut, MapPin, Package, Settings } from "lucide-react";
 import Link from "next/link";
 import { usePathname } from "next/navigation";
+import { useEffect, useRef } from "react";
 import { isStaff } from "@/lib/admin-sections";
 import { cn } from "@/lib/utils";
 import { signOutAction } from "@/server/actions/auth";
@@ -21,6 +22,12 @@ const NAV = [
 export function AccountShell({ user, children }: { user: CurrentUser; children: React.ReactNode }) {
   const pathname = usePathname();
   const nav = isStaff(user.role) ? [{ href: "/admin", label: "Admin panel", icon: LayoutDashboard }, ...NAV.slice(1)] : NAV;
+  const tabs = useRef<HTMLElement>(null);
+  // On phones the tabs scroll sideways: bring the open one into view.
+  useEffect(() => {
+    const open = tabs.current?.querySelector<HTMLElement>("[aria-current]");
+    if (open) tabs.current!.scrollLeft = open.offsetLeft - (tabs.current!.clientWidth - open.offsetWidth) / 2;
+  }, [pathname]);
   return (
     <div className="container-luxe pt-8 pb-24 lg:pt-14">
       <div className="mb-10 flex flex-wrap items-end justify-between gap-4">
@@ -37,7 +44,7 @@ export function AccountShell({ user, children }: { user: CurrentUser; children: 
         </form>
       </div>
       <div className="grid gap-10 lg:grid-cols-[230px_1fr] lg:gap-14">
-        <nav aria-label="Account" className="no-scrollbar -mx-4 min-[375px]:-mx-5 flex gap-1 overflow-x-auto px-4 min-[375px]:px-5 lg:mx-0 lg:flex-col lg:px-0">
+        <nav ref={tabs} aria-label="Account" className="no-scrollbar relative -mx-4 min-[375px]:-mx-5 flex gap-1 overflow-x-auto px-4 min-[375px]:px-5 lg:mx-0 lg:flex-col lg:px-0">
           {nav.map((n) => {
             const active = n.href === "/account" ? pathname === "/account" : pathname.startsWith(n.href);
             return (

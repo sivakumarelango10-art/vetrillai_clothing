@@ -44,11 +44,11 @@ const COLLECTION_FIELDS: Field[] = [
 
 function Row({ item, count, handle, onEdit, onToggle, onDelete }: { item: { name: string; slug: string; image: string; visible: boolean }; count: number; handle: React.ReactNode; onEdit: () => void; onToggle: () => void; onDelete: () => void }) {
   return (
-    <div className="flex items-center gap-2 rounded-lg border border-[#EAEAEA] bg-white p-1.5">
+    <div className="flex items-center gap-2 rounded-lg border border-[#EAEAEA] bg-white p-1.5 max-sm:gap-1">
       {handle}
       <span className="relative h-14 w-11 shrink-0 overflow-hidden rounded bg-[#F2F2F2]">{item.image && <Image src={item.image} alt="" fill sizes="44px" className="object-cover" />}</span>
       <button type="button" onClick={onEdit} className="min-w-0 flex-1 text-left">
-        <span className="block truncate text-sm font-medium">{item.name}</span>
+        <span className="block text-sm font-medium break-words">{item.name}</span>
         <span className="block text-xs text-[#666]">
           {count} product{count === 1 ? "" : "s"}
         </span>

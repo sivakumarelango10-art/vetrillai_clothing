@@ -7,13 +7,13 @@ import { useState } from "react";
 import { toast } from "sonner";
 import { Dialog, DialogDescription, DialogHeader, DialogTitle } from "@/components/ui/dialog";
 import { downloadCsv } from "@/lib/csv";
-import { formatDate, formatPrice } from "@/lib/format";
+import { formatDate, formatPrice, storeDay } from "@/lib/format";
 import { METHOD_LABEL, NEXT_STATUS, PAYMENT_LABEL, STATUS_LABEL, orderLabel } from "@/lib/order-status";
 import { exportOrdersAction, orderAction, ordersAction, refundOrderAction, setOrderStatusAction } from "@/server/actions/admin";
 import type { Order, OrderStatus, OrderSummary, PaymentStatus } from "@/types";
 import { AdminButton, AdminPageHeader, Panel } from "../admin-ui";
 import { AdminSwitch, ainput, alabel } from "../cms/fields";
-import { AdminDialogContent, EmptyState, FilterSelect, Notice, Pagination, Pill, SearchInput, TableWrap, Th, formatDateTime } from "../cms/ui";
+import { AdminDialogContent, EmptyState, FilterSelect, formatDateTime, Notice, Pagination, Pill, ROW_LINK, SearchInput, TableWrap, Th } from "../cms/ui";
 import { attempt, useDebounced, useRemote } from "./live";
 
 const STATUSES = Object.keys(STATUS_LABEL) as OrderStatus[];
@@ -222,7 +222,7 @@ export function OrdersScreen() {
     setExporting(true);
     const res = await attempt(exportOrdersAction(filter));
     setExporting(false);
-    if (res) downloadCsv("orders.csv", [["Order", "Date", "Customer", "Email", "Status", "Payment", "Method", "Total (INR)"], ...res.data.map((o) => [o.number, o.date.slice(0, 10), o.customerName, o.customerEmail, orderLabel(o), PAYMENT_LABEL[o.paymentStatus], METHOD_LABEL[o.paymentMethod], o.total])]);
+    if (res) downloadCsv("orders.csv", [["Order", "Date", "Customer", "Email", "Status", "Payment", "Method", "Total (INR)"], ...res.data.map((o) => [o.number, storeDay(o.date), o.customerName, o.customerEmail, orderLabel(o), PAYMENT_LABEL[o.paymentStatus], METHOD_LABEL[o.paymentMethod], o.total])]);
   };
   return (
     <>
@@ -263,18 +263,18 @@ export function OrdersScreen() {
                 {data.rows.map((o) => (
                   <tr key={o.id}>
                     <td>
-                      <button type="button" onClick={() => open(o.id)} className="min-h-9 font-medium underline-offset-2 hover:underline">
+                      <button type="button" onClick={() => open(o.id)} className={`min-h-9 text-left font-medium underline-offset-2 hover:underline ${ROW_LINK}`}>
                         {o.number}
                       </button>
                     </td>
                     <td>{formatDate(o.date)}</td>
-                    <td>
+                    <td className="min-w-0 max-sm:basis-full">
                       <span className="block">{o.customerName}</span>
-                      <span className="text-xs text-[#666]">{o.customerEmail}</span>
+                      <span className="text-xs break-all text-[#666]">{o.customerEmail}</span>
                     </td>
                     <td><OrderPill order={o} /></td>
                     <td><PaymentPill status={o.paymentStatus} /></td>
-                    <td className="tabular-nums">{formatPrice(o.total)}</td>
+                    <td className="font-medium tabular-nums max-sm:ml-auto">{formatPrice(o.total)}</td>
                   </tr>
                 ))}
               </tbody>

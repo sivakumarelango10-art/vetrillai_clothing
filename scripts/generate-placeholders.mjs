@@ -1,4 +1,4 @@
-// Generates tiny blurred base64 placeholders for every raster asset in public/assets.
+// Generates tiny blurred placeholders and the ready-made sizes (public/sized) for every photo in public/assets.
 // Run: node scripts/generate-placeholders.mjs   (re-run after adding images)
 import fs from "node:fs";
 import path from "node:path";
@@ -6,6 +6,7 @@ import sharp from "sharp";
 
 const root = path.resolve("public");
 const dirs = ["assets/products", "assets/banners", "assets/collections", "assets/campaigns", "assets/logo"];
+const { small, large } = JSON.parse(fs.readFileSync("src/lib/image-sizes.json", "utf8"));
 const out = {};
 const manifest = [];
 const walk = (d) => fs.readdirSync(d, { withFileTypes: true }).flatMap((e) => (e.isDirectory() ? walk(path.join(d, e.name)) : [path.join(d, e.name)]));
@@ -15,6 +16,13 @@ for (const d of dirs) {
     const src = "/" + path.relative(root, file).split(path.sep).join("/");
     const meta = await sharp(file).metadata();
     manifest.push({ src, width: meta.width ?? 0, height: meta.height ?? 0, size: fs.statSync(file).size });
+    await Promise.all(
+      [...small, ...large].map(async (width) => {
+        const to = path.join(root, "sized", String(width), path.relative(path.join(root, "assets"), file)).replace(/\.\w+$/, ".webp");
+        fs.mkdirSync(path.dirname(to), { recursive: true });
+        await sharp(file).resize({ width, withoutEnlargement: true }).webp({ quality: d === "assets/logo" ? 88 : 76, effort: 6 }).toFile(to);
+      }),
+    );
     if (d === "assets/logo") continue;
     const buf = await sharp(file).resize(12, null).blur(0.6).webp({ quality: 40 }).toBuffer();
     out[src] = `data:image/webp;base64,${buf.toString("base64")}`;

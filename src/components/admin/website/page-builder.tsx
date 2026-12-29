@@ -153,7 +153,7 @@ export function PageBuilder({ pageId }: { pageId: string }) {
                         <SectionIcon type={s.type} className="text-[#666]" />
                         <span className="min-w-0">
                           <span className="flex items-center gap-1.5 text-sm font-medium">
-                            <span className="truncate">{label(s)}</span>
+                            <span className="line-clamp-2">{label(s)}</span>
                             {(s.startsAt || s.endsAt) && <CalendarClock className="size-3.5 shrink-0 text-[#666]" aria-label={inWindow(s, now) ? "Scheduled, showing now" : "Scheduled, not showing now"} />}
                           </span>
                           <span className="block truncate text-xs text-[#666]">{summary(s)}</span>

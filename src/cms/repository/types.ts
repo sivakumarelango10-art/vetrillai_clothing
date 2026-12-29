@@ -33,6 +33,8 @@ export interface MediaUpload {
   bytes: Buffer;
   width: number;
   height: number;
+  /** Smaller versions, for photos. */
+  sizes: { width: number; bytes: Buffer }[];
   category: MediaCategory;
   folder: string;
   alt: string;
@@ -76,6 +78,8 @@ export interface ContentRepository {
   uploadMedia(upload: MediaUpload, actor: string): Promise<MediaAsset>;
   updateMedia(id: string, patch: Partial<Pick<MediaAsset, "name" | "alt" | "category" | "folder">>): Promise<MediaAsset>;
   deleteMedia(id: string): Promise<void>;
+  /** Those of `urls` that an order shows. */
+  inOrders(urls: string[]): Promise<string[]>;
 
   audit(entry: Omit<AuditEntry, "id" | "at"> & { actorId?: string }): Promise<void>;
   listAudit(limit?: number): Promise<AuditEntry[]>;

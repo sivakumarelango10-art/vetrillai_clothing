@@ -2,7 +2,7 @@ import "server-only";
 import { randomUUID } from "node:crypto";
 import { promises as fs } from "node:fs";
 import path from "node:path";
-import { extensionFor } from "../media";
+import { allKeys, mediaKey, sizeKey } from "../media";
 import type { SiteContent, VersionSummary } from "../schema";
 import { RepositoryError, type AuditEntry, type ContentRepository, type MediaAsset, type MediaUpload, type StoredDocument } from "./types";
 
@@ -161,13 +161,13 @@ export class FileRepository implements ContentRepository {
 
   async uploadMedia(upload: MediaUpload, actor: string) {
     this.ensureWritable();
-    const ext = `.${extensionFor(upload.mime)}`;
     const original = path.parse(path.basename(upload.fileName)).name || "Untitled";
     const base = safeSegment(original);
     const id = randomUUID();
-    const rel = `${upload.category}/${base}-${id.slice(0, 8)}${ext}`;
-    await fs.mkdir(path.join(UPLOADS, upload.category), { recursive: true });
+    const rel = mediaKey(`${upload.category}/${base}-${id.slice(0, 8)}`, upload);
+    await fs.mkdir(path.dirname(path.join(UPLOADS, rel)), { recursive: true });
     await fs.writeFile(path.join(UPLOADS, rel), upload.bytes);
+    await Promise.all(upload.sizes.map((s) => fs.writeFile(path.join(UPLOADS, sizeKey(rel, s.width)), s.bytes)));
     const asset: MediaAsset = {
       id,
       url: `/uploads/${rel}`,
@@ -207,9 +207,14 @@ export class FileRepository implements ContentRepository {
       if (!asset) throw new RepositoryError("Asset not found.", "not_found");
       const file = path.join(UPLOADS, asset.path);
       if (!file.startsWith(UPLOADS + path.sep)) throw new RepositoryError("Invalid asset path.", "invalid");
-      await fs.rm(file, { force: true });
+      for (const key of allKeys(asset.path)) await fs.rm(path.join(UPLOADS, key), { force: true });
       await writeJsonAtomic(path.join(ROOT, "media.json"), all.filter((a) => a.id !== id));
     });
+  }
+
+  /** Orders need a database. */
+  async inOrders() {
+    return [];
   }
 
   /* -------------------------- collections -------------------------- */

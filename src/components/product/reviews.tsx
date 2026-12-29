@@ -7,7 +7,7 @@ import Link from "next/link";
 import { usePathname } from "next/navigation";
 import { useState } from "react";
 import { Dialog, DialogContent, DialogDescription, DialogHeader, DialogTitle } from "@/components/ui/dialog";
-import { formatDate } from "@/lib/format";
+import { countOf, formatDate } from "@/lib/format";
 import { cn } from "@/lib/utils";
 import { useSession } from "@/stores/ui";
 import type { Product, ReviewSummary } from "@/types";
@@ -50,7 +50,7 @@ export function Reviews({ product, summary }: { product: Product; summary: Revie
             <span className="font-display text-7xl leading-none">{product.rating.toFixed(1)}</span>
             <div className="pb-2">
               <Stars value={product.rating} />
-              <p className="mt-1 text-xs text-taupe">{product.reviewCount} reviews</p>
+              <p className="mt-1 text-xs text-taupe">{countOf(product.reviewCount, "review")}</p>
             </div>
           </div>
           <ul className="mt-6 space-y-2">

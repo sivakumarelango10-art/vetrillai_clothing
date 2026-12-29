@@ -1,14 +1,16 @@
 "use client";
 
-import { ChevronDown, Copy, ImagePlus, Link2, Plus, Search, Trash2, Video, X } from "lucide-react";
+import { ChevronDown, Copy, ImagePlus, Link2, Loader2, Plus, Search, Trash2, Video, X } from "lucide-react";
 import Image from "next/image";
 import { useId, useMemo, useState } from "react";
 import { Dialog, DialogDescription, DialogHeader, DialogTitle } from "@/components/ui/dialog";
 import { getPath, setPath, type Field } from "@/cms/fields";
 import { newId } from "@/cms/schema/primitives";
+import { fromStoreTime, storeTime } from "@/lib/format";
 import { cn } from "@/lib/utils";
 import { useEditor } from "./editor-store";
-import { MediaPicker } from "./media-picker";
+import { PHOTO_TYPES, UploadButton, VIDEO_TYPES } from "./upload-button";
+import { useDropUpload, useUploads } from "./use-media";
 import { AdminDialogContent, SortableList } from "./ui";
 
 /* ------------------------------------------------------------------ */
@@ -96,46 +98,59 @@ export function ColorInput({ value, onChange, allowEmpty, id }: { value: string;
 /* ------------------------------------------------------------------ */
 
 export function MediaField({ value, onChange, kind = "image", aspect = "4/3" }: { value: string; onChange: (v: string) => void; kind?: "image" | "video"; aspect?: string }) {
-  const [open, setOpen] = useState(false);
+  const drop = useDropUpload();
+  const set = (next: string) => {
+    onChange(next);
+    drop(value);
+  };
+  const { pending, upload } = useUploads("homepage", "", set);
+  const busy = pending[0];
   return (
     <div className="flex items-start gap-3">
-      <button
-        type="button"
-        onClick={() => setOpen(true)}
-        className="relative w-28 shrink-0 overflow-hidden rounded-lg border border-dashed border-[#D6D6D6] bg-[#F7F7F7] text-[#666] transition-colors hover:border-[#111]"
-        style={{ aspectRatio: aspect.replace("/", " / ") }}
-        aria-label={value ? "Change file" : "Choose file"}
-      >
-        {value && kind === "image" ? (
-          <Image src={value} alt="" fill sizes="112px" className="object-cover" />
+      <div className="relative w-28 shrink-0 overflow-hidden rounded-lg border border-dashed border-[#D6D6D6] bg-[#F7F7F7] text-[#666]" style={{ aspectRatio: aspect.replace("/", " / ") }} aria-busy={Boolean(busy)}>
+        {kind === "video" ? (
+          <span className="flex h-full items-center justify-center">{busy ? <Loader2 className="size-5 animate-spin" /> : <Video className={cn("size-6", !value && "opacity-40")} />}</span>
+        ) : busy ? (
+          <UploadingPhoto preview={busy.preview} />
         ) : value ? (
-          <span className="flex h-full items-center justify-center">
-            <Video className="size-6" />
-          </span>
+          <Image src={value} alt="" fill sizes="112px" className={cn(value.includes("/logo/") ? "object-contain p-1" : "object-cover", value.includes("-light") && "bg-[#555]")} />
         ) : (
-          <span className="flex h-full flex-col items-center justify-center gap-1 text-[11px]">
-            {kind === "image" ? <ImagePlus className="size-5" /> : <Video className="size-5" />}
-            Choose
+          <span className="flex h-full items-center justify-center">
+            <ImagePlus className="size-5 opacity-40" />
           </span>
         )}
-      </button>
+      </div>
       <div className="min-w-0 flex-1 space-y-2 pt-0.5">
-        <p className="truncate text-xs text-[#666]" title={value}>
-          {value ? value.split("/").pop() : "No file selected"}
+        <p className="truncate text-xs text-[#666]" role="status">
+          {busy ? "Uploading…" : value ? (kind === "video" ? "Video chosen" : "Photo chosen") : kind === "video" ? "No video yet" : "No photo yet"}
         </p>
         <div className="flex flex-wrap gap-2">
-          <button type="button" onClick={() => setOpen(true)} className="h-8 rounded-md border border-[#EAEAEA] bg-white px-3 text-xs font-medium hover:border-[#111]">
-            {value ? "Replace" : "Choose from library"}
-          </button>
+          <UploadButton
+            label={value ? "Replace" : kind === "video" ? "Upload video" : "Upload photo"}
+            accept={kind === "video" ? VIDEO_TYPES : PHOTO_TYPES}
+            disabled={Boolean(busy)}
+            onFiles={(files) => void upload(files.slice(0, 1))}
+            className="h-8 rounded-md border border-[#EAEAEA] bg-white px-3 text-xs text-[#111] hover:border-[#111] hover:bg-white"
+          />
           {value && (
-            <button type="button" onClick={() => onChange("")} className="h-8 rounded-md px-2 text-xs text-[#B42318] hover:bg-red-50">
+            <button type="button" disabled={Boolean(busy)} onClick={() => set("")} className="h-8 rounded-md px-2 text-xs text-[#B42318] hover:bg-red-50 disabled:opacity-50">
               Remove
             </button>
           )}
         </div>
       </div>
-      <MediaPicker open={open} onOpenChange={setOpen} kind={kind} onSelect={(url) => onChange(url)} />
     </div>
+  );
+}
+
+/** The photo from this device, dimmed while it uploads. */
+export function UploadingPhoto({ preview }: { preview: string }) {
+  return (
+    <span className="relative block h-full w-full">
+      {/* eslint-disable-next-line @next/next/no-img-element -- a local preview, not a file on the site */}
+      <img src={preview} alt="" className="h-full w-full object-cover opacity-50" />
+      <Loader2 className="absolute inset-0 m-auto size-4 animate-spin text-[#111]" />
+    </span>
   );
 }
 
@@ -288,7 +303,7 @@ function ObjectList({ field, value, onChange }: { field: Extract<Field, { kind: 
               {handle}
               <button type="button" onClick={() => setOpenId(isOpen ? null : key)} aria-expanded={isOpen} className="flex min-h-11 min-w-0 flex-1 items-center gap-2 px-1 text-left text-sm font-medium">
                 <ChevronDown className={cn("size-4 shrink-0 text-[#999] transition-transform", isOpen && "rotate-180")} />
-                <span className="truncate">{title}</span>
+                <span className="line-clamp-2">{title}</span>
               </button>
               {(!field.max || value.length < field.max) && (
                 <button
@@ -461,15 +476,12 @@ function FieldControl({ field, value, onChange }: { field: Exclude<Field, { kind
         </div>
       );
     case "datetime": {
-      const v = String(value ?? "");
-      const d = v ? new Date(v) : null;
-      const local = d && !Number.isNaN(d.getTime()) ? new Date(d.getTime() - d.getTimezoneOffset() * 60000).toISOString().slice(0, 16) : "";
       return (
         <div>
           <Label htmlFor={id} help={field.help}>
             {field.label}
           </Label>
-          <input id={id} type="datetime-local" value={local} onChange={(e) => onChange(e.target.value ? new Date(e.target.value).toISOString() : "")} className={ainput} />
+          <input id={id} type="datetime-local" value={storeTime(String(value ?? ""))} onChange={(e) => onChange(fromStoreTime(e.target.value))} className={ainput} />
         </div>
       );
     }

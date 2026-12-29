@@ -99,7 +99,7 @@ export function PagesList() {
                         <span className="block text-xs text-[#666]">{pagePath(p)}</span>
                       </td>
                       <td>{KINDS[p.kind]}</td>
-                      <td className="tabular-nums">{p.sections.length}</td>
+                      <td data-label="Sections" className="tabular-nums">{p.sections.length}</td>
                       <td>{p.visible ? <Pill tone="solid">Visible</Pill> : <Pill>Hidden</Pill>}</td>
                       <td>
                         <div className="flex justify-end">

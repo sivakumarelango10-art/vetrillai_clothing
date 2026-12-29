@@ -5,7 +5,7 @@ import Link from "next/link";
 import { useState } from "react";
 import { toRestock } from "@/cms/sizes";
 import { campaignStatus } from "@/cms/storefront-view";
-import { formatDate, formatPrice } from "@/lib/format";
+import { countOf, formatDate, formatPrice } from "@/lib/format";
 import { dashboardAction } from "@/server/actions/admin";
 import { AdminLink, useAccess } from "./access";
 import { AdminPageHeader, Panel, RevenueChart, StatCard } from "./admin-ui";
@@ -46,11 +46,11 @@ export function AdminDashboard() {
   const restock = toRestock(content.catalog.products, stock, content.badges);
   const todo = data
     ? [
-        { n: data.pending, label: "new or unpaid orders", href: "/admin/orders" },
-        { n: data.toShip, label: "orders to ship", href: "/admin/orders" },
-        { n: data.refundsDue, label: "refunds due", href: "/admin/orders" },
-        { n: data.pendingReviews, label: "reviews to check", href: "/admin/reviews" },
-        { n: data.newMessages, label: "new messages", href: "/admin/messages" },
+        { n: data.pending, label: data.pending === 1 ? "new or unpaid order" : "new or unpaid orders", href: "/admin/orders" },
+        { n: data.toShip, label: data.toShip === 1 ? "order to ship" : "orders to ship", href: "/admin/orders" },
+        { n: data.refundsDue, label: data.refundsDue === 1 ? "refund due" : "refunds due", href: "/admin/orders" },
+        { n: data.pendingReviews, label: data.pendingReviews === 1 ? "review to check" : "reviews to check", href: "/admin/reviews" },
+        { n: data.newMessages, label: data.newMessages === 1 ? "new message" : "new messages", href: "/admin/messages" },
       ].filter((t) => t.n > 0 && can(t.href))
     : [];
   const campaigns = content.marketing.campaigns.filter((c) => ["live", "scheduled"].includes(campaignStatus(c, now)));
@@ -62,8 +62,8 @@ export function AdminDashboard() {
       {!data && !error && <div className="h-32 animate-pulse rounded-xl bg-white" />}
       {data && (
         <>
-          <div className="grid gap-4 sm:grid-cols-2 xl:grid-cols-4">
-            <StatCard label="Revenue" value={data.revenue} money hint={`${data.paidOrders} paid orders`} icon={IndianRupee} />
+          <div className="grid grid-cols-2 gap-3 sm:gap-4 xl:grid-cols-4">
+            <StatCard label="Revenue" value={data.revenue} money hint={countOf(data.paidOrders, "paid order")} icon={IndianRupee} />
             <StatCard label="Orders" value={data.orders} hint={`${data.pending} pending, ${data.toShip} to ship`} icon={ShoppingCart} />
             <StatCard label="Customers" value={data.customers} hint="With an account" icon={Users} />
             <StatCard label="Products" value={data.products} hint="Published" icon={Tag} />

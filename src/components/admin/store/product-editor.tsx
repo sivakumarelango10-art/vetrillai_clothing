@@ -1,10 +1,11 @@
 "use client";
 
-import { ArrowLeft, Copy, ImagePlus, Plus, Star, Trash2, X } from "lucide-react";
+import { ArrowLeft, Copy, Plus, Star, Trash2, X } from "lucide-react";
 import Image from "next/image";
 import Link from "next/link";
 import { useRouter } from "next/navigation";
 import { useState } from "react";
+import { toast } from "sonner";
 import { deriveStock, discountPercent, effectivePrice, resolveBadges, withStock } from "@/cms/catalog";
 import type { Field } from "@/cms/fields";
 import type { CmsProduct } from "@/cms/schema";
@@ -14,14 +15,16 @@ import { cn } from "@/lib/utils";
 import { AdminLink } from "../access";
 import { AdminButton, Panel } from "../admin-ui";
 import { useEditor } from "../cms/editor-store";
-import { AdminSwitch, ColorInput, FieldList, ainput, alabel } from "../cms/fields";
-import { MediaPicker, UploadButton } from "../cms/media-picker";
+import { AdminSwitch, ColorInput, FieldList, UploadingPhoto, ainput, alabel } from "../cms/fields";
+import { PHOTO_TYPES, UploadButton } from "../cms/upload-button";
+import { useDropUpload, useUploads } from "../cms/use-media";
 import { EmptyState, IconBtn, SortableList } from "../cms/ui";
 import { useStock } from "./live";
 import { DeleteProductDialog, PublishPill, StockPill, duplicateProduct } from "./products-table";
 import { AddSize, Availability, RemoveSize, SizeChip, StockLoading, StockStepper, pieces, sizeList, stockId, useSizes } from "./size-stock";
 
-type Patch = (p: Partial<CmsProduct>) => void;
+/** A function gets the newest product, for changes that arrive later (uploads). */
+type Patch = (p: Partial<CmsProduct> | ((current: CmsProduct) => Partial<CmsProduct>)) => void;
 
 /** Number box that can be empty while typing. */
 export function NumberInput({ value, onChange, min = 0, className, ...props }: { value: number | undefined; onChange: (v: number | undefined) => void; min?: number } & Omit<React.InputHTMLAttributes<HTMLInputElement>, "value" | "onChange" | "min">) {
@@ -48,20 +51,39 @@ export function NumberInput({ value, onChange, min = 0, className, ...props }: {
   );
 }
 
+const MAX_PHOTOS = 20;
+
 function Images({ product, patch }: { product: CmsProduct; patch: Patch }) {
-  const [open, setOpen] = useState(false);
-  const add = (urls: string[]) => patch({ images: [...product.images, ...urls.filter((u) => !product.images.some((i) => i.src === u)).map((src) => ({ src, alt: product.name }))].slice(0, 20) });
+  const drop = useDropUpload();
+  const { pending, upload } = useUploads("products", product.slug.slice(0, 60), (src) => patch((p) => ({ images: [...p.images, { src, alt: p.name.slice(0, 200) }] })));
+  const count = product.images.length + pending.length;
+  const add = (files: File[]) => {
+    const room = MAX_PHOTOS - count;
+    if (files.length > room) toast.warning(`A product can have ${MAX_PHOTOS} photos`, { description: room ? `Only the first ${room} will be added.` : "Remove one first." });
+    void upload(files.slice(0, room));
+  };
+  const remove = (src: string) => {
+    patch((p) => ({ images: p.images.filter((x) => x.src !== src) }));
+    drop(src);
+  };
   return (
-    <Panel title="Photos" action={<span className="text-xs text-[#666]">{product.images.length} of 20</span>}>
-      {product.images.length === 0 && <p className="mb-3 text-sm text-[#666]">Add at least one photo before publishing. The first one is the main photo.</p>}
+    <Panel
+      title="Photos"
+      action={
+        <span className="text-xs text-[#666]" role="status">
+          {pending.length ? `Uploading ${pending.length}…` : `${count} of ${MAX_PHOTOS}`}
+        </span>
+      }
+    >
+      {count === 0 && <p className="mb-3 text-sm text-[#666]">Add at least one photo before publishing. The first one is the main photo.</p>}
       <SortableList items={product.images} getId={(i) => i.src} getLabel={(i) => i.alt || "photo"} onChange={(images) => patch({ images })}>
         {(img, handle, i) => (
-          <div className="flex items-center gap-2 rounded-lg border border-[#EAEAEA] bg-white p-1.5">
+          <div className="flex items-center gap-2 rounded-lg border border-[#EAEAEA] bg-white p-1.5 max-sm:flex-wrap">
             {handle}
-            <span className="relative h-16 w-12 shrink-0 overflow-hidden rounded bg-[#F2F2F2]">
-              <Image src={img.src} alt="" fill sizes="48px" className="object-cover" />
+            <span className="relative h-16 w-12 shrink-0 max-sm:mr-auto max-sm:h-24 max-sm:w-18 overflow-hidden rounded bg-[#F2F2F2]">
+              <Image src={img.src} alt="" fill sizes="72px" className="object-cover" />
             </span>
-            <input value={img.alt} maxLength={200} onChange={(e) => patch({ images: product.images.map((x, k) => (k === i ? { ...x, alt: e.target.value } : x)) })} className={ainput} aria-label={`Description of photo ${i + 1}`} placeholder="Describe the photo" />
+            <input value={img.alt} maxLength={200} onChange={(e) => patch({ images: product.images.map((x, k) => (k === i ? { ...x, alt: e.target.value } : x)) })} className={cn(ainput, "min-w-0 max-sm:order-last max-sm:basis-full")} aria-label={`Description of photo ${i + 1}`} placeholder="Describe the photo" />
             {i === 0 ? (
               <span className="px-2 text-xs font-medium whitespace-nowrap">Main</span>
             ) : (
@@ -69,19 +91,25 @@ function Images({ product, patch }: { product: CmsProduct; patch: Patch }) {
                 <Star />
               </IconBtn>
             )}
-            <IconBtn danger label={`Remove photo ${i + 1}`} onClick={() => patch({ images: product.images.filter((_, k) => k !== i) })}>
+            <IconBtn danger label={`Remove photo ${i + 1}`} onClick={() => remove(img.src)}>
               <X />
             </IconBtn>
           </div>
         )}
       </SortableList>
-      <div className="mt-3 flex flex-wrap gap-2">
-        <UploadButton category="products" folder={product.slug.slice(0, 60)} label="Upload photos" accept="image/jpeg,image/png,image/webp,image/avif" onUploaded={add} />
-        <AdminButton variant="outline" onClick={() => setOpen(true)}>
-          <ImagePlus /> From library
-        </AdminButton>
+      {pending.length > 0 && (
+        <ul className="mt-2 flex flex-wrap gap-2" aria-label="Photos being uploaded">
+          {pending.map((p) => (
+            <li key={p.id} className="h-16 w-12 overflow-hidden rounded bg-[#F2F2F2]">
+              <UploadingPhoto preview={p.preview} />
+            </li>
+          ))}
+        </ul>
+      )}
+      <div className="mt-3 flex flex-wrap items-center gap-3">
+        <UploadButton label="Upload photos" multiple accept={PHOTO_TYPES} disabled={count >= MAX_PHOTOS} onFiles={add} />
+        {product.images.length > 0 && <p className="min-w-48 flex-1 text-xs text-[#666]">A photo you remove is deleted for good once the change is published.</p>}
       </div>
-      <MediaPicker open={open} onOpenChange={setOpen} category="products" onSelect={(u) => add([u])} />
     </Panel>
   );
 }
@@ -285,7 +313,7 @@ export function ProductEditor({ productId }: { productId: string }) {
   const [now] = useState(() => Date.now());
   if (!product) return <EmptyState title="This product doesn't exist" action={<Link href="/admin/products" className="inline-flex items-center text-sm underline">Back to products</Link>} />;
 
-  const patch: Patch = (p) => update((c) => ({ ...c, catalog: { ...c.catalog, products: c.catalog.products.map((x) => (x.id === productId ? { ...x, ...p } : x)) } }));
+  const patch: Patch = (p) => update((c) => ({ ...c, catalog: { ...c.catalog, products: c.catalog.products.map((x) => (x.id === productId ? { ...x, ...(typeof p === "function" ? p(x) : p) } : x)) } }));
   const bound = (v: Record<string, unknown>) => patch({ ...v, instagramUrl: (v.instagramUrl as string) || undefined } as Partial<CmsProduct>);
   const value = product as unknown as Record<string, unknown>;
   const live = deriveStock(withStock([product], stock)[0], badges.lowStockThreshold);
@@ -299,7 +327,7 @@ export function ProductEditor({ productId }: { productId: string }) {
         <Link href="/admin/products" aria-label="Back to products" className="inline-flex size-9 items-center justify-center rounded-md hover:bg-[#EAEAEA]">
           <ArrowLeft className="size-4" />
         </Link>
-        <h1 className="min-w-0 flex-1 truncate text-2xl font-semibold tracking-[-0.02em]">{product.name || "Untitled product"}</h1>
+        <h1 className="min-w-0 flex-1 text-2xl leading-tight font-semibold tracking-[-0.02em] break-words max-sm:basis-[calc(100%-4rem)]">{product.name || "Untitled product"}</h1>
         <PublishPill product={product} />
         <StockPill product={live} />
         <IconBtn
