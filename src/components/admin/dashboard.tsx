@@ -38,8 +38,6 @@ function RecentOrder({ id, children }: { id: string; children: React.ReactNode }
 export function AdminDashboard() {
   const { can } = useAccess();
   const content = useEditor((s) => s.content);
-  const snapshot = useEditor((s) => s.snapshot);
-  const dirty = useEditor((s) => s.dirty);
   const [now] = useState(() => Date.now());
   const { data, error } = useRemote("dashboard", dashboardAction, ["order", "customer", "published", "inbox"]);
   const { stock, at: stockAt, error: stockError } = useStock();
@@ -54,7 +52,6 @@ export function AdminDashboard() {
       ].filter((t) => t.n > 0 && can(t.href))
     : [];
   const campaigns = content.marketing.campaigns.filter((c) => ["live", "scheduled"].includes(campaignStatus(c, now)));
-  const { draftMeta, publishedMeta } = snapshot;
   return (
     <>
       <AdminPageHeader title="Dashboard" description="Sales, stock and what's waiting for you. It updates by itself." />
@@ -107,27 +104,7 @@ export function AdminDashboard() {
         </>
       )}
       <div className="mt-6 grid gap-6 xl:grid-cols-3">
-        <Panel title="Website" className="xl:col-span-1">
-          <dl className="space-y-3 text-sm">
-            <div>
-              <dt className="text-xs text-[#666]">Status</dt>
-              <dd className="mt-1">{dirty ? <Pill tone="outline">Unsaved changes</Pill> : !publishedMeta && draftMeta.revision === 0 ? <Pill>Original site, no edits yet</Pill> : snapshot.hasUnpublishedChanges ? <Pill tone="outline">Changes waiting to be published</Pill> : <Pill tone="solid">Live store is up to date</Pill>}</dd>
-            </div>
-            <div>
-              <dt className="text-xs text-[#666]">Last published</dt>
-              <dd>{publishedMeta ? `${formatDateTime(publishedMeta.updatedAt)} by ${publishedMeta.updatedBy}` : "Not yet. Visitors see the original site."}</dd>
-            </div>
-            <div>
-              <dt className="text-xs text-[#666]">Draft last saved</dt>
-              <dd>{draftMeta.revision > 0 && draftMeta.updatedAt ? `${formatDateTime(draftMeta.updatedAt)} by ${draftMeta.updatedBy}` : "No changes saved yet"}</dd>
-            </div>
-            <div>
-              <dt className="text-xs text-[#666]">Storage</dt>
-              <dd>{snapshot.storage.description}</dd>
-            </div>
-          </dl>
-        </Panel>
-        <Panel title="Quick actions" className="xl:col-span-2">
+        <Panel title="Quick actions" className="xl:col-span-3">
           <ul className="grid gap-2 sm:grid-cols-2">
             {SHORTCUTS.filter((s) => can(s.href)).map(({ href, label, icon: Icon }) => (
               <li key={href}>
