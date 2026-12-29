@@ -308,7 +308,7 @@ export function ProductEditor({ productId }: { productId: string }) {
   const badges = useEditor((s) => s.content.badges);
   const update = useEditor((s) => s.update);
   const router = useRouter();
-  const { stock } = useStock();
+  const { stock, at } = useStock();
   const [removing, setRemoving] = useState(false);
   const [now] = useState(() => Date.now());
   if (!product) return <EmptyState title="This product doesn't exist" action={<Link href="/admin/products" className="inline-flex items-center text-sm underline">Back to products</Link>} />;
@@ -329,7 +329,7 @@ export function ProductEditor({ productId }: { productId: string }) {
         </Link>
         <h1 className="min-w-0 flex-1 text-2xl leading-tight font-semibold tracking-[-0.02em] break-words max-sm:basis-[calc(100%-4rem)]">{product.name || "Untitled product"}</h1>
         <PublishPill product={product} />
-        <StockPill product={live} />
+        {at > 0 && <StockPill product={live} />}
         <IconBtn
           label="Duplicate product"
           onClick={() => {

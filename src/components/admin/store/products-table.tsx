@@ -57,7 +57,7 @@ export function ProductsTable() {
   const [cat, setCat] = useState("all");
   const [status, setStatus] = useState<"all" | "published" | "draft" | "sale" | "low">("all");
   const [removing, setRemoving] = useState<CmsProduct | null>(null);
-  const { stock } = useStock();
+  const { stock, at, error } = useStock();
   const products = withStock(raw, stock).map((p) => deriveStock(p, threshold));
   const term = q.trim().toLowerCase();
   const list = products.filter(
@@ -121,8 +121,15 @@ export function ProductsTable() {
                       {discountPercent(p.price, p.salePrice) > 0 && <s className="ml-1.5 text-xs text-[#666]">{formatPrice(p.price)}</s>}
                     </td>
                     <td data-label="Stock">
-                      <span className="mr-2 tabular-nums">{p.stock}</span>
-                      {p.stockStatus !== "in_stock" && <StockPill product={p} />}
+                      {/* Until the live numbers are here, the saved product may hold an older total. */}
+                      {at === 0 ? (
+                        <span className="text-[#666]">{error ? "Not available" : "Loading"}</span>
+                      ) : (
+                        <>
+                          <span className="mr-2 tabular-nums">{p.stock}</span>
+                          {p.stockStatus !== "in_stock" && <StockPill product={p} />}
+                        </>
+                      )}
                     </td>
                     <td>
                       <PublishPill product={p} />
