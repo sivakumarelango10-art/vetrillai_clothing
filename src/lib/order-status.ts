@@ -74,7 +74,7 @@ export const NOTICE: Record<NoticeKind, { title: string; text: string }> = {
   dispatched: { title: "Order dispatched", text: "Your order is on its way to you." },
   delivered: { title: "Order delivered", text: "Your order has arrived. We hope you love it." },
   cancelled: { title: "Order cancelled", text: "This order was cancelled. Open it to see why." },
-  returned: { title: "Return received", text: "We've recorded your return." },
+  returned: { title: "Order returned", text: "Your parcel came back to us." },
   payment_received: { title: "Payment received", text: "Thank you. Your payment is in." },
   payment_failed: { title: "Payment failed", text: "The payment didn't go through. You can try again from your order." },
   refund_started: { title: "Refund started", text: "Your refund is on its way. Banks can take a few working days." },

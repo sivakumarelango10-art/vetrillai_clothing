@@ -7,6 +7,7 @@ import Link from "next/link";
 import { usePathname, useRouter } from "next/navigation";
 import { useState } from "react";
 import { useSite } from "@/cms/client/site-context";
+import { RETURN_POLICY } from "@/constants/site";
 import { useEscape, useFocusTrap, useLockScroll } from "@/hooks/use-overlay";
 import { newTab } from "@/lib/utils";
 import { useCart } from "@/stores/cart";
@@ -138,7 +139,7 @@ export function MobileMenu() {
                 <a href={site.settings.store.whatsapp} target="_blank" rel="noreferrer" className="flex min-h-11 items-center">Contact us</a>
                 <Link href="/faq" className="flex min-h-11 items-center">FAQ</Link>
                 <Link href="/shipping-policy" className="flex min-h-11 items-center">Shipping</Link>
-                <Link href="/returns" className="flex min-h-11 items-center">Returns</Link>
+                <Link href="/returns" className="flex min-h-11 items-center">{RETURN_POLICY}</Link>
               </div>
             </div>
 

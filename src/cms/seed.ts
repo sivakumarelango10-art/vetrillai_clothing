@@ -1,4 +1,5 @@
 import { coupons, faqs, instagramGallery, testimonials } from "@/data/content";
+import { RETURN_POLICY } from "@/constants/site";
 import { privacyPolicy, returnPolicy, shippingPolicy, terms } from "@/data/legal";
 import { categories, collections, products } from "@/data/products";
 import { createSection, siteContentSchema, type SiteContent } from "./schema";
@@ -11,12 +12,12 @@ import { createSection, siteContentSchema, type SiteContent } from "./schema";
 
 const P = (folder: string, n: number) => `/assets/products/${folder}/${folder}-${String(n).padStart(2, "0")}.webp`;
 
-const policy = (key: string, title: string, eyebrow: string, description: string, sections: { heading: string; body: string[] }[]) => ({
+const policy = (key: string, title: string, eyebrow: string, description: string, sections: { heading: string; body: string[] }[], updated = "30 December 2026") => ({
   key,
   title,
   eyebrow,
   description,
-  updated: "15 December 2026",
+  updated,
   sections: sections.map((s, i) => ({ id: `${key}_${i + 1}`, heading: s.heading, body: s.body.join("\n\n") })),
 });
 
@@ -25,10 +26,10 @@ export function seedHelpContent() {
   return {
     faq: faqs.map((g, i) => ({ id: `faq_${i + 1}`, group: g.group, items: g.items.map((x, k) => ({ id: `faq_${i + 1}_${k + 1}`, ...x })) })),
     policies: [
-      policy("privacy-policy", "Privacy Policy", "Legal", "How Vetrillai Clothing collects, uses and protects your personal information.", privacyPolicy),
+      policy("privacy-policy", "Privacy Policy", "Legal", "How Vetrillai Clothing collects, uses and protects your personal information.", privacyPolicy, "15 December 2026"),
       policy("terms", "Terms & Conditions", "Legal", "The terms that apply when you browse and shop at Vetrillai Clothing.", terms),
       policy("shipping-policy", "Shipping Policy", "Customer care", "Dispatch times, delivery estimates and shipping charges for Vetrillai orders across India.", shippingPolicy),
-      policy("returns", "Return & Refund Policy", "Customer care", "Our policy on damaged items, refunds and cancellations.", returnPolicy),
+      policy("returns", RETURN_POLICY, "Customer care", "Vetrillai Clothing does not accept exchanges or returns. What to do about a damaged or incorrect item, and how cancellations work.", returnPolicy),
     ],
   };
 }
@@ -69,23 +70,6 @@ function homeSections() {
       name: "Best sellers",
       style: { background: "#fbf9f5", backgroundImage: "", overlay: 0, tone: "auto" as const, paddingDesktop: "lg" as const, paddingMobile: "md" as const },
     },
-    createSection("editorial", {
-      eyebrow: "The edit · Notes from the studio",
-      heading: "Woven slowly,",
-      headingAccent: "worn often.",
-      body: "Mulchanderi with a quiet sheen. Ikat that refuses to sit still. Linen that softens with every wash. We choose fabrics the way you'd choose a friend — for character, comfort, and the promise of many years together.",
-      quote: "“Every piece is fully lined, because how it feels matters as much as how it looks.”",
-      mainImage: P("plum-mulchanderi-set", 3),
-      detailImage: "/assets/collections/detail-ikat.webp",
-      primaryCta: { label: "Discover Handloom Heritage", href: "/collections/handloom-heritage" },
-      secondaryCta: { label: "Our story", href: "/about" },
-    }),
-    createSection("promoGrid", {
-      items: [
-        { id: "tile_linen", eyebrow: "Collection", title: "Linen & Light", copy: "Madras checks for long, sunlit days.", image: P("rose-madras-linen-coord", 1), href: "/collections/linen-and-light", background: "#f3dfe3" },
-        { id: "tile_after", eyebrow: "Collection", title: "After Hours", copy: "Pleated maxis with pockets, made to move.", image: P("midnight-madras-maxi", 3), href: "/collections/after-hours", background: "#ede6da" },
-      ],
-    }),
     {
       ...createSection("brandStory", {
         eyebrow: "Our story",
@@ -135,6 +119,16 @@ function aboutSections() {
       }),
       style: { background: "#3b4426", backgroundImage: "", overlay: 0, tone: "dark" as const, paddingDesktop: "lg" as const, paddingMobile: "lg" as const },
     },
+    createSection("editorial", {
+      eyebrow: "The edit · Notes from the studio",
+      heading: "Woven slowly,",
+      headingAccent: "worn often.",
+      body: "Mulchanderi with a quiet sheen. Ikat that refuses to sit still. Linen that softens with every wash. We choose fabrics the way you'd choose a friend — for character, comfort, and the promise of many years together.",
+      quote: "“Every piece is fully lined, because how it feels matters as much as how it looks.”",
+      mainImage: P("plum-mulchanderi-set", 3),
+      detailImage: "/assets/collections/detail-ikat.webp",
+      primaryCta: { label: "Discover Handloom Heritage", href: "/collections/handloom-heritage" },
+    }),
     createSection("features", {
       eyebrow: "What we stand for",
       heading: "Small details, honestly done",
@@ -149,6 +143,12 @@ function aboutSections() {
         { id: "s2", value: 6, suffix: "", label: "Sizes, XS to XXL", compact: false },
         { id: "s3", value: 12, suffix: "", label: "Days to dispatch, max", compact: false },
         { id: "s4", value: 100, suffix: "%", label: "Of sets fully lined", compact: false },
+      ],
+    }),
+    createSection("promoGrid", {
+      items: [
+        { id: "tile_linen", eyebrow: "Collection", title: "Linen & Light", copy: "Madras checks for long, sunlit days.", image: P("rose-madras-linen-coord", 1), href: "/collections/linen-and-light", background: "#f3dfe3" },
+        { id: "tile_after", eyebrow: "Collection", title: "After Hours", copy: "Pleated maxis with pockets, made to move.", image: P("midnight-madras-maxi", 3), href: "/collections/after-hours", background: "#ede6da" },
       ],
     }),
   ];
@@ -212,7 +212,7 @@ export function buildSeedContent(): SiteContent {
             { id: "fh1", label: "Contact Us", href: "/contact" },
             { id: "fh2", label: "FAQ", href: "/faq" },
             { id: "fh3", label: "Shipping Policy", href: "/shipping-policy" },
-            { id: "fh4", label: "Returns & Refunds", href: "/returns" },
+            { id: "fh4", label: RETURN_POLICY, href: "/returns" },
             { id: "fh5", label: "Track Order", href: "/account/orders" },
           ],
         },

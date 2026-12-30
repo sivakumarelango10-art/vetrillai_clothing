@@ -98,6 +98,7 @@ export default async function ProductPage({ params }: { params: Promise<{ slug: 
       price: product.salePrice ?? product.price,
       availability: product.stockStatus === "out_of_stock" ? "https://schema.org/OutOfStock" : "https://schema.org/InStock",
       url: `${SITE_URL}/product/${product.slug}`,
+      hasMerchantReturnPolicy: { "@type": "MerchantReturnPolicy", applicableCountry: "IN", returnPolicyCategory: "https://schema.org/MerchantReturnNotPermitted" },
     },
   };
 

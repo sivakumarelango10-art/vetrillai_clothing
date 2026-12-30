@@ -78,6 +78,7 @@ test("a guest who buys signs in and goes on at the checkout, step by step, and o
   const line = main.getByRole("list", { name: "Products in this order" }).getByRole("listitem");
   await expect(line).toHaveCount(1);
   for (const text of [PRODUCT.name, "Size M", "Qty 2"]) await expect(line).toContainText(text);
+  await expect(page.locator("main").getByRole("link", { name: "No Exchanges or Returns 🚫" })).toBeVisible();
   for (const text of [address.fullName, address.line1, "Priority dispatch", "Cash on Delivery"]) await expect(main.getByText(text).first()).toBeVisible();
   const summary = page.getByRole("complementary", { name: "Order summary" });
   const [{ total }] = [(await service().rpc("quote_order", { p_user: null, p_items: chosen, p_coupon: "", p_delivery: "priority", p_payment: "cod" })).data];

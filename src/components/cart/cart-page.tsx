@@ -10,6 +10,7 @@ import { useCart } from "@/stores/cart";
 import { useUI } from "@/stores/ui";
 import { ProductRail } from "../home/product-rail";
 import { LuxeLink } from "../shared/luxe-button";
+import { ReturnPolicy } from "../shared/return-policy";
 import { CartLine, FreeShippingMeter } from "./cart-parts";
 import { CouponField } from "./coupon-field";
 import { useBag, useQuote, type BagQuote } from "./use-bag";
@@ -69,6 +70,7 @@ export function OrderSummary({ cta = true, price, fees = [], children }: { cta?:
         </div>
         <p className="text-[11px] text-taupe">Inclusive of GST.{cta && " Delivery options are chosen at checkout."}</p>
       </dl>
+      <ReturnPolicy className="mt-3" />
       {cta && price.problem && <p role="alert" className="mt-5 border border-destructive/30 bg-destructive/5 p-3 text-xs text-destructive">{price.problem}</p>}
       {cta && (
         <>

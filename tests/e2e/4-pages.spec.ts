@@ -87,6 +87,25 @@ test("the menu is Home, Shop, Our Story and Contact: in one row on a computer, b
   expect(errors).toEqual([]);
 });
 
+test("the rule on exchanges and returns reads the same everywhere", async ({ page }) => {
+  const rule = "No Exchanges or Returns 🚫";
+  await page.goto("/returns");
+  await expect(page.getByRole("heading", { level: 1 })).toContainText(rule);
+  for (const path of ["/terms", "/shipping-policy"]) {
+    await page.goto(path);
+    await expect(page.locator("main").getByText(rule).first()).toBeVisible();
+  }
+  await page.goto("/faq");
+  await page.getByRole("button", { name: "Exchanges, Returns & Care" }).click();
+  await expect(page.locator("main").getByText(rule).first()).toBeVisible();
+  await expect(page.getByRole("contentinfo").getByRole("link", { name: rule })).toHaveAttribute("href", "/returns");
+  await page.goto("/shop");
+  await page.locator('main a[href^="/product/"]').first().click();
+  await expect(page).toHaveURL(/\/product\//);
+  await expect(page.locator("main").getByRole("link", { name: rule })).toBeVisible();
+  expect(await page.evaluate(() => document.documentElement.scrollWidth - window.innerWidth)).toBeLessThanOrEqual(0);
+});
+
 test("an order fits the screen, for the customer and in the admin panel", async ({ browser }, info) => {
   test.setTimeout(90_000);
   const orders = await sql<{ id: string; status: string }>("select distinct on (status) id, status from public.orders where status in ('delivered', 'cancelled') order by status, created_at");
@@ -100,6 +119,7 @@ test("an order fits the screen, for the customer and in the admin panel", async 
       await expect(box.getByText(o.status === "delivered" ? "Delivered" : "Cancelled").first()).toBeVisible();
       const over = await box.evaluate((el) => Math.max(el.scrollWidth - el.clientWidth, document.documentElement.scrollWidth - document.documentElement.clientWidth));
       expect(over, `${name} ${o.status}`).toBeLessThanOrEqual(1);
+      if (name === "customer") await expect(box.getByRole("link", { name: "No Exchanges or Returns 🚫" })).toBeVisible();
       await page.waitForTimeout(800);
       await page.screenshot({ path: `test-results/shots/${info.project.name}_${name}_${o.status}.png`, fullPage: name === "customer" });
     }

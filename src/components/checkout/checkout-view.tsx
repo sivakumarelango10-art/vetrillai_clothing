@@ -503,7 +503,7 @@ function CheckoutSteps({ user, addresses, onlinePayment, items, onPlaced }: Prop
                   </LuxeButton>
                   <p className="mt-4 text-center text-xs leading-relaxed text-taupe">
                     <ShieldCheck className="mr-1.5 inline size-3.5 align-[-2px]" /> By confirming you agree to our{" "}
-                    <Link href="/terms" className="link-underline text-ink">Terms</Link> &amp; <Link href="/returns" className="link-underline text-ink">Return Policy</Link>.
+                    <Link href="/terms" className="link-underline text-ink">Terms</Link> &amp; <Link href="/returns" className="link-underline text-ink">exchange and return policy</Link>.
                   </p>
                 </>
               )}

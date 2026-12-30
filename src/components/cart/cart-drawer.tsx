@@ -10,6 +10,7 @@ import { useCatalog, useSettings } from "@/cms/client/site-context";
 import { useEscape, useFocusTrap, useLockScroll } from "@/hooks/use-overlay";
 import { useUI } from "@/stores/ui";
 import { LuxeLink } from "../shared/luxe-button";
+import { ReturnPolicy } from "../shared/return-policy";
 import { CartLine, FreeShippingMeter } from "./cart-parts";
 import { useBag } from "./use-bag";
 
@@ -111,6 +112,7 @@ export function CartDrawer() {
                     </div>
                   </dl>
                   <p className="mt-2 text-[11px] text-taupe">Taxes included. Coupons can be applied at checkout.</p>
+                  <ReturnPolicy className="mt-2" onNavigate={close} />
                   <div className="mt-4 grid grid-cols-2 gap-3">
                     <LuxeLink href="/cart" variant="outline" onClick={close}>
                       View bag

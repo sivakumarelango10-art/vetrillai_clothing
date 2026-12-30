@@ -1,12 +1,13 @@
 "use client";
 
 import { AnimatePresence, motion } from "motion/react";
-import { Check, ChevronDown, Leaf, MapPin, Package, RotateCcw, Share2, ShieldCheck, Star, Truck } from "lucide-react";
+import { Ban, Check, ChevronDown, Leaf, MapPin, Package, Share2, ShieldCheck, Star, Truck } from "lucide-react";
 import { useRouter } from "next/navigation";
 import { useEffect, useRef, useState } from "react";
 import { toast } from "sonner";
 import { useBadges, useCatalog, useSettings } from "@/cms/client/site-context";
 import { availableFor, categoryName, sortSizes } from "@/cms/catalog";
+import { RETURN_POLICY } from "@/constants/site";
 import { countOf } from "@/lib/format";
 import { cn } from "@/lib/utils";
 import { limitText, orderable } from "@/lib/quantity";
@@ -18,6 +19,7 @@ import { EASE } from "../motion/reveal";
 import { Instagram } from "../shared/icons";
 import { LuxeButton } from "../shared/luxe-button";
 import { QuantityStepper } from "../shared/quantity-stepper";
+import { ReturnPolicy } from "../shared/return-policy";
 import { NotifyMe } from "./notify-me";
 import { Price, ProductBadges, StockLabel, WishlistButton } from "./product-bits";
 import { SizeGuide } from "./size-guide";
@@ -313,6 +315,7 @@ export function ProductInfo({ product }: { product: Product }) {
           <div className="flex flex-col items-center gap-2">
             <ShieldCheck className="size-5 stroke-[1.2] text-olive" /> Secure checkout
           </div>
+          <ReturnPolicy className="col-span-3 mt-2 justify-center text-[13px]" />
         </div>
 
         <div>
@@ -348,12 +351,12 @@ export function ProductInfo({ product }: { product: Product }) {
               ))}
             </ul>
           </Disclosure>
-          <Disclosure title="Shipping & returns">
+          <Disclosure title="Shipping, exchanges & returns">
             <p className="flex gap-2.5">
               <Truck className="mt-0.5 size-4 shrink-0 text-olive" /> {dispatchText}. Complimentary shipping on orders above ₹{commerce.freeShippingThreshold.toLocaleString("en-IN")}; ₹{commerce.shippingFee.toLocaleString("en-IN")} below.
             </p>
             <p className="mt-3 flex gap-2.5">
-              <RotateCcw className="mt-0.5 size-4 shrink-0 text-olive" /> No exchanges. Damaged or incorrect items are replaced or refunded when reported with an unboxing video within 48 hours.
+              <Ban className="mt-0.5 size-4 shrink-0 text-olive" /> {RETURN_POLICY}. If your parcel arrives damaged or with the wrong item, write to us within 48 hours with an unboxing video.
             </p>
           </Disclosure>
         </div>

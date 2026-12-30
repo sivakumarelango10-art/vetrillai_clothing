@@ -1,5 +1,6 @@
 import "server-only";
 import { getContent } from "@/cms/content";
+import { RETURN_POLICY } from "@/constants/site";
 import { formatPrice } from "@/lib/format";
 import type { Order } from "@/types";
 import { serverDb } from "./db";
@@ -26,11 +27,14 @@ const COPY: Record<OrderEmail, (o: Order) => { subject: string; text: string }> 
   shipped: (o) => ({ subject: `Order ${o.number} is on its way`, text: `Your order has left our studio. ${trackingText(o)}`.trim() }),
   delivered: (o) => ({ subject: `Order ${o.number} was delivered`, text: "We hope you love it. You can leave a review from the product page." }),
   cancelled: (o) => ({ subject: `Order ${o.number} was cancelled`, text: `Your order was cancelled. ${o.cancelReason === "store" && o.cancelNote ? `Reason: ${o.cancelNote}. ` : ""}${o.paymentStatus === "refund_due" ? "We'll refund your payment." : "You haven't been charged."}` }),
-  returned: (o) => ({ subject: `We've received your return for order ${o.number}`, text: "Your return is recorded." }),
+  returned: (o) => ({ subject: `Order ${o.number} came back to us`, text: "Your parcel came back to us." }),
   refund_started: (o) => ({ subject: `Your refund for order ${o.number} has started`, text: "We've started your refund. We'll tell you when it's done." }),
   refunded: (o) => ({ subject: `Refund for order ${o.number}`, text: "Your refund has been issued. Banks can take a few working days to show it." }),
   admin_new_order: (o) => ({ subject: `New order ${o.number}: ${formatPrice(o.total)}`, text: `${o.customerName} placed an order (${o.paymentMethod === "cod" ? "cash on delivery" : "paid online"}).` }),
 };
+
+/** Emails that repeat the rule on exchanges and returns. */
+const WITH_POLICY: OrderEmail[] = ["order_placed", "payment_received", "confirmed", "shipped", "delivered"];
 
 const esc = (s: string) => s.replace(/[&<>"']/g, (c) => `&#${c.charCodeAt(0)};`);
 
@@ -73,7 +77,9 @@ export async function notifyOrder(orderId: string, kind: OrderEmail) {
     const { settings } = await getContent();
     const staff = kind === "admin_new_order";
     const to = staff ? process.env.ORDER_ALERT_EMAIL || settings.store.email : order.customerEmail;
-    const { subject, text } = COPY[kind](order);
+    const copy = COPY[kind](order);
+    const { subject } = copy;
+    const text = WITH_POLICY.includes(kind) ? `${copy.text} ${RETURN_POLICY}.` : copy.text;
     const href = `${await siteOrigin()}${staff ? `/admin/orders?open=${order.id}` : `/account/orders/${order.id}`}`;
     const res = await send(to, subject, render(order, text, href, settings.store.name), `${orderId}-${kind}`);
     if (!res.ok) await logError({ source: "email", route: kind, status: 502, code: "BAD_GATEWAY", error: `The email provider answered ${res.status}` });

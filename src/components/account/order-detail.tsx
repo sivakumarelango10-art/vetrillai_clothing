@@ -16,6 +16,7 @@ import { cancelOrderAction } from "@/server/actions/shop";
 import type { Order } from "@/types";
 import { WhatsApp } from "../shared/icons";
 import { LuxeButton, LuxeLink } from "../shared/luxe-button";
+import { ReturnPolicy } from "../shared/return-policy";
 import { OrderTracker, StatusPill } from "./order-ui";
 
 const Row = ({ label, value, className }: { label: string; value: string; className?: string }) => (
@@ -247,6 +248,7 @@ export function OrderDetail({ order, canPay }: { order: Order; canPay: boolean }
                 <dd>{formatPrice(order.total)}</dd>
               </div>
             </dl>
+            <ReturnPolicy className="mt-3" />
           </div>
           <PaymentPanel order={order} />
           <div className="bg-paper p-6">

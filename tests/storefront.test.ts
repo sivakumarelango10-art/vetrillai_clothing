@@ -1,5 +1,6 @@
 import { describe, expect, it } from "vitest";
 import { deriveStock, discountPercent, effectivePrice, productsForSection, resolveBadges } from "@/cms/catalog";
+import { RETURN_POLICY } from "@/constants/site";
 import { toPublicContent } from "@/cms/public";
 import { campaignSchema, createSection, type Section } from "@/cms/schema";
 import { buildSeedContent } from "@/cms/seed";
@@ -54,6 +55,15 @@ describe("what visitors receive", () => {
   it("the menu is Home, Shop, Our Story and Contact, and its Contact opens the contact page", () => {
     const menu = forStorefront(seed(), live).header.navigation;
     expect(menu.map((n) => [n.label, n.href, n.type])).toEqual([["Home", "/", "link"], ["Shop", "/shop", "link"], ["Our Story", "/about", "link"], ["Contact", "/contact", "link"]]);
+  });
+
+  it("says the same about exchanges and returns in the footer, the FAQ and every policy", () => {
+    const { footer, library } = forStorefront(seed(), live);
+    expect(footer.columns.flatMap((c) => c.links).find((l) => l.href === "/returns")?.label).toBe(RETURN_POLICY);
+    expect(library.faq.flatMap((g) => g.items).find((i) => /returns\?/.test(i.q))?.a).toContain(RETURN_POLICY);
+    expect(library.policies.find((p) => p.key === "returns")?.title).toBe(RETURN_POLICY);
+    for (const key of ["returns", "terms", "shipping-policy"]) expect(JSON.stringify(library.policies.find((p) => p.key === key)?.sections), key).toContain(RETURN_POLICY);
+    expect(JSON.stringify([footer, library])).not.toMatch(/returns are accepted|return & refund|returns & refunds/i);
   });
 
   it("every other contact link opens WhatsApp, with the store's own number until the admin enters another", () => {

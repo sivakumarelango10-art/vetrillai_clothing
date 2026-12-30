@@ -24,5 +24,8 @@ export const SITE = {
   },
 } as const;
 
+/** Shown word for word wherever the store mentions exchanges or returns. */
+export const RETURN_POLICY = "No Exchanges or Returns 🚫";
+
 export const FREE_SHIPPING_THRESHOLD = 1999;
 export const COD_FEE = 49;

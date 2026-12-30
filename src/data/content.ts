@@ -1,3 +1,4 @@
+import { RETURN_POLICY } from "@/constants/site";
 import type { Coupon, Testimonial } from "@/types";
 
 /*
@@ -73,9 +74,9 @@ export const faqs: { group: string; items: { q: string; a: string }[] }[] = [
     ],
   },
   {
-    group: "Returns & Care",
+    group: "Exchanges, Returns & Care",
     items: [
-      { q: "What is your return policy?", a: "We do not offer exchanges. Returns are accepted only for damaged or incorrect items reported with an unboxing video within 48 hours of delivery. See our Return & Refund Policy for details." },
+      { q: "Do you accept exchanges or returns?", a: `${RETURN_POLICY}. Please check the size guide before you order. If your parcel arrives damaged or with the wrong item, write to us within 48 hours of delivery with an unboxing video.` },
       { q: "How should I wash my Vetrillai pieces?", a: "Gentle hand wash in cold water with a mild detergent, wash separately, dry in shade and iron on the reverse. Washing instructions are provided with every order." },
     ],
   },
