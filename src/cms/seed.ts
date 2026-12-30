@@ -184,22 +184,10 @@ export function buildSeedContent(): SiteContent {
         ],
       },
       navigation: [
-        {
-          id: "n_shop",
-          label: "Shop",
-          href: "/shop",
-          type: "mega",
-          megaCollections: ["the-kalamkari-edit", "linen-and-light", "handloom-heritage"],
-          children: [
-            { id: "n_shop_new", label: "New Arrivals", href: "/shop?sort=newest" },
-            { id: "n_shop_best", label: "Best Sellers", href: "/shop?sort=popular" },
-            { id: "n_shop_ready", label: "Ready to Ship", href: "/shop?availability=in_stock" },
-            { id: "n_shop_wish", label: "Your Wishlist", href: "/wishlist" },
-          ],
-        },
-        { id: "n_new", label: "New In", href: "/shop?sort=newest" },
-        { id: "n_collections", label: "Collections", href: "/collections/the-kalamkari-edit" },
+        { id: "n_home", label: "Home", href: "/" },
+        { id: "n_shop", label: "Shop", href: "/shop" },
         { id: "n_story", label: "Our Story", href: "/about" },
+        { id: "n_contact", label: "Contact", href: "/contact" },
       ],
     },
     footer: {

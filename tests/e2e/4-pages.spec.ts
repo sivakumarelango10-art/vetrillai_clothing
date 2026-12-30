@@ -50,6 +50,43 @@ test("the menu, search and bag open at the first tap, also right after the page 
   await expect(page.getByRole("button", { name: "Close search" })).toHaveCount(0);
 });
 
+const MENU = [["Home", "/"], ["Shop", "/shop"], ["Our Story", "/about"], ["Contact", "/contact"]] as const;
+
+test("the menu is Home, Shop, Our Story and Contact: in one row on a computer, behind the menu button on smaller screens", async ({ page }) => {
+  const errors: string[] = [];
+  page.on("console", (m) => m.type() === "error" && errors.push(m.text()));
+  page.on("pageerror", (e) => errors.push(e.message));
+  await page.goto("/faq");
+  const wide = page.viewportSize()!.width >= 1280;
+  const links = page.getByRole("navigation", { name: wide ? "Primary" : "Mobile" }).getByRole("link");
+  const open = async () => {
+    if (wide) return;
+    await page.waitForFunction(() => Object.keys(document.querySelector("header button") ?? {}).some((k) => k.startsWith("__reactProps")));
+    await page.getByRole("button", { name: "Open menu" }).locator("visible=true").click();
+    await expect(links.first()).toBeVisible();
+  };
+  await open();
+  await expect(links).toHaveText(MENU.map(([name]) => name));
+  await expect(page.locator("header nav button")).toHaveCount(0);
+  await page.waitForTimeout(700);
+  const tops = await Promise.all((await links.all()).map(async (l) => Math.round((await l.boundingBox())!.y)));
+  expect(new Set(tops).size).toBe(wide ? 1 : MENU.length);
+  for (const [i, [name, path]] of MENU.entries()) {
+    if (i) await open();
+    await links.filter({ hasText: name }).click();
+    await expect(page).toHaveURL((u) => u.pathname === path);
+    await expect(page.locator("h1:visible").first()).toBeVisible();
+    if (!wide) await expect(page.getByRole("button", { name: "Close menu" })).toHaveCount(0);
+  }
+  // The link of the page that is already open closes the menu too.
+  if (!wide) {
+    await open();
+    await links.filter({ hasText: "Contact" }).click();
+    await expect(page.getByRole("button", { name: "Close menu" })).toHaveCount(0);
+  }
+  expect(errors).toEqual([]);
+});
+
 test("an order fits the screen, for the customer and in the admin panel", async ({ browser }, info) => {
   test.setTimeout(90_000);
   const orders = await sql<{ id: string; status: string }>("select distinct on (status) id, status from public.orders where status in ('delivered', 'cancelled') order by status, created_at");

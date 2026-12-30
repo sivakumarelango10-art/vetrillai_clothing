@@ -105,6 +105,8 @@ test("leaving the screen while a slow save is running keeps the later clicks", a
   await more.click();
   await page.getByRole("link", { name: "Products", exact: true }).first().click();
   await expect.poll(async () => (await live()).XL).toBe(6);
+  // The database has the number before the browser has its answer.
+  await page.unrouteAll({ behavior: "wait" });
 });
 
 test("an order that comes in during a save doesn't block the next change", async ({ page }) => {

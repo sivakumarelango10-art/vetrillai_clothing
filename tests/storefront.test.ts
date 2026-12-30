@@ -51,7 +51,12 @@ describe("what visitors receive", () => {
     expect(JSON.parse(text).marketing?.coupons ?? []).toEqual([]);
   });
 
-  it("every contact link opens WhatsApp, with the store's own number until the admin enters another", () => {
+  it("the menu is Home, Shop, Our Story and Contact, and its Contact opens the contact page", () => {
+    const menu = forStorefront(seed(), live).header.navigation;
+    expect(menu.map((n) => [n.label, n.href, n.type])).toEqual([["Home", "/", "link"], ["Shop", "/shop", "link"], ["Our Story", "/about", "link"], ["Contact", "/contact", "link"]]);
+  });
+
+  it("every other contact link opens WhatsApp, with the store's own number until the admin enters another", () => {
     const c = seed();
     c.header.announcementBar.messages.push({ id: "help", text: "Questions?", href: "/contact", startsAt: "", endsAt: "" });
     c.settings.store.whatsapp = "";
@@ -60,7 +65,7 @@ describe("what visitors receive", () => {
     expect(out.settings.store).toMatchObject({ whatsapp: "https://wa.me/918610788698", instagram: "https://www.instagram.com/vetrillai_clothing?lqvp=cWF0ZGMzMWJtbjhs" });
     const contact = out.footer.columns.flatMap((x) => x.links).find((l) => l.label === "Contact Us");
     expect(contact?.href).toBe("https://wa.me/918610788698");
-    expect(JSON.stringify([out.header, out.footer, out.pages])).not.toContain('"href":"/contact"');
+    expect(JSON.stringify([out.header.announcementBar, out.footer, out.pages])).not.toContain('"href":"/contact"');
     c.settings.store.whatsapp = "https://wa.me/911111111111";
     c.settings.store.instagram = "https://www.instagram.com/other/";
     expect(forStorefront(c, live).settings.store).toMatchObject({ whatsapp: "https://wa.me/911111111111", instagram: "https://www.instagram.com/other/" });

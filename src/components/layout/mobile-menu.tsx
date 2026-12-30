@@ -4,7 +4,7 @@ import { AnimatePresence, motion } from "motion/react";
 import { ArrowRight, ChevronRight, Heart, Search, ShoppingBag, User, X } from "lucide-react";
 import Image from "next/image";
 import Link from "next/link";
-import { useRouter } from "next/navigation";
+import { usePathname, useRouter } from "next/navigation";
 import { useState } from "react";
 import { useSite } from "@/cms/client/site-context";
 import { useEscape, useFocusTrap, useLockScroll } from "@/hooks/use-overlay";
@@ -32,6 +32,7 @@ export function MobileMenu() {
   const cartCount = useCart((s) => s.items.reduce((n, i) => n + i.quantity, 0));
   const wishCount = useWishlist((s) => s.ids.length);
   const router = useRouter();
+  const pathname = usePathname();
   const [q, setQ] = useState("");
   const panelRef = useFocusTrap<HTMLDivElement>(open);
   useLockScroll(open);
@@ -86,7 +87,8 @@ export function MobileMenu() {
                 <ul>
                   {primary.map((l, i) => (
                     <motion.li key={l.href} initial={{ opacity: 0, x: -16 }} animate={{ opacity: 1, x: 0 }} transition={{ delay: 0.08 + i * 0.04, duration: 0.45, ease: EASE }} className="border-b border-ink/8">
-                      <Link href={l.href} {...newTab(l.href)} className="flex min-h-14 items-center justify-between font-display text-[1.65rem] leading-none text-ink active:text-olive">
+                      {/* Another page closes the menu by itself; the page that is already open has to do it here. */}
+                      <Link href={l.href} {...newTab(l.href)} aria-current={pathname === l.href ? "page" : undefined} onClick={() => pathname === l.href && setOpen(false)} className="flex min-h-14 items-center justify-between font-display text-[1.4rem] leading-none tracking-[0.08em] text-ink uppercase active:text-olive">
                         {l.label}
                         <ChevronRight className="size-4 text-taupe" />
                       </Link>

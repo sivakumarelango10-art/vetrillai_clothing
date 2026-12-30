@@ -45,7 +45,7 @@ export function couponHeldBack(campaigns: Campaign[], code: string, now: number)
   return heldBack(campaigns, now, (c) => c.couponCode === code);
 }
 
-/** Every link to the contact page goes straight to the WhatsApp conversation instead. */
+/** Links to the contact page go straight to the WhatsApp conversation instead. Only the menu itself still opens the page. */
 function linkToChat<T>(value: T, chat: string): T {
   if (Array.isArray(value)) return value.map((v) => linkToChat(v, chat)) as T;
   if (!value || typeof value !== "object") return value;
@@ -88,11 +88,11 @@ export function forStorefront(content: SiteContent, { preview, now }: { preview:
     soldOut,
     settings: { ...content.settings, store: { ...content.settings.store, ...links } },
     footer: linkToChat(content.footer, links.whatsapp),
-    header: linkToChat({
+    header: {
       ...content.header,
       navigation: content.header.navigation.filter((n) => n.visible),
-      announcementBar: { ...bar, messages: [...campaignMessages, ...bar.messages.filter((m) => inWindow(m, now))] },
-    }, links.whatsapp),
+      announcementBar: linkToChat({ ...bar, messages: [...campaignMessages, ...bar.messages.filter((m) => inWindow(m, now))] }, links.whatsapp),
+    },
     // Admins see hidden and scheduled pages/sections' schedules in preview; visitors never receive them.
     pages: linkToChat(content.pages, links.whatsapp)
       .filter((p) => preview || (p.visible && !heldBack(campaigns, now, (c) => c.landingPage === p.slug)))

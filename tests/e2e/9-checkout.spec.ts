@@ -169,7 +169,8 @@ test("the checkout, the contact links and the Instagram button on a phone", asyn
     await expect(link).toHaveAttribute("href", WHATSAPP);
     await expect(link).toHaveAttribute("target", "_blank");
   }
-  await expect(page.locator('a[href="/contact"]')).toHaveCount(0);
+  // Only the menu opens the contact page itself.
+  await expect(page.locator('a[href="/contact"]:not(nav[aria-label="Primary"] a)')).toHaveCount(0);
   await page.goto("/contact");
   await expect(page.getByRole("link", { name: "Open WhatsApp" })).toHaveAttribute("href", WHATSAPP);
   await expect(page.locator("main form")).toHaveCount(0);

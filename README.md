@@ -223,5 +223,5 @@ To undo a release, use Vercel → Deployments → Promote on the previous one. T
 * Check every price, stock number and product description: they started as placeholders.
 * Replace the sample testimonials in the admin panel.
 * Check the store's phone, WhatsApp, email and delivery text in the admin panel. Every contact link opens that WhatsApp
-  address; while it is empty, the one in `src/constants/site.ts`. The floating Instagram button uses the store's Instagram address.
+  address, except Contact in the menu, which opens the contact page; while it is empty, the one in `src/constants/site.ts`. The floating Instagram button uses the store's Instagram address.
 * Have the policy pages reviewed.
