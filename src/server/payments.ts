@@ -1,6 +1,6 @@
 import "server-only";
 import { must, serverDb } from "./db";
-import { checkoutSignatureValid, createRazorpayOrder, ensureCaptured, fetchPayment, publicKeyId, razorpayReady, toPaise } from "./razorpay";
+import { checkoutSignatureValid, createRazorpayOrder, ensureCaptured, fetchPayment, MIN_RAZORPAY_AMOUNT_PAISE, publicKeyId, razorpayReady, toPaise } from "./razorpay";
 import { UserError } from "./session";
 
 export interface RazorpaySession {
@@ -21,6 +21,8 @@ export async function startPayment(userId: string, orderId: string): Promise<Raz
   if (!o || o.payment_method !== "razorpay") throw new UserError("We couldn't find that order.");
   if (o.status !== "pending") throw new UserError("This order no longer needs a payment.");
   if (o.expires_at && Date.parse(o.expires_at) <= Date.now()) throw new UserError("The time to pay for this order has run out. Please place it again.");
+  const amount = toPaise(Number(o.total));
+  if (!Number.isSafeInteger(amount) || amount < MIN_RAZORPAY_AMOUNT_PAISE) throw new UserError("Online payments require an order total of at least ₹1. Please choose cash on delivery or update your bag.");
   const saved = o.payments as unknown as { provider_order_id: string | null } | { provider_order_id: string | null }[] | null;
   let rzp = (Array.isArray(saved) ? saved[0] : saved)?.provider_order_id;
   if (!rzp) {
@@ -29,7 +31,7 @@ export async function startPayment(userId: string, orderId: string): Promise<Raz
   }
   const tried = await db.rpc("start_payment_attempt", { p_order: o.id });
   if (tried.error) throw new Error(`payment attempt: ${tried.error.message}`);
-  return { key: publicKeyId(), orderId: rzp, amount: toPaise(Number(o.total)), currency: o.currency, number: o.number, prefill: { name: o.customer_name, email: o.email, contact: `+91${o.phone}` } };
+  return { key: publicKeyId(), orderId: rzp, amount, currency: o.currency, number: o.number, prefill: { name: o.customer_name, email: o.email, contact: `+91${o.phone}` } };
 }
 
 /**

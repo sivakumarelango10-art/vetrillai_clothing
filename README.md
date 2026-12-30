@@ -122,7 +122,7 @@ A guest signs in or registers first and comes back to the same step (`next` in t
 After any other sign-in customers land on the homepage and administrators in the admin panel (`src/lib/safe-path.ts`).
 
 1. `create_order` prices the bag, checks the coupon, takes the stock and stores the order in one transaction.
-2. Cash on delivery stops there. For Razorpay the server creates a Razorpay order and the browser opens checkout.
+2. Cash on delivery stops there. For Razorpay the server creates a Razorpay order (minimum 100 paise) and the browser opens checkout.
 3. The order becomes paid only after the server checks the signature, or when the signed webhook arrives.
    Repeated or late messages don't change anything twice.
 4. An online order that isn't paid within 30 minutes is cancelled and its stock goes back.

@@ -15,7 +15,7 @@ import { logError } from "../log";
 import { notifyOrder } from "../notify";
 import { startPayment, verifyPayment } from "../payments";
 import { rateLimit } from "../rate-limit";
-import { razorpayReady } from "../razorpay";
+import { MIN_RAZORPAY_AMOUNT_PAISE, razorpayReady, toPaise } from "../razorpay";
 import { action } from "../result";
 import { getUser, requireUser, UserError } from "../session";
 
@@ -67,6 +67,8 @@ export async function placeOrderAction(input: z.input<typeof checkoutSchema>) {
     const v = checkoutSchema.parse(input);
     await rateLimit("checkout", user.id);
     if (v.payment === "razorpay" && !razorpayReady()) throw new UserError("Online payment isn't available right now. Please choose cash on delivery.");
+    // create_order only accepts this total when it equals the real price.
+    if (v.payment === "razorpay" && toPaise(v.expectedTotal) < MIN_RAZORPAY_AMOUNT_PAISE) throw new UserError("Online payments require an order total of at least ₹1. Please choose cash on delivery or update your bag.");
     const db = serverDb();
     // Give back stock from unpaid orders first, in its own transaction.
     const released = await db.rpc("release_expired_orders");

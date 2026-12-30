@@ -26,7 +26,7 @@ vi.mock("next/server", () => ({ after: vi.fn() }));
 
 import { POST } from "@/app/api/webhooks/razorpay/route";
 import { verifyPayment } from "@/server/payments";
-import { checkoutSignatureValid, refundPayment, toPaise, webhookSignatureValid } from "@/server/razorpay";
+import { checkoutSignatureValid, createRazorpayOrder, refundPayment, toPaise, webhookSignatureValid } from "@/server/razorpay";
 
 const sign = (text: string, secret: string) => createHmac("sha256", secret).update(text).digest("hex");
 const payment = { id: "pay_1", order_id: "order_1", amount: 149900, currency: "INR", status: "captured", method: "upi" };
@@ -58,6 +58,18 @@ describe("Razorpay signatures", () => {
     expect(webhookSignatureValid("{}", sign("{}", ""))).toBe(false);
   });
   it("converts to whole paise", () => expect(toPaise(1499.1)).toBe(149910));
+  it("refuses Razorpay orders below 100 paise before making a request", async () => {
+    const fetcher = vi.fn();
+    vi.stubGlobal("fetch", fetcher);
+    expect(() => createRazorpayOrder({ id: "o1", number: "VET-1", total: 0.99, currency: "INR" })).toThrow("at least 100 paise");
+    expect(fetcher).not.toHaveBeenCalled();
+  });
+  it("creates an order at the 100-paise minimum", async () => {
+    const fetcher = vi.fn<(url: string, init: RequestInit) => Promise<Response>>(async () => Response.json({ id: "order_rzp" }));
+    vi.stubGlobal("fetch", fetcher);
+    await expect(createRazorpayOrder({ id: "o1", number: "VET-1", total: 1, currency: "INR" })).resolves.toEqual({ id: "order_rzp" });
+    expect(JSON.parse(String(fetcher.mock.calls[0]?.[1].body))).toMatchObject({ amount: 100, currency: "INR" });
+  });
 });
 
 describe("payment webhook", () => {

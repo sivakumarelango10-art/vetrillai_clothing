@@ -6,6 +6,7 @@ import { createHmac, timingSafeEqual } from "node:crypto";
  * card details are entered only in Razorpay's own window and never reach this site.
  */
 const API = "https://api.razorpay.com/v1";
+export const MIN_RAZORPAY_AMOUNT_PAISE = 100;
 
 const keyId = () => process.env.RAZORPAY_KEY_ID ?? "";
 const keySecret = () => process.env.RAZORPAY_KEY_SECRET ?? "";
@@ -40,8 +41,11 @@ async function call<T>(path: string, init: { method?: string; body?: unknown; he
 
 export const toPaise = (rupees: number) => Math.round(rupees * 100);
 
-export const createRazorpayOrder = (o: { id: string; number: string; total: number; currency: string }) =>
-  call<{ id: string }>("/orders", { method: "POST", body: { amount: toPaise(o.total), currency: o.currency, receipt: o.number, notes: { order_id: o.id } } });
+export const createRazorpayOrder = (o: { id: string; number: string; total: number; currency: string }) => {
+  const amount = toPaise(o.total);
+  if (!Number.isSafeInteger(amount) || amount < MIN_RAZORPAY_AMOUNT_PAISE) throw new Error("Razorpay orders must be at least 100 paise.");
+  return call<{ id: string }>("/orders", { method: "POST", body: { amount, currency: o.currency, receipt: o.number, notes: { order_id: o.id } } });
+};
 
 export const fetchPayment = (id: string) => call<RazorpayPayment>(`/payments/${encodeURIComponent(id)}`);
 
