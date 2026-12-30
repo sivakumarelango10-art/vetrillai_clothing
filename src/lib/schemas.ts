@@ -1,4 +1,5 @@
 import { z } from "zod";
+import { PINCODE } from "./pincode";
 
 /* Form rules shared by the browser forms and the server actions, which check them again. */
 
@@ -24,9 +25,9 @@ export const addressSchema = z.object({
   phone: z.string().trim().regex(PHONE, "Enter a valid 10-digit mobile number"),
   line1: z.string().trim().min(5, "Enter your house / street address").max(200),
   line2: z.string().trim().max(200).default(""),
-  city: z.string().trim().min(2, "City is required").max(80),
+  city: z.string().trim().min(2, "Enter your city or district").max(80),
   state: z.string().trim().min(2, "Select your state").max(80),
-  pincode: z.string().trim().regex(/^[1-9][0-9]{5}$/, "Enter a valid 6-digit PIN code"),
+  pincode: z.string().trim().regex(PINCODE, "Enter a valid 6-digit PIN code"),
 });
 export const savedAddressSchema = addressSchema.extend({ label: z.string().trim().min(2, "Give it a name").max(40) });
 

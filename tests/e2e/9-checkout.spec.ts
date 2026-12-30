@@ -11,7 +11,12 @@ const bag = (page: Page) => page.evaluate(() => (JSON.parse(localStorage.getItem
 const step = (page: Page) => page.getByRole("list", { name: "Checkout progress" }).locator("[aria-current=step]");
 const fits = async (page: Page) => expect(await page.evaluate(() => document.documentElement.scrollWidth - document.documentElement.clientWidth)).toBeLessThanOrEqual(1);
 
+/** The tests never call the real PIN code directory. */
+const pincodes = (page: Page, answer: (pin: string) => { status?: number; json: unknown }) =>
+  page.route("**/api/pincode/*", (route) => route.fulfill(answer(new URL(route.request().url()).pathname.split("/").pop()!)));
+
 async function fillAddress(page: Page) {
+  await pincodes(page, () => ({ json: { place: { district: address.city, state: address.state } } }));
   for (const [name, value] of Object.entries(address)) {
     const field = page.locator(`main [name="${name}"]`);
     if (name === "state") await field.selectOption(value);
@@ -33,6 +38,40 @@ test.beforeEach(async () => {
   await sql("update public.product_inventory set quantity = 20 where id = $1", [PRODUCT.id]);
 });
 test.afterAll(() => sql("delete from auth.users where email = $1", [NEW]));
+
+test("the PIN code fills in the district and state, which stay editable", async ({ page }) => {
+  await buyTwo(page);
+  await expect(page).toHaveURL(/\/login\?next=%2Fcheckout$/);
+  await fillSignIn(page, BUYER);
+  await expect(page).toHaveURL(/\/checkout$/);
+  const places: Record<string, { district: string; state: string }> = { "641001": { district: "Coimbatore", state: "Tamil Nadu" }, "682001": { district: "Ernakulam", state: "Kerala" } };
+  await pincodes(page, (pin) => (pin === "500001" ? { status: 502, json: {} } : { json: { place: places[pin] ?? null } }));
+  const [pin, city, state] = ["pincode", "city", "state"].map((n) => page.locator(`main [name="${n}"]`));
+  await pin.fill("64100");
+  await expect(city).toHaveValue("");
+  await pin.fill("641001");
+  await expect(city).toHaveValue("Coimbatore");
+  await expect(state).toHaveValue("Tamil Nadu");
+  await pin.fill("682001");
+  await expect(city).toHaveValue("Ernakulam");
+  await expect(state).toHaveValue("Kerala");
+  await city.fill("Kochi");
+  // An unknown code or a directory that is down changes nothing and stops nobody.
+  await pin.fill("999999");
+  await expect(page.getByText("We couldn't find this PIN code")).toBeVisible();
+  await pin.fill("500001");
+  await expect(page.getByText("We couldn't look up this PIN code")).toBeVisible();
+  await expect(city).toHaveValue("Kochi");
+  await fits(page);
+
+  await pincodes(page, (code) => ({ json: { place: places[code] ?? null } }));
+  await page.goto("/account/addresses");
+  await page.getByRole("button", { name: "Add a new address" }).click();
+  const dialog = page.getByRole("dialog");
+  await dialog.locator('[name="pincode"]').fill("641001");
+  await expect(dialog.locator('[name="city"]')).toHaveValue("Coimbatore");
+  await expect(dialog.locator('[name="state"]')).toHaveValue("Tamil Nadu");
+});
 
 test("a guest who buys signs in and goes on at the checkout, step by step, and only the last button orders", async ({ page }) => {
   test.setTimeout(90_000);

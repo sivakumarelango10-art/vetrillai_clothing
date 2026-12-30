@@ -25,6 +25,7 @@ const RULES = {
   checkout: { ip: [[20, 5 * MIN], [100, HOUR]], account: [[8, 5 * MIN], [30, DAY]] },
   payment: { ip: [[60, 5 * MIN]], account: [[20, 10 * MIN]] },
   coupon: { ip: [[20, MIN], [150, HOUR]], account: [] },
+  pincode: { ip: [[60, MIN], [600, HOUR]], account: [] },
   newsletter: { ip: [[5, 10 * MIN], [40, DAY]], account: [] },
   account: { ip: [[120, 5 * MIN]], account: [[60, 5 * MIN]] },
   review: { ip: [[10, 10 * MIN]], account: [[5, HOUR]] },

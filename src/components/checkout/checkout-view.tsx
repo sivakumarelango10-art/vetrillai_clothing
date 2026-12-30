@@ -12,6 +12,7 @@ import { toast } from "sonner";
 import { z } from "zod";
 import { useSettings } from "@/cms/client/site-context";
 import { formatPrice } from "@/lib/format";
+import { INDIAN_STATES } from "@/lib/pincode";
 import { payForOrder } from "@/lib/razorpay-checkout";
 import { addressSchema, emailField } from "@/lib/schemas";
 import { cn } from "@/lib/utils";
@@ -23,7 +24,8 @@ import type { Address, CurrentUser } from "@/types";
 import { OrderSummary } from "../cart/cart-page";
 import { StockNote } from "../cart/cart-parts";
 import { basketOf, useBag, useQuote, type BagItem } from "../cart/use-bag";
-import { Field, INDIAN_STATES, SelectField } from "../forms/field";
+import { Field, SelectField } from "../forms/field";
+import { usePincode } from "../forms/use-pincode";
 import { EASE } from "../motion/reveal";
 import { LuxeButton, LuxeLink } from "../shared/luxe-button";
 import { QuantityStepper } from "../shared/quantity-stepper";
@@ -257,8 +259,17 @@ function CheckoutSteps({ user, addresses, onlinePayment, items, onPlaced }: Prop
   ];
   const method = methods.find((m) => m.id === payment);
 
-  const fill = (a: Address) => Object.entries(addressFields(a)).forEach(([k, v]) => setValue(k as keyof Input, v, { shouldValidate: true }));
+  const pincode = usePincode((place) => {
+    setValue("city", place.district, { shouldValidate: true });
+    setValue("state", place.state, { shouldValidate: true });
+  });
+  const fill = (a: Address) => {
+    void pincode.lookUp("");
+    Object.entries(addressFields(a)).forEach(([k, v]) => setValue(k as keyof Input, v, { shouldValidate: true }));
+  };
   const goTo = (to: number) => {
+    // A late answer must not change an address the customer has already gone on with.
+    void pincode.lookUp("");
     const furthest = Math.max(reached, to);
     const values = schema.safeParse(getValues());
     if (values.success) keepSaved({ userId: user.id, values: values.data, reached: furthest });
@@ -350,9 +361,9 @@ function CheckoutSteps({ user, addresses, onlinePayment, items, onPlaced }: Prop
                     <Field containerClassName="sm:col-span-2" label="Full name" autoComplete="name" error={e.fullName?.message} {...register("fullName")} />
                     <Field containerClassName="sm:col-span-2" label="Address" autoComplete="address-line1" placeholder="House no., building, street" error={e.line1?.message} {...register("line1")} />
                     <Field containerClassName="sm:col-span-2" label="Apartment, landmark (optional)" autoComplete="address-line2" error={e.line2?.message} {...register("line2")} />
-                    <Field label="City" autoComplete="address-level2" error={e.city?.message} {...register("city")} />
+                    <Field label="PIN code" inputMode="numeric" autoComplete="postal-code" maxLength={6} hint={pincode.hint || "We fill in your district and state"} error={e.pincode?.message} {...register("pincode", { onChange: (ev) => void pincode.lookUp(ev.target.value) })} />
+                    <Field label="City / District" autoComplete="address-level2" error={e.city?.message} {...register("city")} />
                     <SelectField label="State" options={INDIAN_STATES} error={e.state?.message} {...register("state")} />
-                    <Field label="PIN code" inputMode="numeric" autoComplete="postal-code" maxLength={6} error={e.pincode?.message} {...register("pincode")} />
                     <label className="flex min-h-11 items-center gap-3 self-end text-sm text-ink/80">
                       <input type="checkbox" className="size-5 accent-[var(--color-olive)]" {...register("saveAddress")} /> Save for next time
                     </label>

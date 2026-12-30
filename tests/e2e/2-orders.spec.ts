@@ -31,6 +31,7 @@ test("a cash order: checkout, live admin notice, every step to the delivery, liv
   await expect(page).toHaveURL(/\/login\?next=%2Fcheckout/);
   await signIn(page, BUYER, "/checkout");
   await expect(page).toHaveURL(/\/checkout$/);
+  await page.route("**/api/pincode/*", (route) => route.fulfill({ json: { place: { district: address.city, state: address.state } } }));
   await page.getByLabel("Full name").fill(address.fullName);
   await page.getByLabel(/phone|mobile/i).first().fill(address.phone);
   await page.locator('[name="line1"]').fill(address.line1);

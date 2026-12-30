@@ -13,13 +13,15 @@ import { Dialog, DialogContent, DialogDescription, DialogHeader, DialogTitle } f
 import { isStaff } from "@/lib/admin-sections";
 import { formatDate, formatPrice } from "@/lib/format";
 import { call, leaveFor, showError } from "@/lib/call";
+import { INDIAN_STATES } from "@/lib/pincode";
 import { passwordField, profileSchema, savedAddressSchema } from "@/lib/schemas";
 import { cn } from "@/lib/utils";
 import { changePasswordAction } from "@/server/actions/auth";
 import { defaultAddressAction, deleteAccountAction, deleteAddressAction, saveAddressAction, savePreferencesAction, saveProfileAction } from "@/server/actions/shop";
 import { useWishlist } from "@/stores/wishlist";
 import type { ActionResult, Address, CurrentUser, NotificationPreferences, OrderLine, OrderSummary } from "@/types";
-import { Field, INDIAN_STATES, SelectField } from "../forms/field";
+import { Field, SelectField } from "../forms/field";
+import { usePincode } from "../forms/use-pincode";
 import { Counter } from "../motion/effects";
 import { LuxeButton, LuxeLink } from "../shared/luxe-button";
 import { ToggleSwitch } from "../shared/toggle-switch";
@@ -162,14 +164,20 @@ export function OrdersList({ orders }: { orders: OrderCardData[] }) {
 export function AddressBook({ initial }: { initial: Address[] }) {
   const [list, setList] = useState(initial);
   const [editing, setEditing] = useState<Address | "new" | null>(null);
-  const { register, handleSubmit, formState, reset } = useForm<z.input<typeof savedAddressSchema>, unknown, z.output<typeof savedAddressSchema>>({ resolver: zodResolver(savedAddressSchema) });
+  const { register, handleSubmit, formState, reset, setValue } = useForm<z.input<typeof savedAddressSchema>, unknown, z.output<typeof savedAddressSchema>>({ resolver: zodResolver(savedAddressSchema) });
   const [busy, start] = useTransition();
+  const pincode = usePincode((place) => {
+    setValue("city", place.district, { shouldValidate: true });
+    setValue("state", place.state, { shouldValidate: true });
+  });
 
   const open = (a: Address | "new") => {
+    void pincode.lookUp("");
     setEditing(a);
     reset(a === "new" ? { label: "", fullName: "", phone: "", line1: "", line2: "", city: "", state: "", pincode: "" } : a);
   };
   const save = async (v: z.output<typeof savedAddressSchema>) => {
+    void pincode.lookUp("");
     const done = await run(saveAddressAction(editing === "new" || !editing ? null : editing.id, v));
     if (!done) return;
     setList(done.data);
@@ -237,9 +245,9 @@ export function AddressBook({ initial }: { initial: Address[] }) {
             <Field label="Full name" error={formState.errors.fullName?.message} {...register("fullName")} />
             <Field containerClassName="sm:col-span-2" label="Address" error={formState.errors.line1?.message} {...register("line1")} />
             <Field containerClassName="sm:col-span-2" label="Landmark (optional)" {...register("line2")} />
-            <Field label="City" error={formState.errors.city?.message} {...register("city")} />
+            <Field label="PIN code" inputMode="numeric" maxLength={6} hint={pincode.hint || "We fill in your district and state"} error={formState.errors.pincode?.message} {...register("pincode", { onChange: (ev) => void pincode.lookUp(ev.target.value) })} />
+            <Field label="City / District" error={formState.errors.city?.message} {...register("city")} />
             <SelectField label="State" options={INDIAN_STATES} error={formState.errors.state?.message} {...register("state")} />
-            <Field label="PIN code" inputMode="numeric" maxLength={6} error={formState.errors.pincode?.message} {...register("pincode")} />
             <Field label="Mobile" inputMode="numeric" maxLength={10} error={formState.errors.phone?.message} {...register("phone")} />
             <LuxeButton type="submit" full className="sm:col-span-2" disabled={formState.isSubmitting}>{formState.isSubmitting ? "Saving…" : "Save address"}</LuxeButton>
           </form>

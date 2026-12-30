@@ -44,7 +44,7 @@ export const Field = forwardRef<HTMLInputElement, FieldProps>(({ label, error, h
             {error}
           </motion.p>
         ) : hint ? (
-          <p id={`${fid}-hint`} className="mt-1.5 text-xs text-taupe">
+          <p id={`${fid}-hint`} aria-live="polite" className="mt-1.5 text-xs text-taupe">
             {hint}
           </p>
         ) : null}
@@ -88,10 +88,3 @@ export const SelectField = forwardRef<HTMLSelectElement, React.SelectHTMLAttribu
   },
 );
 SelectField.displayName = "SelectField";
-
-export const INDIAN_STATES = [
-  "Andhra Pradesh", "Arunachal Pradesh", "Assam", "Bihar", "Chhattisgarh", "Goa", "Gujarat", "Haryana", "Himachal Pradesh", "Jharkhand", "Karnataka", "Kerala",
-  "Madhya Pradesh", "Maharashtra", "Manipur", "Meghalaya", "Mizoram", "Nagaland", "Odisha", "Punjab", "Rajasthan", "Sikkim", "Tamil Nadu", "Telangana", "Tripura",
-  "Uttar Pradesh", "Uttarakhand", "West Bengal", "Andaman and Nicobar Islands", "Chandigarh", "Dadra and Nagar Haveli and Daman and Diu", "Delhi", "Jammu and Kashmir",
-  "Ladakh", "Lakshadweep", "Puducherry",
-];

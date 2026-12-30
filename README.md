@@ -3,7 +3,7 @@
 Fashion e-commerce platform for **Vetrillai Clothing** — *Wear Your Story*.
 Built with Next.js 16 (App Router, Cache Components), React 19, TypeScript, Tailwind CSS v4,
 shadcn/ui (Base UI), Motion, Zustand, React Hook Form + Zod, and Supabase (Postgres, Auth, Storage, Realtime).
-Payments use Razorpay.
+Payments use Razorpay. Address forms fill in the district and state through India Post's public PIN code directory (`src/app/api/pincode`).
 
 > Brand spelling follows the official logo and Instagram handle: **VETRILLAI** (`@vetrillai_clothing`).
 
