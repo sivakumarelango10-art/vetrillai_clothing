@@ -65,7 +65,7 @@ function contactLinks({ whatsapp, instagram }: SiteContent["settings"]["store"])
  * list, search or recommendation can show them. `soldOut` is only for what a customer already has: a bag
  * line, a saved piece, an old link. They return by themselves when a size is restocked.
  */
-export type StorefrontContent = SiteContent & { soldOut?: CmsProduct[] };
+export type StorefrontContent = SiteContent & { soldOut?: CmsProduct[]; /** Instagram followers, from the last sync. */ followers?: number };
 
 export function forStorefront(content: SiteContent, { preview, now }: { preview: boolean; now: number }): StorefrontContent {
   const threshold = content.badges.lowStockThreshold;

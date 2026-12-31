@@ -62,7 +62,7 @@ export const SECTION_SETTINGS = {
     headingSizeMobile: z.enum(["md", "lg", "xl"]).default("xl"),
     showSeal: z.boolean().default(true),
     sealText: text(60).default("Crafted for elegance • Wear your story • "),
-    stats: z.array(z.object({ id, value: text(20), label: text(60) })).max(4).default([]),
+    stats: z.array(z.object({ id, value: text(20), label: text(60), followers: z.boolean().optional() })).max(4).default([]),
     animation: z.enum(["reveal", "fade", "none"]).default("reveal"),
   }),
   marquee: z.object({
@@ -132,7 +132,7 @@ export const SECTION_SETTINGS = {
     cta: cta.prefault({}),
     watermark: z.boolean().default(true),
     stats: z
-      .array(z.object({ id, value: z.number().min(0).max(1_000_000_000), suffix: text(12).default(""), label: text(80), compact: z.boolean().default(false) }))
+      .array(z.object({ id, value: z.number().min(0).max(1_000_000_000), suffix: text(12).default(""), label: text(80), compact: z.boolean().default(false), followers: z.boolean().optional() }))
       .max(4)
       .default([]),
   }),
@@ -192,7 +192,7 @@ export const SECTION_SETTINGS = {
   features: z.object({
     ...heading,
     items: z.array(z.object({ id, title: text(80), body: text(300).default("") })).max(8).default([]),
-    stats: z.array(z.object({ id, value: z.number().min(0), suffix: text(12).default(""), label: text(80), compact: z.boolean().default(false) })).max(4).default([]),
+    stats: z.array(z.object({ id, value: z.number().min(0), suffix: text(12).default(""), label: text(80), compact: z.boolean().default(false), followers: z.boolean().optional() })).max(4).default([]),
   }),
   contact: z.object({
     ...heading,
@@ -344,6 +344,7 @@ export const SECTION_META: Record<SectionType, { label: string; description: str
         fields: [
           { kind: "text", key: "value", label: "Value" },
           { kind: "text", key: "label", label: "Label" },
+          { kind: "toggle", key: "followers", label: "Show the Instagram follower count instead", help: "Updated by itself. Settings › Store information shows the latest number." },
         ],
       },
     ],
@@ -489,6 +490,7 @@ export const SECTION_META: Record<SectionType, { label: string; description: str
           { kind: "text", key: "suffix", label: "Suffix (e.g. +, %, days)" },
           { kind: "text", key: "label", label: "Label" },
           { kind: "toggle", key: "compact", label: "Show as 14.8k style" },
+          { kind: "toggle", key: "followers", label: "Show the Instagram follower count instead", help: "Updated by itself. Settings › Store information shows the latest number." },
         ],
       },
     ],
@@ -616,6 +618,7 @@ export const SECTION_META: Record<SectionType, { label: string; description: str
           { kind: "text", key: "suffix", label: "Suffix" },
           { kind: "text", key: "label", label: "Label" },
           { kind: "toggle", key: "compact", label: "Show as 14.8k style" },
+          { kind: "toggle", key: "followers", label: "Show the Instagram follower count instead", help: "Updated by itself. Settings › Store information shows the latest number." },
         ],
       },
     ],

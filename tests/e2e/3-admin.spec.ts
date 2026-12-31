@@ -141,6 +141,17 @@ test("products, categories and collections are managed in one place, and removed
   }
 });
 
+test("Settings shows the Instagram follower count and says that no account is connected", async ({ page }) => {
+  await signIn(page, OWNER);
+  await page.goto("/admin/settings/store");
+  await expect(page.getByLabel("Instagram link")).toBeVisible();
+  const panel = page.locator("section").filter({ has: page.getByRole("heading", { name: "Instagram followers" }) });
+  await expect(panel).toContainText("16,400");
+  await expect(panel.getByText("Not connected")).toBeVisible();
+  await expect(panel.getByText("Never")).toBeVisible();
+  await expect(panel.getByRole("button", { name: "Sync now" })).toBeDisabled();
+});
+
 test("newsletter addresses are exported from Customers, and Inventory names who is waiting", async ({ page }) => {
   await sql("insert into public.newsletter_subscribers (email) values ('reader@example.com') on conflict do nothing");
   await sql("insert into public.restock_requests (user_id, product_id) select id, $2 from public.profiles where email = $1 on conflict do nothing", [BUYER, PRODUCT.id]);

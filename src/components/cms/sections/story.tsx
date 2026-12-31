@@ -2,7 +2,9 @@
 
 import { motion } from "motion/react";
 import Image from "next/image";
+import { useFollowers } from "@/cms/client/site-context";
 import type { Section } from "@/cms/schema";
+import { formatFollowers } from "@/lib/followers";
 import { cn } from "@/lib/utils";
 import { Counter, Parallax, RevealImage } from "../../motion/effects";
 import { EASE, Reveal, SplitText, Stagger, StaggerItem } from "../../motion/reveal";
@@ -66,11 +68,12 @@ export function EditorialSection({ section }: { section: Section<"editorial"> })
 
 /* ---------------------------------- Brand story ---------------------------------- */
 
-function Stat({ value, suffix, label, compact }: { value: number; suffix: string; label: string; compact: boolean }) {
+function Stat({ value, suffix, label, compact, followers }: { value: number; suffix: string; label: string; compact: boolean; followers?: boolean }) {
+  const count = useFollowers();
   return (
     <>
       <p className="font-display text-4xl sm:text-5xl">
-        <Counter value={value} suffix={suffix} kilo={compact} />
+        {followers ? <Counter value={count} format={formatFollowers} /> : <Counter value={value} suffix={suffix} kilo={compact} />}
       </p>
       <p className="mt-2 text-xs leading-relaxed opacity-65">{label}</p>
     </>

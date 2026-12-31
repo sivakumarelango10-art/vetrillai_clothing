@@ -7,6 +7,7 @@ import { useSite } from "@/cms/client/site-context";
 import { cn, newTab } from "@/lib/utils";
 import { Marquee } from "../motion/effects";
 import { NewsletterForm } from "../forms/newsletter-form";
+import { Followers } from "../shared/followers";
 import { SocialIcon } from "../shared/icons";
 
 export function Footer() {
@@ -98,7 +99,15 @@ export function Footer() {
               {f.social.map((s) => (
                 <li key={s.id}>
                   <a href={s.url} target="_blank" rel="noreferrer" className="group inline-flex min-h-11 items-center gap-3 capitalize hover:text-ivory">
-                    <SocialIcon platform={s.platform} className="size-4 text-beige" /> {s.platform === "instagram" ? store.instagramHandle : s.platform}
+                    <SocialIcon platform={s.platform} className="size-4 shrink-0 text-beige" />
+                    {s.platform === "instagram" ? (
+                      <span>
+                        <span className="block normal-case">{store.instagramHandle}</span>
+                        <Followers className="block text-xs text-ivory/60" />
+                      </span>
+                    ) : (
+                      s.platform
+                    )}
                     <ArrowUpRight className="size-3.5 transition-transform group-hover:-translate-y-0.5 group-hover:translate-x-0.5" />
                   </a>
                 </li>

@@ -1,4 +1,7 @@
 {
   "$schema": "https://openapi.vercel.sh/vercel.json",
-  "regions": ["dub1"]
+  "regions": ["dub1"],
+  "schedules": {
+    "instagram-followers": { "schedule": "20 */6 * * *", "path": "/api/cron/instagram", "requestMethod": "GET" }
+  }
 }

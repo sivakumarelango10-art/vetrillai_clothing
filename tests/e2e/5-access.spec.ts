@@ -44,6 +44,19 @@ test("customers get a real 403 for every admin address, with nothing of the admi
   await expect(page).toHaveURL(/\/account$/);
 });
 
+test("the Instagram sync answers only the schedule and administrators, and its record nobody", async ({ page, request }) => {
+  await apiError(await request.get("/api/cron/instagram"), 401, "UNAUTHENTICATED");
+  await apiError(await request.get("/api/cron/instagram", { headers: { authorization: "Bearer undefined" } }), 401, "UNAUTHENTICATED");
+  await signIn(page, BUYER);
+  await apiError(await page.request.post("/api/admin/instagram", { data: "null", headers: { "content-type": "application/json" } }), 403, "ACCESS_DENIED");
+  for (const email of [undefined, BUYER, OWNER]) {
+    const db = await direct(email);
+    expect((await db.from("instagram_sync").select("*")).error?.code, `${email} reads`).toBe("42501");
+    expect((await db.from("instagram_sync").update({ follower_count: 1 }).eq("id", true)).error?.code, `${email} writes`).toBe("42501");
+    expect((await db.rpc("claim_instagram_sync", { p_gap: 0 })).error, `${email} syncs`).not.toBeNull();
+  }
+});
+
 test("no page of the store mentions the admin panel to a customer or visitor", async ({ page }) => {
   const look = async (paths: string[]) => {
     for (const path of paths) {

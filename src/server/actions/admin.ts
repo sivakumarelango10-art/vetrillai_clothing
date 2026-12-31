@@ -3,13 +3,15 @@
 import { updateTag } from "next/cache";
 import { after } from "next/server";
 import { z } from "zod";
-import { INVENTORY_TAG, REVIEWS_TAG } from "@/cms/content";
+import { INSTAGRAM_TAG, INVENTORY_TAG, REVIEWS_TAG } from "@/cms/content";
 import { HIDEABLE_SECTIONS, isStaff, type AdminSection } from "@/lib/admin-sections";
 import { trackingSchema } from "@/lib/schemas";
 import type { ActionResult, CurrentUser, OrderStatus, OrderSummary, Role, StaffOrder } from "@/types";
 import { adminGate, needStoreDb } from "../admin-gate";
+import { announceContent } from "../announce";
 import { ORDER_STATUSES, orderFilter } from "../admin-reads";
 import { must, serverDb } from "../db";
+import { syncFollowers } from "../instagram";
 import { logError } from "../log";
 import { notifyOrder, notifyRestock, type OrderEmail } from "../notify";
 import { listOrders, mustOrder } from "../orders";
@@ -27,6 +29,7 @@ const SECTION: Record<string, AdminSection> = {
   collectCash: "orders",
   refundOrder: "orders",
   moderateReview: "reviews",
+  syncInstagram: "settings/store",
 };
 
 function admin<T>(name: string, run: (user: CurrentUser) => Promise<T>): Promise<ActionResult<T>> {
@@ -193,10 +196,29 @@ export async function moderateReviewAction(id: string, status: "approved" | "rej
     must(await db.from("audit_logs").insert({ actor_id: user.id, actor: user.email, action: `review.${next}`, resource_type: "review", resource_id: rid, detail: rows[0].title }).select("id"), "audit review");
     updateTag(REVIEWS_TAG);
     // Open product pages show (or drop) the review at once.
-    after(async () => {
-      const { error } = await db.rpc("announce_content");
-      if (error) await logError({ source: "action", route: "announce_content", status: 502, code: "BAD_GATEWAY", error: error.message });
-    });
+    after(announceContent);
+  });
+}
+
+/* ------------------------------ Instagram ------------------------------ */
+
+const SKIPPED = {
+  running: "A sync is already running. Look again in a moment.",
+  too_soon: "The count was read less than a minute ago. Try again in a moment.",
+  rate_limited: "Instagram asked for a pause after too many requests. Syncing goes on within the hour.",
+  not_ready: "Apply supabase/migrations/0009_instagram.sql to the database first.",
+};
+
+/** Reads the follower count now instead of waiting for the schedule. */
+export async function syncInstagramAction() {
+  return admin<{ followers: number }>("syncInstagram", async (user) => {
+    const result = await syncFollowers(60);
+    if (result.state === "skipped") throw new UserError(SKIPPED[result.reason]);
+    if (result.state === "failed") throw new UserError(result.message);
+    must(await serverDb().from("audit_logs").insert({ actor_id: user.id, actor: user.email, action: "instagram.sync", detail: `${result.followers} followers` }).select("id"), "audit instagram");
+    updateTag(INSTAGRAM_TAG);
+    if (result.changed) after(announceContent);
+    return { followers: result.followers };
   });
 }
 

@@ -3,12 +3,14 @@ import { cacheLife, cacheTag } from "next/cache";
 import { withStock } from "@/cms/catalog";
 import type { SiteContent } from "@/cms/schema";
 import type { Review, ReviewSummary } from "@/types";
-import { dbConfigured, must, serverDb } from "./db";
+import { STARTING_FOLLOWERS } from "@/lib/followers";
+import { dbConfigured, must, notMigrated, serverDb } from "./db";
 
-/* Numbers that change without publishing: stock and reviews. Cached separately from the website content. */
+/* Numbers that change without publishing: stock, reviews and Instagram followers. Cached separately from the website content. */
 
 export const INVENTORY_TAG = "inventory";
 export const REVIEWS_TAG = "reviews";
+export const INSTAGRAM_TAG = "instagram";
 
 /** Every read is paged: the API returns at most 1000 rows at a time. */
 async function all<T>(what: string, page: (from: number, to: number) => PromiseLike<{ data: T[] | null; error: { message: string } | null }>): Promise<T[]> {
@@ -39,6 +41,29 @@ async function cachedRatings(): Promise<Record<string, { rating: number; reviews
   cacheLife("hours");
   const rows = must(await serverDb().rpc("product_ratings"), "ratings") as { product_id: string; rating: number; reviews: number }[];
   return Object.fromEntries(rows.map((r) => [r.product_id, { rating: Number(r.rating), reviews: Number(r.reviews) }]));
+}
+
+async function cachedFollowers(): Promise<number> {
+  "use cache";
+  cacheTag(INSTAGRAM_TAG);
+  cacheLife("hours");
+  const { data, error } = await serverDb().from("instagram_sync").select("follower_count").eq("id", true).maybeSingle();
+  if (error && !notMigrated(error)) throw new Error(`followers: ${error.message}`);
+  return data?.follower_count ?? STARTING_FOLLOWERS;
+}
+
+/** The last number this server read, for when the database can't be reached. */
+let lastFollowers = STARTING_FOLLOWERS;
+
+/** The follower count saved by the last successful sync (src/server/instagram.ts). Never asks Instagram itself. */
+export async function getFollowers(): Promise<number> {
+  if (!dbConfigured()) return lastFollowers;
+  try {
+    lastFollowers = await cachedFollowers();
+  } catch (e) {
+    console.error("[store] follower count unavailable; showing the last one", e);
+  }
+  return lastFollowers;
 }
 
 /** Adds live stock and real ratings. Without a database the content is returned as it is, minus ratings nobody gave. */

@@ -4,8 +4,10 @@ import { AnimatePresence, motion, useReducedMotion, useScroll, useTransform } fr
 import Image from "next/image";
 import Link from "next/link";
 import { useEffect, useRef, useState } from "react";
+import { useFollowers } from "@/cms/client/site-context";
 import type { Section } from "@/cms/schema";
 import { useMediaQuery } from "@/hooks/use-media-query";
+import { formatFollowers } from "@/lib/followers";
 import { cn } from "@/lib/utils";
 import { Magnetic } from "../../motion/effects";
 import { EASE, SplitText, delay } from "../../motion/reveal";
@@ -55,6 +57,7 @@ function useSlides(count: number, seconds: number) {
 }
 
 function Copy({ s, onDark }: { s: Section<"hero">["settings"]; onDark: boolean }) {
+  const followers = useFollowers();
   const reveal = s.animation === "reveal";
   const fade = s.animation !== "none";
   const textStyle = s.textColor ? { color: s.textColor } : undefined;
@@ -105,7 +108,7 @@ function Copy({ s, onDark }: { s: Section<"hero">["settings"]; onDark: boolean }
         <dl style={delay(0.75)} className={cn(enter, "mt-14 hidden max-w-md grid-cols-3 gap-6 border-t pt-6 sm:grid", onDark ? "border-ivory/20" : "border-ink/10")}>
           {s.stats.map((st) => (
             <div key={st.id}>
-              <dt className="font-display text-3xl">{st.value}</dt>
+              <dt className="font-display text-3xl">{st.followers ? formatFollowers(followers) : st.value}</dt>
               <dd className={cn("mt-1 text-xs", onDark ? "text-ivory/70" : "text-taupe")}>{st.label}</dd>
             </div>
           ))}

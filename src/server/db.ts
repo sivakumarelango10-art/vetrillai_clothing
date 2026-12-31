@@ -43,6 +43,9 @@ export function outageStatus(message: string): 503 | 504 | null {
   return null;
 }
 
+/** The table or function comes with a migration that this database doesn't have yet. */
+export const notMigrated = (error: { code?: string } | null) => Boolean(error?.code && ["PGRST202", "PGRST205", "42P01", "42883"].includes(error.code));
+
 /** Unwraps a Supabase result. The database message goes to the log, never to the visitor. */
 export function must<T>(res: { data: T; error: { message: string } | null }, what: string): NonNullable<T> {
   if (res.error) throw serviceError(what, res.error.message);

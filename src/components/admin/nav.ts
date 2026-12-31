@@ -60,7 +60,7 @@ export const NAV: { title: string; items: NavEntry[] }[] = [
   {
     title: "Settings",
     items: [
-      { href: "/admin/settings/store", label: "Store information", icon: Store, words: "email phone address whatsapp" },
+      { href: "/admin/settings/store", label: "Store information", icon: Store, words: "email phone address whatsapp instagram followers sync" },
       { href: "/admin/settings/general", label: "General", icon: Settings2, words: "currency dispatch intro animation" },
       { href: "/admin/settings/seo", label: "SEO", icon: Globe, words: "google title description social image" },
       { href: "/admin/settings/shipping", label: "Shipping", icon: Truck, words: "delivery free fee" },

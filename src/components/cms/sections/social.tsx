@@ -9,6 +9,7 @@ import type { Section } from "@/cms/schema";
 import { cn, newTab } from "@/lib/utils";
 import { NewsletterForm } from "../../forms/newsletter-form";
 import { EASE, Reveal, SplitText, Stagger, StaggerItem } from "../../motion/reveal";
+import { Followers } from "../../shared/followers";
 import { Instagram, WhatsApp } from "../../shared/icons";
 import { LuxeLink } from "../../shared/luxe-button";
 import { Headline, SectionShell, resolveTone } from "../shell";
@@ -80,6 +81,11 @@ export function InstagramSection({ section }: { section: Section<"instagram"> })
         <Reveal>
           {s.eyebrow && <p className="eyebrow text-olive [[data-tone=dark]_&]:text-beige">{s.eyebrow}</p>}
           <Headline heading={s.heading || site.settings.store.instagramHandle} accent={s.headingAccent} className="display-md mt-3" />
+          {site.settings.store.instagram && (
+            <a href={site.settings.store.instagram} target="_blank" rel="noreferrer" className="mt-3 inline-flex items-center gap-2 text-sm opacity-75 transition-opacity hover:opacity-100 touch:min-h-11">
+              <Instagram className="size-4" /> <Followers />
+            </a>
+          )}
         </Reveal>
         {s.buttonLabel && site.settings.store.instagram && (
           <LuxeLink href={site.settings.store.instagram} variant="outline" target="_blank" rel="noreferrer">

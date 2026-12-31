@@ -1,13 +1,13 @@
 import "server-only";
 import { cacheLife, cacheTag } from "next/cache";
 import { draftMode } from "next/headers";
-import { withLiveData } from "@/server/live-data";
+import { getFollowers, withLiveData } from "@/server/live-data";
 import { getRepository } from "./repository";
 import { siteContentSchema, type SiteContent } from "./schema";
 import { buildSeedContent, seedHelpContent } from "./seed";
 import { forStorefront, type StorefrontContent } from "./storefront-view";
 
-export { INVENTORY_TAG, REVIEWS_TAG } from "@/server/live-data";
+export { INSTAGRAM_TAG, INVENTORY_TAG, REVIEWS_TAG } from "@/server/live-data";
 export const CMS_TAG = "cms";
 
 /** Validates a stored document. Returns null when it can't be used at all. */
@@ -50,7 +50,7 @@ export async function getSiteContent(): Promise<{ content: StorefrontContent; pr
   } catch (e) {
     console.error("[store] live stock unavailable; showing the published numbers (checkout still checks the real ones)", e);
   }
-  return { content: forStorefront(content, { preview: isEnabled, now: Date.now() }), preview: isEnabled };
+  return { content: { ...forStorefront(content, { preview: isEnabled, now: Date.now() }), followers: await getFollowers() }, preview: isEnabled };
 }
 
 /** Convenience accessor for server components that only need the content. */

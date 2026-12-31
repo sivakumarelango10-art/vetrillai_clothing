@@ -47,7 +47,7 @@ src/
   proxy.ts       refreshes sessions, sends signed-out visitors to /login
   server/        server-only: session and roles, orders, payments, rate limits, email, actions/*
   stores/        zustand: cart, wishlist, ui
-supabase/migrations/   0001 CMS storage, 0002 commerce, 0003 error log, 0004 order search indexes, 0005 developer role, 0006 own sizes, 0007 live updates, 0008 order tracking
+supabase/migrations/   0001 CMS storage, 0002 commerce, 0003 error log, 0004 order search indexes, 0005 developer role, 0006 own sizes, 0007 live updates, 0008 order tracking, 0009 Instagram followers
 tests/           unit tests, db/ (Postgres), e2e/ (Playwright)
 ```
 
@@ -136,6 +136,28 @@ text messages.
 
 A second payment for the same order, or one of a different amount, is shown in the order; refund it in Razorpay's dashboard.
 
+## Instagram followers
+
+The footer, phone menu, Instagram gallery and the "community" statistics show the follower count of the account in
+Settings › Store information. It starts at 16.4K and comes from Instagram after the first successful sync. The server reads it
+through Meta's official Instagram API with Instagram Login: every 6 hours (`schedules` in `vercel.json`, which calls
+`/api/cron/instagram`), or with **Sync now** on the same settings screen. Visitors never cause a request to Instagram, and
+the last good number stays when a sync fails. A statistic uses it when "Show the Instagram follower count instead" is on.
+
+To connect the account:
+
+1. In the Instagram app, make the account a **Business** or **Creator** account. Personal accounts have no API access.
+2. On developers.facebook.com create an app of the type **Business** and add the product Instagram. The app's standard access
+   is enough for your own account; no app review is needed.
+3. Open Instagram › API setup with Instagram business login, choose **Generate token** next to the account, sign in and
+   allow `instagram_business_basic`.
+4. In Vercel, set `INSTAGRAM_ACCESS_TOKEN` to that token and `CRON_SECRET` to at least 16 random characters, both for
+   Production and marked as sensitive. Redeploy, then press **Sync now**.
+
+The token is valid for 60 days and renewed by the server long before that. The renewed one is kept encrypted in
+`instagram_sync`, a table no browser can read. If the access is ever lost (a changed password, for example), the settings
+screen says so: create a new token and replace the variable.
+
 ## Tests
 
 `tests/db` and `tests/e2e` write test data, so they refuse to run against anything but a local Supabase. The browser
@@ -194,7 +216,7 @@ Tokens live in `src/app/globals.css` (`@theme`), shared components in `src/compo
 Database first, website second: with `SUPABASE_SECRET_KEY` set but the tables missing, the store shows its built-in content and nobody can order. All migrations can be run again safely and don't delete data.
 
 1. Back up: Supabase → Database → Backups.
-2. Run `supabase/migrations/0001_cms.sql`, `0002_commerce.sql`, `0003_error_log.sql`, `0004_order_indexes.sql`, `0005_developer_role.sql`, `0006_own_sizes.sql`, `0007_live_updates.sql` and `0008_order_tracking.sql` in order, in the Supabase SQL editor
+2. Run `supabase/migrations/0001_cms.sql`, `0002_commerce.sql`, `0003_error_log.sql`, `0004_order_indexes.sql`, `0005_developer_role.sql`, `0006_own_sizes.sql`, `0007_live_updates.sql`, `0008_order_tracking.sql` and `0009_instagram.sql` in order, in the Supabase SQL editor
    (or `psql "<DIRECT_URL>" -f supabase/migrations/0002_commerce.sql`).
 3. `npm run db:seed` publishes the original content if the database has none.
 4. Vercel → Settings → Environment Variables: set the names from `.env.example` for Production. For Preview use

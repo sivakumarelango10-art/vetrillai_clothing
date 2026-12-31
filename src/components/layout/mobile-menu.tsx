@@ -14,6 +14,7 @@ import { useCart } from "@/stores/cart";
 import { useSession, useUI } from "@/stores/ui";
 import { useWishlist } from "@/stores/wishlist";
 import { EASE } from "../motion/reveal";
+import { Followers } from "../shared/followers";
 import { Instagram } from "../shared/icons";
 import { Logo } from "./logo";
 
@@ -145,8 +146,12 @@ export function MobileMenu() {
 
             <div className="flex shrink-0 items-center justify-between border-t border-ink/8 px-5 py-4 pb-[max(1rem,env(safe-area-inset-bottom))]">
               <p className="font-display text-lg text-olive italic">{site.header.mobileMenu.tagline}</p>
-              <a href={site.settings.store.instagram} target="_blank" rel="noreferrer" aria-label="Vetrillai on Instagram" className="inline-flex size-11 items-center justify-center rounded-full border border-ink/12">
-                <Instagram className="size-[18px]" />
+              <a href={site.settings.store.instagram} target="_blank" rel="noreferrer" className="inline-flex min-h-11 items-center gap-3 text-xs text-ink/70">
+                <span className="sr-only">Vetrillai on Instagram, </span>
+                <Followers />
+                <span className="inline-flex size-11 items-center justify-center rounded-full border border-ink/12 text-ink">
+                  <Instagram className="size-[18px]" />
+                </span>
               </a>
             </div>
           </motion.div>

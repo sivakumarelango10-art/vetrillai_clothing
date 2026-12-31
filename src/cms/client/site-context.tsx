@@ -3,6 +3,7 @@
 import { createContext, useContext, useEffect, useMemo, useState } from "react";
 import type { SiteContent } from "../schema";
 import type { StorefrontContent } from "../storefront-view";
+import { STARTING_FOLLOWERS } from "@/lib/followers";
 import { themeToCss } from "../theme/css";
 
 /*
@@ -15,6 +16,7 @@ import { themeToCss } from "../theme/css";
 
 interface SiteState {
   content: StorefrontContent;
+  followers: number;
   preview: boolean;
 }
 
@@ -83,7 +85,7 @@ export function SiteProvider({ content, preview, children }: { content: Storefro
     return () => document.removeEventListener("click", onClick, true);
   }, [selectable]);
 
-  const value = useMemo(() => ({ content: override ?? content, preview }), [override, content, preview]);
+  const value = useMemo(() => ({ content: override ?? content, followers: content.followers ?? STARTING_FOLLOWERS, preview }), [override, content, preview]);
   return (
     <SiteContext.Provider value={value}>
       {selectable && <style>{`[data-section-id]{cursor:pointer}[data-section-id]:hover{outline:3px solid #111;outline-offset:-3px}`}</style>}
@@ -99,6 +101,8 @@ function useSiteState() {
 }
 
 export const useSite = () => useSiteState().content;
+/** Unsaved changes in the preview replace the content, so the count is read from what the server sent. */
+export const useFollowers = () => useSiteState().followers;
 export const usePreview = () => useSiteState().preview;
 export const useCatalog = () => useSiteState().content.catalog;
 /** Every published product, also the sold-out ones that no list shows: for bags and wishlists, never for lists. */

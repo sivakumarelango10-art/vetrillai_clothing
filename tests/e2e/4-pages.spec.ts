@@ -87,6 +87,19 @@ test("the menu is Home, Shop, Our Story and Contact: in one row on a computer, b
   expect(errors).toEqual([]);
 });
 
+test("the Instagram followers read the same in the footer, the gallery and the statistics", async ({ page }) => {
+  await page.goto("/");
+  const footer = page.getByRole("contentinfo").getByRole("link", { name: /16\.4K Followers/ });
+  await expect(footer).toHaveAttribute("href", /^https:\/\/www\.instagram\.com\/vetrillai_clothing/);
+  await expect(footer).toHaveAttribute("target", "_blank");
+  await expect(page.locator("main").getByRole("link", { name: "16.4K Followers" })).toHaveAttribute("href", /instagram\.com\/vetrillai_clothing/);
+  const stat = page.locator("main").getByText("Women in our Instagram community");
+  await stat.scrollIntoViewIfNeeded();
+  await expect(stat.locator("xpath=..")).toContainText("16.4K");
+  expect(await page.content()).not.toMatch(/14\.8k/i);
+  expect(await page.evaluate(() => document.documentElement.scrollWidth - window.innerWidth)).toBeLessThanOrEqual(0);
+});
+
 test("the rule on exchanges and returns reads the same everywhere", async ({ page }) => {
   const rule = "No Exchanges or Returns 🚫";
   await page.goto("/returns");

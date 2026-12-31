@@ -9,6 +9,7 @@ import { useContentSlice } from "../cms/editor-store";
 import { FieldList } from "../cms/fields";
 import { FilterSelect, Loading, Notice, Pill, formatDateTime } from "../cms/ui";
 import { useRead } from "../store/read";
+import { InstagramSync } from "./instagram-sync";
 import { BoundFields, SettingsScreen } from "./settings-form";
 
 const TESTIMONIALS: Field[] = [
@@ -142,12 +143,19 @@ export const StoreSettings = () => (
         { kind: "text", key: "email", label: "Email", max: 120 },
         { kind: "text", key: "phone", label: "Phone", max: 40 },
         { kind: "url", key: "whatsapp", label: "WhatsApp link", help: "Every contact link on the store opens this conversation. Empty uses the store's own number.", placeholder: SITE.whatsapp },
-        { kind: "url", key: "instagram", label: "Instagram link", help: "Also the round button in the corner of the store.", placeholder: SITE.instagram },
-        { kind: "text", key: "instagramHandle", label: "Instagram handle", max: 60 },
         { kind: "text", key: "address", label: "Address", max: 160 },
         { kind: "text", key: "hours", label: "Opening hours", max: 80 },
       ]}
     />
+    <BoundFields
+      title="Instagram"
+      path="settings.store"
+      fields={[
+        { kind: "url", key: "instagram", label: "Instagram link", help: "Also the round button in the corner of the store. The follower count is read from this account.", placeholder: SITE.instagram },
+        { kind: "text", key: "instagramHandle", label: "Instagram handle", max: 60 },
+      ]}
+    />
+    <InstagramSync />
   </SettingsScreen>
 );
 

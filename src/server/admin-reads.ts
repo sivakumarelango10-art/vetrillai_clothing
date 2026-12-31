@@ -7,6 +7,7 @@ import type { AdminSection } from "@/lib/admin-sections";
 import type { CustomerRow, OrderStatus, OrderSummary, PaymentStatus, StockMovement } from "@/types";
 import { needStoreDb } from "./admin-gate";
 import { must, serverDb } from "./db";
+import { instagramStatus } from "./instagram";
 import { readStock } from "./live-data";
 import type { LogSource } from "./log";
 import { emailReady } from "./notify";
@@ -190,6 +191,7 @@ export const ADMIN_READS = {
   waitlist: store(none, waitlist, "inventory"),
   errors: store(errorFilter, errorLog, "settings/errors"),
   integrations: store(none, integrations, "settings/payments"),
+  instagram: store(none, instagramStatus, "settings/store"),
   // The website editor. These also work without a database, with content kept in files.
   snapshot: read(none, snapshot),
   history: read(

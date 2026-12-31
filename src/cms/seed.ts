@@ -52,7 +52,7 @@ function homeSections() {
       primaryCta: { label: "Shop the collection", href: "/shop" },
       secondaryCta: { label: "Explore the Kalamkari edit", href: "/collections/the-kalamkari-edit" },
       stats: [
-        { id: "st1", value: "14.8k", label: "Instagram community" },
+        { id: "st1", value: "16.4K", label: "Instagram community", followers: true },
         { id: "st2", value: "XS–XXL", label: "Inclusive sizing" },
         { id: "st3", value: "100%", label: "Fully lined pieces" },
       ],
@@ -78,7 +78,7 @@ function homeSections() {
         body: "In Tamil homes the vetrilai is offered to every guest who walks through the door. We started Vetrillai Clothing with the same spirit: to welcome every woman into clothes that feel generous — elegant enough for an occasion, comfortable enough for every day, and priced so you never have to choose.",
         cta: { label: "Read our story", href: "/about" },
         stats: [
-          { id: "b1", value: 14800, suffix: "+", label: "Women in our Instagram community", compact: true },
+          { id: "b1", value: 16400, suffix: "", label: "Women in our Instagram community", compact: true, followers: true },
           { id: "b2", value: 6, suffix: "", label: "Sizes, from XS to XXL", compact: false },
           { id: "b3", value: 100, suffix: "%", label: "Of our sets fully lined", compact: false },
           { id: "b4", value: 12, suffix: " days", label: "Maximum dispatch time", compact: false },
@@ -139,7 +139,7 @@ function aboutSections() {
         { id: "v4", title: "Fair pricing", body: "Stylish, comfortable, affordable — elegance shouldn't be reserved for a single occasion." },
       ],
       stats: [
-        { id: "s1", value: 14800, suffix: "", label: "Instagram community", compact: true },
+        { id: "s1", value: 16400, suffix: "", label: "Instagram community", compact: true, followers: true },
         { id: "s2", value: 6, suffix: "", label: "Sizes, XS to XXL", compact: false },
         { id: "s3", value: 12, suffix: "", label: "Days to dispatch, max", compact: false },
         { id: "s4", value: 100, suffix: "%", label: "Of sets fully lined", compact: false },
